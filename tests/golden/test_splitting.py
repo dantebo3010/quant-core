@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
 from tests.golden._harness import assert_golden
 

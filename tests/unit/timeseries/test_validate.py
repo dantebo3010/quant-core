@@ -86,8 +86,8 @@ def test_date_range_mask_hand_computed():
 def test_date_range_mask_unparseable_not_flagged():
     dates = pd.Series(["not-a-date", "2020-01-01"])
     result = date_range_mask(dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01"))
-    assert result.iloc[0] == False  # noqa: E712
-    assert result.iloc[1] == False  # noqa: E712
+    assert result.iloc[0] == False
+    assert result.iloc[1] == False
 
 
 def test_unit_sanity_mask_hand_computed():
@@ -109,13 +109,13 @@ def test_field_discrepancy_one_nan():
 
 
 def test_field_discrepancy_within_abs_tol():
-    abs_diff, rel_diff, within = field_discrepancy(1.0, 1.005, abs_tol=0.01, rel_tol=0.0)
+    abs_diff, _rel_diff, within = field_discrepancy(1.0, 1.005, abs_tol=0.01, rel_tol=0.0)
     assert abs_diff == pytest.approx(0.005)
     assert within is True
 
 
 def test_field_discrepancy_within_rel_tol():
-    abs_diff, rel_diff, within = field_discrepancy(100.0, 101.0, abs_tol=0.0, rel_tol=0.02)
+    _abs_diff, _rel_diff, within = field_discrepancy(100.0, 101.0, abs_tol=0.0, rel_tol=0.02)
     assert within is True
 
 

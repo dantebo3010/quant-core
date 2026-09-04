@@ -49,7 +49,7 @@ def test_alpha_beta_scaled_strategy_gives_matching_beta():
     dates = pd.bdate_range("2024-01-02", periods=60)
     bench = pd.Series(_rng().normal(0.0, 0.01, size=60), index=dates)
     strat = 2.0 * bench
-    alpha, beta = alpha_beta(strat, bench, periods_per_year=252, min_observations=10)
+    _alpha, beta = alpha_beta(strat, bench, periods_per_year=252, min_observations=10)
     assert beta == pytest.approx(2.0 * 60 / 59)
 
 

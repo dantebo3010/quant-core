@@ -19,7 +19,7 @@ def test_risk_contribution_hand_computed_diagonal_cov():
 def test_risk_contribution_equal_weight_diagonal_equal_vol_splits_evenly():
     weights = np.full(4, 0.25)
     cov = np.eye(4) * 0.04
-    port_vol, rc, rc_pct = risk_contribution(weights, cov)
+    _port_vol, rc, rc_pct = risk_contribution(weights, cov)
     np.testing.assert_allclose(rc, np.full(4, rc[0]))
     np.testing.assert_allclose(rc_pct, np.full(4, 0.25))
 

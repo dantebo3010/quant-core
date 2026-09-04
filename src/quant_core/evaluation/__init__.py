@@ -41,13 +41,6 @@ from quant_core.evaluation.performance import (
     win_rate,
 )
 from quant_core.evaluation.resampling import block_bootstrap_ic_test, block_bootstrap_mean
-from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
-from quant_core.evaluation.similarity import (
-    effective_dimension,
-    effective_number_of_bets,
-    greedy_correlation_dedup,
-    redundant_pairs,
-)
 from quant_core.evaluation.significance import (
     benjamini_hochberg,
     deflated_sharpe_ratio,
@@ -55,6 +48,13 @@ from quant_core.evaluation.significance import (
     newey_west_tstat,
     probability_of_backtest_overfitting,
 )
+from quant_core.evaluation.similarity import (
+    effective_dimension,
+    effective_number_of_bets,
+    greedy_correlation_dedup,
+    redundant_pairs,
+)
+from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
 
 __all__ = [
     "alpha_beta",

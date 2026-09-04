@@ -6,9 +6,10 @@ just hand-picked examples.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 import pytest
-
 
 from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
 
@@ -104,5 +105,5 @@ def test_walk_forward_split_test_windows_do_not_overlap_across_folds(seed):
         min_test=int(rng.integers(5, 40)),
         n_windows=int(rng.integers(2, 8)),
     )
-    for a, b in zip(folds, folds[1:]):
+    for a, b in itertools.pairwise(folds):
         assert a.test_end <= b.test_start

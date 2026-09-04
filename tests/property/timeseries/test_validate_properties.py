@@ -86,6 +86,6 @@ def test_field_discrepancy_symmetric(seed):
 def test_field_discrepancy_zero_when_equal(seed):
     rng = np.random.default_rng(seed)
     a = float(rng.uniform(-100, 100))
-    abs_diff, rel_diff, within = field_discrepancy(a, a, abs_tol=0.0, rel_tol=0.0)
+    abs_diff, _rel_diff, within = field_discrepancy(a, a, abs_tol=0.0, rel_tol=0.0)
     assert abs_diff == pytest.approx(0.0, abs=1e-10)
     assert within is True

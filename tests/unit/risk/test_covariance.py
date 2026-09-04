@@ -123,7 +123,7 @@ def test_ledoit_wolf_shrinkage_in_bounds():
 
 def test_ledoit_wolf_shrinkage_single_asset_zero_shrinkage():
     returns = pd.DataFrame({"a": [0.01, 0.02, -0.01, 0.03]})
-    shrunk, shrinkage = ledoit_wolf_shrinkage(returns)
+    _shrunk, shrinkage = ledoit_wolf_shrinkage(returns)
     assert shrinkage == 0.0
 
 

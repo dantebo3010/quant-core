@@ -4,6 +4,18 @@ statistics. See docs/domains/05-evaluation.md.
 
 from __future__ import annotations
 
+from quant_core.evaluation.benchmark import (
+    alpha_beta,
+    capture_ratios,
+    downside_deviation,
+    information_ratio,
+    recovery_time,
+    relative_drawdown,
+    rolling_beta,
+    tail_ratio,
+    treynor_ratio,
+    ulcer_index,
+)
 from quant_core.evaluation.ic import (
     cross_sectional_ic,
     ic_decay,
@@ -38,15 +50,18 @@ from quant_core.evaluation.significance import (
 )
 
 __all__ = [
+    "alpha_beta",
     "annualized_return",
     "annualized_volatility",
     "benjamini_hochberg",
     "block_bootstrap_ic_test",
     "block_bootstrap_mean",
     "calmar_ratio",
+    "capture_ratios",
     "cross_sectional_ic",
     "cumulative_nav",
     "deflated_sharpe_ratio",
+    "downside_deviation",
     "drawdown_series",
     "ic_decay",
     "ic_ir",
@@ -55,14 +70,21 @@ __all__ = [
     "ic_significance",
     "ic_std",
     "ic_summary",
+    "information_ratio",
     "log_returns",
     "max_consecutive_losses",
     "max_drawdown",
     "newey_west_tstat",
     "probability_of_backtest_overfitting",
+    "recovery_time",
+    "relative_drawdown",
+    "rolling_beta",
     "sharpe_ratio",
     "simple_returns",
     "sortino_ratio",
+    "tail_ratio",
+    "treynor_ratio",
     "turnover",
+    "ulcer_index",
     "win_rate",
 ]

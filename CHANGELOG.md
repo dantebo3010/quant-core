@@ -350,3 +350,51 @@ bounds, group-rank boundedness, group-neutralize's per-group zero-mean
 guarantee), 16 differential tests against
 `analysis_v2/factors/expression/phase2_ops.py` -- all 16 exact matches,
 6 golden anchors.
+
+### Batch 12 — Benchmark-relative statistics (`quant_core.evaluation.benchmark`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B12,
+from `analysis_v2/backtesting/risk_benchmark.py` (`alpha_beta`,
+`information_ratio`, `capture_ratios`, `treynor_ratio`, `rolling_beta`,
+`relative_drawdown`), `analysis_v2/backtesting/risk_drawdown.py`
+(`ulcer_index`, `recovery_time`), and
+`analysis_v2/backtesting/risk_volatility.py` (`tail_ratio`,
+`downside_deviation`).
+
+`min_observations` never has a default on `alpha_beta`/`treynor_ratio`: the
+source hardcoded `10` inside `calculate_alpha_beta` with no stated
+rationale for that specific threshold -- callers must decide it explicitly
+rather than silently inherit an unexplained constant, matching the same
+no-default rule already applied to `cross_sectional_ic`'s
+`min_observations`. `periods_per_year` never has a default, per the
+project-wide rule (docs/versioning.md section 7).
+
+`alpha_beta` preserves a real numerical quirk of the source rather than
+"fixing" it: `beta = cov(x_excess, y_excess)[0,1] / var(x_excess)` uses
+`np.cov`'s default `ddof=1` for the covariance numerator over `np.var`'s
+default `ddof=0` for the variance denominator. This means beta for two
+identical return series is `n/(n-1)`, not exactly `1.0` -- confirmed by a
+differential test and documented in a unit test rather than silently
+using a consistent ddof that would diverge from the source's numbers.
+
+`alpha_beta`/`information_ratio` keep the source's price-level guard:
+if `benchmark_returns.iloc[0]` has `abs > 2`, the series is treated as
+price levels and converted via `pct_change()` before use. This protects
+against a documented historical bug (alpha=-1.0 from passing price levels
+where returns were expected) and is preserved as behavior, not a
+divergence to resolve.
+
+`downside_deviation` uses pandas' `Series.std()` default (`ddof=1`) on the
+below-threshold subset, matching `risk_volatility.py::
+calculate_downside_deviation` exactly -- no `ddof` parameter was added
+since the source has only one path.
+
+Testing (100 new tests, 575 total): 27 unit tests (including the beta
+`n/(n-1)` non-obviousness and the price-level-guard equivalence), 33
+property tests (non-negativity of relative_drawdown/downside_deviation/
+ulcer_index/tail_ratio, IR==0 when strategy==benchmark, capture-ratio
+linearity), 30 differential tests against `analysis_v2/backtesting/
+risk_benchmark.py`, `risk_drawdown.py`, and `risk_volatility.py` -- all
+30 exact/near-exact matches, 10 golden anchors (2 tuple-returning
+functions serialized as lists; the harness's `_to_jsonable` only handles
+scalars/Series/DataFrame, not bare ndarrays).

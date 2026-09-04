@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  test:
+  core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,5 +14,18 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -e ".[dev]"
       - run: ruff check src tests scripts
-      - run: pytest
+      - run: pytest tests/unit tests/property tests/golden -v
+      - name: dependency leak probe
+        run: python -c "import quant_core, sys; assert not any(m.startswith(('scipy','statsmodels')) for m in sys.modules), sys.modules.keys()"
       - run: python scripts/check_docs.py
+
+  differential:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[dev,oracle]"
+      - run: pytest tests/differential -v

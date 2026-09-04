@@ -4,7 +4,8 @@
 >
 > 日期：2026-09-04
 >
-> 配套：[迁移清单](inventory.md)（逐函数目标）、
+> 配套：[详细技术方案](technical-spec.md)（包结构、签名、测试与排期）、
+> [迁移清单](inventory.md)（逐函数目标）、
 > [ADR-0006 分档准入](../decisions/0006-admission-tiers.md)、
 > [版本与数值语义](../versioning.md)
 
@@ -109,7 +110,97 @@ evaluation/gates/dsr_gate.py
 （对应平台的 `PortfolioRelease` 聚合），且 `analysis_v2/evaluation/robustness/redundancy.py`
 的 `detect_redundant_pairs` 与它计算同类问题——两份独立实现，互为 oracle。
 
-### 2.7 修订汇总
+### 2.7 第三轮扫描：信号原语、风险统计与学术算法（新增约 5100 行）
+
+第三轮覆盖前两轮未触及的区域，又发现五类。
+
+**（a）信号检测原语 — `signals/`（25 个文件对 `core`/`data` 零依赖）**
+
+约 40 个检测器类，形态统一为 `class XxxSignal: def detect(df) -> Series`。类与注册是壳，
+`detect()` 体内是确定型计算：
+
+| 文件 | 检测器 |
+|---|---|
+| `cross.py` | `EMACrossSignal` `VMACDCrossSignal` `MACrossSignal` `MACDSignal` `RSISignal` |
+| `divergence.py` | `RSIDivergenceSignal` `MACDDivergenceSignal` + `_find_local_extrema` `detect_divergence` |
+| `rsrs.py` | `compute_rsrs_slope_single` `compute_rsrs_slopes`（已是模块级纯函数）+ 两个信号类 |
+| `extreme.py` | `BIASExtremeSignal` `KDJSignal` `WRSignal` `CCISignal` |
+| `candlestick.py` | `DojiSignal` `HammerSignal` `HangingManSignal` `ShootingStarSignal` `InvertedHammerSignal` `EngulfingSignal` |
+| `patterns.py` | `GoldenCrossSignal` `DeathCrossSignal` `GapUpSignal` `GapDownSignal` `ThreeRisingCandlesSignal` `ThreeFallingCandlesSignal` |
+| `multi_timeframe.py` | `MTFCrossSignal` `MTFRSISignal` `MTFMACDSignal` `MTFBollingerSignal` |
+
+**判断：手法 B 的规模化场景。** 剥出 `detect()` 内核为纯函数进
+[`signals` 域](../domains/04-signals.md)，检测器类、注册表、`SignalResult` 对象留在业务侧。
+`rsrs.py` 的两个模块级函数走手法 A。
+
+排除：`dragon_tiger_timing` `first_board_low_open` `second_board` `news_signals`
+`sentiment_*` `llm_signals` `realtime_news_signals`——业务信号，不是原语。
+
+**（b）风险与绩效统计 — `backtesting/risk_*` + 三个文件（约 2400 行）**
+
+前两轮只捞到 `risk_decomp` 的一部分，漏掉大半：
+
+| 文件 | 遗漏的确定型函数 |
+|---|---|
+| `risk_benchmark.py` | `calculate_alpha_beta` `calculate_information_ratio` `calculate_capture_ratios` `calculate_treynor_ratio` `calculate_rolling_beta` `calculate_relative_drawdown` |
+| `risk_drawdown.py` | `compute_recovery_time` `calculate_ulcer_index` `calculate_ulcer_index_series` `compute_absolute_drawdown` |
+| `risk_position.py` | `kelly_criterion` `inverse_vol_weights` `rolling_risk_parity_weights` |
+| `risk_volatility.py` | `calculate_tail_ratio` `calculate_downside_deviation` `compute_volatility_summary` |
+| `risk_decomp.py` | `monte_carlo_var` `factor_risk_decomposition` |
+| `statistical_tests.py` | `bootstrap_sharpe_ci` `bootstrap_annual_return_ci` `t_test_against_benchmark` `sensitivity_analysis` |
+
+**（c）两个学术标准算法，前两轮均未提及**
+
+- `backtesting/walk_forward.py::purged_walk_forward_backtest`（约 230 行）——
+  **purged / embargo 交叉验证**。时序模型防泄漏的标准做法，做错了整个样本外结论作废。
+  这是本次三轮扫描中单个价值最高的发现。
+- `backtesting/market_impact.py::almgren_chriss_impact_bps`——
+  **Almgren-Chriss 冲击成本模型**，有公开论文可作差分参照，比自拟的 bps 表更可辩护。
+  同文件的 `estimate_capacity` `compute_turnover_cost` 一并。
+
+**（d）学术因子的计算内核**
+
+| 来源 | 内核 | 性质 |
+|---|---|---|
+| `factors/chip_distribution.py`（536 行） | `_triang_pdf` `_calc_cumpdf` `_winner_ratio` `_cost_quantile` | **筹码分布**的三角分布模型，确定型 |
+| `factors/capital_gain_overhang.py`（580 行） | `_calc_reference_price` `_cgo_core` | **CGO**（Grinblatt-Han），确定型 |
+| `factors/barra.py`（1705 行） | `_calc_yoy_growth_quarter_aware` | 财务同比的**季度感知**计算，难做对的一类 |
+
+这三项是"因子实现属于业务，不迁移"这条规则的例外：它们的**内核**是有公开定义的算法，
+只有池与参数属于业务。按手法 B 剥壳。
+
+**（e）评价统计子树 — `evaluation/statistics/`**
+
+| 子目录 | 行 | 可提取 |
+|---|---:|---|
+| `ic/` | 1614 | `compute_conditional_ic` `compute_rank_ic` `dedup_by_correlation` |
+| `regime/` | 569 | `compute_dynamic_thresholds` `classify_market_state` `compute_state_conditional_alpha` |
+| `composite/` | 1028 | `compute_correlation` `cluster_factors` `build_composite` |
+| `calibration/` | 277 | `calibrate_ic` `calibrate_ir` |
+
+`scoring/`(1875) `factor_quality/`(1067) `audit/`(2013) 是业务映射与审计，不迁移。
+
+另：`timing_engine/bar_builder.py` 的 `_round_to_bar` `_minute_of_day` 是 tick→bar 聚合的
+纯部分，归 `timeseries.resample_bars`；其余（`AccumulatingDataSource`、tushare 缓存、
+调度）是运行时，不迁移。
+
+`jk2bt/engine/order.py` 的 `will_sell_on_limit_up` `will_buy_on_limit_down` 是可成交性的
+第三份实现（已计入）；`order_target_percent` `rebalance_portfolio` 是执行政策，语义型。
+
+### 2.8 三轮汇总
+
+| 项 | 第一版 | 第二版 | 第三版 |
+|---|---|---|---|
+| 可提取计算面 | 约 5000 行 | 约 1.6 万行 | **约 2.1 万行** |
+| 批次数 | 6 | 12 | **15** |
+| core 生产行估算 | 2700 | 5050 | **约 7000** |
+| 截面算子重复份数 | 3 | 4 | 4 |
+| 单项最高价值发现 | winsorize 八份分叉 | 表达式算子库 | **purged walk-forward** |
+
+"能抽取的东西太少"的判断是对的。三轮下来，可提取量翻了四倍，而每一轮增量都来自
+**没有被抽象过**的代码——第一轮只看函数名，第二轮才看大函数内部，第三轮才看类的方法体。
+
+### 2.9 第二轮修订汇总
 
 | 项 | 第一版 | 第二版 |
 |---|---|---|

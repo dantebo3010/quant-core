@@ -308,3 +308,45 @@ hand-computed BARSLAST/BARSLASTCOUNT/CROSS traces), 12 property tests
 (ts_rank boundedness, bars_since non-negativity, ts_all implies ts_any),
 12 differential tests against `analysis_v2/factors/expression/functions.py`
 -- all 12 exact matches, 5 golden anchors.
+
+### Batch 8 — WorldQuant-style transforms and group operators (`quant_core.factors`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B8,
+from `analysis_v2/factors/expression/phase2_ops.py`: `ts_skewness`,
+`ts_kurtosis`, `ts_ir`, `ts_backfill`, `ts_regression`, `normalize`,
+`pasteurize`, `bucket`, `days_from_last_change`, `last_diff_value`,
+`humpdecay` (`factors/transforms.py`); `vector_neut`, `group_neutralize`,
+`group_mean`, `group_vector_neut`, `group_rank`, `group_zscore`
+(`factors/group_ops.py`).
+
+**Two near-duplicate-looking function pairs are documented as legitimately
+different, not merged:**
+
+- `pasteurize` (this batch: quantile-clip a whole time series against its
+  own quantiles, computed once) vs. `winsorize(method="quantile")`
+  (Batch 1: quantile-clip one date's cross-section, per date). Same
+  mathematical idea, different axis -- keeping them separate means neither
+  has to guess which axis a caller means.
+- `bucket` (this batch: rank a static series once with
+  `method="first"` tie-breaking, divide into `n_buckets` equal-width rank
+  bins) vs. `quantile_bucket` (Batch 1: per-date cross-sectional
+  equal-frequency `qcut`). Different formula, not just a different axis --
+  `bucket` does not guarantee equal-frequency buckets under ties, documented
+  explicitly in its docstring so it isn't mistaken for the qcut version.
+- `group_neutralize`/`group_rank`/`group_zscore` (this batch: flat Series +
+  a same-length group-label Series, via pandas `groupby`) vs.
+  `neutralize` (Batch 1: wide date x symbol panel regressed against
+  one-hot industry dummies per date). Different input shape for a related
+  purpose -- which one to reach for depends on what shape the caller's data
+  is already in, not on which is "more correct."
+
+`ts_regression`'s `rettype` has no default (0=residual, 1=slope,
+2=intercept, 3=R-squared) -- a wrong default here would silently return the
+wrong statistic with no error.
+
+Testing (37 new tests, 383 total): 24 unit tests, 16 property tests
+(normalize's L1 property, pasteurize never widening the range, bucket
+bounds, group-rank boundedness, group-neutralize's per-group zero-mean
+guarantee), 16 differential tests against
+`analysis_v2/factors/expression/phase2_ops.py` -- all 16 exact matches,
+6 golden anchors.

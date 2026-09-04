@@ -597,3 +597,55 @@ random simulation bit-for-bit) and a monkeypatch-based differential test
 that intercepts the actual `x0` array `risk_parity_optimization` passes
 to `scipy.optimize.minimize` internally, rather than re-deriving the
 formula by hand -- all 26 exact matches, 8 golden anchors.
+
+### Batch 14 — Trading cost and market-impact formulas (`quant_core.execution`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B14,
+from `analysis_v2/backtesting/market_impact.py`
+(`estimate_market_impact` -> `participation_impact`,
+`estimate_market_impact_series` -> `participation_impact_series`,
+`almgren_chriss_impact_bps` -> `almgren_chriss_impact`,
+`compute_turnover_cost` -> `turnover_cost`, `estimate_capacity`) and the
+pure-formula half of `analysis_v2/backtesting/cost_model.py::
+_adv_tier_slippage_bps` (-> `tiered_slippage`). First batch to populate
+the previously-empty `quant_core.execution` package scaffolding from B0.
+
+`tiered_slippage`'s `tiers`/`default_bps` never have defaults: the source
+hardcoded a specific five-tier A-share table
+(`>=0.9->15, >=0.7->25, >=0.5->35, >=0.3->50, else->80`) that is a business
+convention, not a universal formula. Per docs/migration/inventory.md
+section 4's split principle -- "拆分原则：公式归确定型，口径归语义型"
+(formulas are deterministic and belong in core; which table to use is
+semantics-determined and stays with the caller) -- this port keeps the
+lookup *mechanism* (highest matching threshold wins, tiers need not be
+pre-sorted) but requires the caller to supply the table.
+
+`participation_impact`/`participation_impact_series` generalize the
+source's hardcoded `sqrt(252)` daily-vol conversion into a required
+`periods_per_year` parameter -- the same no-default treatment already
+applied to every other annualization site in quant_core
+(docs/versioning.md section 7), and specifically what the batch's own
+grep gate (`grep -rn "252\|365\|ddof=1\|min_stocks" src/`) is designed to
+catch. Pass `periods_per_year=252` to reproduce the source's numbers
+exactly.
+
+`turnover_cost` keeps `compute_turnover_cost`'s exact signature, including
+a `prices` parameter the source itself never reads in the function body --
+kept rather than dropped, per extraction discipline: silently trimming
+even clearly-dead parameters during a port is a separate, reviewable
+decision, not something to fold into the copy step.
+
+`participation_impact_series` preserves a genuine scalar/series
+disagreement already present in the source: the scalar form treats
+non-positive `adv` as "return 0.0", while the series form treats an
+`adv` of exactly 0 as missing data (NaN result) via
+`.replace(0, np.nan)` -- not a divergence introduced by this port.
+
+Testing (80 new tests, 940 total): 18 unit tests (hand-computed impact
+formulas, tiered-slippage boundary/order-independence, capacity
+interpolation and no-breach cases), 35 property tests (impact
+non-negativity and monotonicity in participation, tiered-slippage output
+always drawn from the supplied table, non-increasing in ADV percentile),
+22 differential tests against `market_impact.py` and
+`cost_model.py::_adv_tier_slippage_bps` -- all 22 exact matches, 5 golden
+anchors.

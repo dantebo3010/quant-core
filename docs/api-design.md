@@ -81,7 +81,9 @@ samples = block_bootstrap(values, block_size=20, rng=rng)
 - 年化函数必须接收 `periods_per_year`。
 - 组合向量使用显式 labels 或保留 pandas Index。
 - NaN 行为逐函数说明，不建立复杂全局 missing policy。
-- 交易金额计算说明 rounding 和 precision；调用者决定最终入账精度。
+- 研究向量和连续优化可以使用浮点数。
+- 进入 `accounting` 的现金、费用、成交金额和已实现损益必须使用 `Decimal` 或调用方提供的等价定点类型；不得把二进制浮点累计值直接作为权威账本金额。
+- 交易金额计算必须说明 rounding、precision 和币种；调用者在进入账本边界前完成量化。
 
 ## 8. 命名
 

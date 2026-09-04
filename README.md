@@ -57,5 +57,6 @@ CLI、API、UI 和报表      → 外部应用
 - [工程质量](docs/quality.md)
 - [实施路线图](docs/roadmap.md)
 - [开源项目对照](docs/references.md)
+- [消费者驱动的能力准入](docs/decisions/0004-consumer-driven-admission.md)
 
 当前只建立架构和最小 Python 包骨架，尚未迁移旧项目代码。

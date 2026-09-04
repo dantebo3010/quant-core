@@ -21,13 +21,19 @@ portfolio_equity(account, prices)
 状态可以使用 frozen dataclass：
 
 ```python
+from decimal import Decimal
+
 @dataclass(frozen=True)
 class AccountState:
-    cash: float
+    cash: Decimal
     positions: Mapping[str, Position]
 ```
 
 类只是值对象。每次转换完整返回新状态，事件顺序由调用方决定。
+
+`str` 键是调用方传入的、不解释语义的稳定标识；核心不负责证券代码标准化。现金、费用、
+成交金额和已实现损益使用 `Decimal`（或明确实现相同定点语义的类型）。价格或权重可以在
+研究计算中使用浮点数，但必须在进入权威账本前按调用方声明的币种精度量化。
 
 ## 会计恒等式
 

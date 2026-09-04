@@ -2,6 +2,16 @@
 
 路线图按组件价值推进，不建设平台基础设施。
 
+## Phase 0：真实消费者与契约证据
+
+- 为候选函数记录至少两个真实调用场景；
+- 对比两个调用方的输入、输出、时间、单位、缺失值和精度要求；
+- 只有语义真实一致、能够脱离业务配置独立测试的计算才进入核心；
+- 没有第二个真实消费者时，实现在业务仓库保留，不为未来复用预建公共 API。
+
+退出条件：候选能力有两份可追溯的消费者证据、最小公共契约和独立预期结果。详细规则见
+[ADR-0004](decisions/0004-consumer-driven-admission.md)。后续 Phase 表示能力的实现顺序，不授权绕过本阶段。
+
 ## Phase 1：基础数值工具
 
 - 建立 `timeseries`、`indicators`、`factors`、`signals`、`evaluation` 模块。
@@ -42,10 +52,10 @@
 
 ## Phase 5：选择性提取旧能力
 
-按函数级别评估：
+在 Phase 0 条件成立后，按函数级别评估：
 
 - `analysis_v2`：按 `timeseries`、`indicators`、`factors`、`signals`、`evaluation` 重新归类后，提取 PIT、指标、因子评价和组合算法；
-- FPE：优化目标、约束和诊断函数；
+- `factor-portfolio-engine`（FPE）：优化目标、约束和诊断函数；
 - JK2BT：仅提取通用费用、撮合或会计公式；
 - QSearch：只提取统计方法，不迁移搜索流程和治理逻辑。
 

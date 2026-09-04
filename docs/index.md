@@ -29,3 +29,4 @@
 - [ADR-0001：无状态函数核心](decisions/0001-stateless-functional-core.md)
 - [ADR-0002：单一 Python 包](decisions/0002-single-package.md)
 - [ADR-0003：I/O 和业务逻辑外置](decisions/0003-io-and-business-outside.md)
+- [ADR-0004：消费者驱动的能力准入](decisions/0004-consumer-driven-admission.md)

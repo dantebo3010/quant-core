@@ -720,3 +720,56 @@ total symbol count), 21 differential tests against the actual
 21 exact matches (this batch's defining acceptance bar, per
 docs/migration/plan.md section 7: "表征测试全程逐位通过"), 3 golden
 anchors.
+
+### Batch 10 — Data validation primitives (`quant_core.timeseries.validate`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B10,
+a Peel extraction from `analysis_v2/core/store/quality_gate.py`'s private
+per-check functions (`_check_ohlc` -> `validate_ohlc`, `_check_pk` ->
+`null_key_mask` + `duplicate_key_mask`, `_check_null_ratio` ->
+`null_ratio`, `_check_date_range` -> `date_range_mask`,
+`_check_unit_sanity` -> `unit_sanity_mask`) and
+`analysis_v2/data_quality/comparator.py`'s `compare_field`/
+`FieldRule.within` (-> `field_discrepancy`). Fills in
+docs/domains/01-timeseries.md's `validate_ohlc` entry, which had a name
+and no implementation prior to this batch. Last of the 15 planned
+batches.
+
+Every source check this ports is a small pure boolean-mask or scalar
+computation wrapped in a much larger function that also decides which
+table/schema-specific column to look at (by hardcoded name or a candidate
+list), what severity to assign, and how to format a bilingual message.
+None of that wrapping is ported, per the same field-semantics rule B9 and
+B14 already established: every function here takes the series to check
+directly, never a DataFrame plus a hardcoded or guessed column name.
+
+`unit_sanity_mask`'s `floor` and `date_range_mask`'s `min_date`/
+`max_date` never have defaults: the source hardcoded a different
+magnitude floor per column (`amount`: 1.0, `volume`: 100.0,
+`market_cap`: 1e4, no shared formula between them) and fixed date bounds
+(1990-01-01, "tomorrow") that are data-source-specific conventions, not
+universal constants. `date_range_mask` additionally never reads the
+current wall-clock time itself (unlike the source's "tomorrow" bound) --
+docs/domains/01-timeseries.md's "无状态要求" (statelessness requirement)
+explicitly bars this domain from reading the current date; a caller
+wanting the source's not-in-the-future check passes
+`max_date=pd.Timestamp.now().normalize() + pd.Timedelta(days=1)` itself.
+
+`field_discrepancy` preserves a real source quirk: the one-NaN case
+returns `abs(a - b)` as `abs_diff`, which is itself NaN when one operand
+is NaN -- not "fixed" to return e.g. `inf`, because every real caller in
+the source only reads the accompanying `within_tolerance=False`, and a
+NaN `abs_diff` still correctly signals disagreement.
+
+Testing (88 new tests, 1097 total): 17 unit tests (hand-computed OHLC/key/
+date-range/unit-sanity cases, all four `field_discrepancy` branches), 35
+property tests (valid synthetic OHLC bars never flagged, null ratio
+bounded and exact, duplicate mask never overlaps null mask,
+`field_discrepancy` symmetry), 30 differential tests against the actual
+`quality_gate.py` `_check_*` functions and `comparator.py::compare_field`
+(driven via their real `QualityIssue`-list side channel, matching counts
+exactly) -- all 30 exact matches, 6 golden anchors.
+
+This completes all 15 batches planned in
+[docs/migration/technical-spec.md](docs/migration/technical-spec.md)
+section 7.

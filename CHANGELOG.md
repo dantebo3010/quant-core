@@ -263,3 +263,48 @@ significant p-values, more trials never increases DSR's z-score), 13
 differential tests against scipy (the `_stats` foundation) plus 6 against
 `analysis_v2` (5 exact matches, 1 exposing and documenting the BH
 divergence above), 8 golden anchors.
+
+### Batch 7 — Time-series operators (`quant_core.indicators.ts_ops`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B7:
+`ref`, `ts_diff`, `ts_sum`, `ts_std`, `ts_slope`, `ts_rank`, `ts_count`,
+`ts_all`, `ts_any`, `bars_since`, `bars_since_count`, `cross`, ported from
+`analysis_v2/factors/expression/functions.py`.
+
+**Preserved rather than fixed: the source's two-tier warm-up convention.**
+The source's own module docstring documents a deliberate inconsistency:
+`SMA`/`HHV`/`LLV`/`SUM`/`COUNT` use `min_periods=1` (a partial window still
+produces a value), while `ts_mean`/`ts_sum`/`ts_std`/`ts_max`/`ts_min`/`SLOPE`
+use pandas' strict default (`min_periods=window`). The source explains why
+this was never unified: doing so changes historical output for every
+downstream factor panel, and the fix requires a scoped recompute, not a
+drive-by patch. This port keeps the same split and makes it a parameter
+instead of a hidden default: `ts_sum`/`ts_std` take an explicit
+`min_periods` (defaulting to the strict `ts_*`-family behavior);
+`ts_count`/`ts_all`/`ts_any` default to the loose `COUNT`/`EVERY`/`EXIST`
+behavior. `ma`/`highest`/`lowest` (Batch 5) already carry the strict
+convention matching `analysis_v2/indicators/indicators.py`'s originals, so
+this batch does not introduce `SMA`/`HHV`/`LLV` aliases -- they already
+exist under those names with compatible semantics.
+
+`bars_since` (BARSLAST) treats NaN in the condition as False, not
+"unknown" -- matches the source's explicit choice, documented in its
+comments as avoiding numpy's truthy-NaN footgun (`bool(nan)` is `True`).
+Bars before any True has ever occurred return `len(condition)`, not NaN,
+so downstream threshold comparisons behave identically to the source.
+
+Extended `tests/differential/_oracles.py` with
+`require_analysis_v2_dotted`: `factors/expression/functions.py` itself
+uses relative imports (`from ...indicators import adx as _ind_adx`), which
+only resolve under real package import, not the direct-file-loading
+approach used for Batches 1-4's oracles. This variant accepts the cost of
+pulling in `analysis_v2.factors.__init__.py`'s full dependency chain
+(pydantic, duckdb, pyarrow, statsmodels, scikit-learn -- all now installed
+in this environment's oracle extras) since there's no way around it for a
+file with relative imports; skips cleanly when that chain is unmet.
+
+Testing (45 new tests, 337 total): 21 unit tests (including exact
+hand-computed BARSLAST/BARSLASTCOUNT/CROSS traces), 12 property tests
+(ts_rank boundedness, bars_since non-negativity, ts_all implies ts_any),
+12 differential tests against `analysis_v2/factors/expression/functions.py`
+-- all 12 exact matches, 5 golden anchors.

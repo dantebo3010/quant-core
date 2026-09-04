@@ -649,3 +649,74 @@ always drawn from the supplied table, non-increasing in ADV percentile),
 22 differential tests against `market_impact.py` and
 `cost_model.py::_adv_tier_slippage_bps` -- all 22 exact matches, 5 golden
 anchors.
+
+### Batch 9 — Point-in-time panel primitives (`quant_core.timeseries`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B9,
+a Carve extraction (docs/migration/plan.md section 2.3, extraction
+technique C -- characterization tests first, never fix bugs mid-port)
+from `analysis_v2/ml/platform/data/pit_panel.py`'s three highest-risk
+functions: `_count_trading_days_since_listing` (->
+`trading_days_since_first_seen`), `apply_disclosure_lag` (->
+`mask_before_disclosure`), and `check_survivorship_bias` (->
+`survivorship_summary`). First batch to populate the previously-empty
+`quant_core.timeseries` scaffolding from B0.
+
+**This is a narrow slice of a ~1500-line source file, by design.** The
+batch's own acceptance criterion (docs/migration/plan.md section 7) is
+"字段语义参数化，core 不认识任何具体字段名" (field semantics must be
+parametrized -- core must not know any specific column name). The source
+functions hardcode candidate column names (`["is_st", "st_status"]`,
+`["ann_date", "announcement_date", "disclosure_date"]`, ...), emit
+Chinese-language `UserWarning`s and structured log messages, and attach
+audit metadata via `df.attrs` -- none of that is ported; only the
+temporal-arithmetic decision that survives once a caller has already
+identified which series to look at. Three further exclusions, all
+documented in the module docstring:
+
+- `compute_tradable_mask` (ST/suspension/limit-up-limit-down/
+  delisting-period detection) is excluded entirely, not trimmed: per
+  docs/migration/inventory.md section 4, "what counts as tradable" is
+  semantics-determined (ADR-0005, still Proposed) and stays in the
+  consuming repository.
+- `check_survivorship_bias`'s embedded IC-comparison sub-feature
+  (`ic_all`/`ic_active`/`ic_diff_pct`) is not reproduced: it duplicates
+  cross-sectional IC math already ported in B3
+  (`quant_core.evaluation.ic.cross_sectional_ic`); composing this
+  module's `potentially_delisted_symbols` output with that existing
+  function reproduces the same comparison without a second IC
+  implementation to keep in sync.
+- `build_pit_panel` (495 lines) and `compute_tradable_mask` (623 lines)
+  are largely I/O and column-name-resolution pipelines with little
+  reusable pure computation once those two concerns are stripped; not
+  ported.
+
+`medium_risk_threshold`/`high_risk_threshold` never have defaults: the
+source hardcoded 5%/10% delisted-ratio cutoffs with no stated rationale --
+same treatment as B14's ADV-tier table.
+
+`survivorship_summary` raises `ValueError` on empty input rather than the
+source's placeholder all-zero/"low"-risk report -- a deliberate,
+documented divergence (a survivorship check on no data is a caller error,
+not a meaningful "low risk" finding), not an oversight; flagged explicitly
+in the docstring per this batch's "record don't fix" discipline applying
+only to bugs found in the *ported* logic, not to a fresh decision about
+this port's own error-handling boundary.
+
+`mask_before_disclosure` preserves the source's NaT-handling exactly:
+rows with an unparseable/missing disclosure date are left unmasked
+(pandas' own `NaT > date` evaluates to `False`, not NaN) -- verified
+directly against the source in
+`test_mask_before_disclosure_matches_source_with_nat_disclosures`.
+
+Testing (69 new tests, 1009 total): 15 unit tests (hand-computed tenure
+counts including a listing-gap-does-not-reset case, disclosure masking
+edge cases, survivorship risk-level boundaries), 30 property tests
+(tenure always non-negative and zero at first appearance, disclosure
+masking never un-masks pre-existing NaN and masks exactly the rows the
+mask predicate says it should, active+delisted always partitions the
+total symbol count), 21 differential tests against the actual
+`pit_panel.py` source functions on randomized long-format panels -- all
+21 exact matches (this batch's defining acceptance bar, per
+docs/migration/plan.md section 7: "表征测试全程逐位通过"), 3 golden
+anchors.

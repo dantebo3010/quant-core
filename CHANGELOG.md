@@ -206,3 +206,60 @@ Testing (26 new tests, 257 total): 14 unit tests, 12 property tests
 rank correlation only depends on order, IC-IR sign matching mean sign),
 6 differential tests against `core/ic_core.py` (all passing, including
 the numpy-vs-scipy rank correlation equivalence check), 2 golden anchors.
+
+### Batch 3 continuation + Batch 4 — Significance tests and resampling (`quant_core.evaluation`)
+
+Migrated the functions deferred from Batch 3 (`ic_significance`,
+`newey_west_tstat`) plus Batch 4 per
+[docs/migration/inventory.md](docs/migration/inventory.md):
+`deflated_sharpe_ratio`, `probability_of_backtest_overfitting`,
+`benjamini_hochberg` (`evaluation/significance.py`), `block_bootstrap_mean`,
+`block_bootstrap_ic_test` (`evaluation/resampling.py`).
+
+**New internal module `evaluation/_stats.py`**: pure-numpy reimplementations
+of the normal CDF/PPF and Student-t CDF/SF, since every function in this
+batch needs one of them and scipy is not a runtime dependency. Normal PPF
+uses Acklam's rational approximation refined by one Halley step; the t
+distribution is computed via the regularized incomplete beta function using
+the Numerical Recipes continued-fraction algorithm (the same general
+approach scipy itself uses). Differentially verified against
+`scipy.stats.norm`/`scipy.stats.t` to rtol 1e-9..1e-12 across df in
+{1,2,5,10,30,100} and the full support -- this is the load-bearing
+verification for the entire batch, since none of the higher-level
+functions have their own scipy-free ground truth otherwise.
+
+**A same-name, two-file duplicate turned out to be a true duplicate**:
+`analysis_v2/core/ic_core.py::block_bootstrap_ic_test` and
+`analysis_v2/evaluation/robustness/bootstrap.py::block_bootstrap_ic_test`
+were flagged in the inventory as needing "line-by-line comparison before
+merging, not assuming they're equivalent." They turned out to be the same
+algorithm verbatim (`test_block_bootstrap_ic_test_parametric_part_matches_both_legacy_copies`
+confirms their parametric halves agree with each other to full precision) --
+one port, not a reconciliation.
+
+**A real numerical divergence was found and *not* silently corrected**:
+`benjamini_hochberg`'s `adjusted_p_values` initially used the textbook BH
+formula (running minimum of `p_(k) * n / k` from the top, guaranteeing
+monotonicity in sorted order). The source instead applies
+`p_(i) * n / i` elementwise with no monotonicity enforcement. Differential
+testing caught the mismatch immediately (28/30 elements differed). Per the
+migration's extraction discipline, the port now matches the source exactly
+and the difference is documented in the function's docstring rather than
+"fixed" -- `rejected` (which hypotheses are significant) is correct either
+way since it comes from a separate, correct threshold step; only the
+*reported* adjusted p-value for individual hypotheses can read as
+non-monotone if the source formula is used, which is now explicit rather
+than silently improved-upon.
+
+`probability_of_backtest_overfitting` takes an already-computed `ic_series`
+rather than raw factor/return panels (unlike the source's `compute_pbo`,
+which called `cross_sectional_ic` internally) -- IC computation is
+`quant_core.evaluation.ic`'s job, not this function's; composing them is
+the caller's responsibility.
+
+Testing (42 new tests, 299 total): 22 unit tests, 12 property tests
+(p-values bounded in [0,1], BH rejection is a subset of individually
+significant p-values, more trials never increases DSR's z-score), 13
+differential tests against scipy (the `_stats` foundation) plus 6 against
+`analysis_v2` (5 exact matches, 1 exposing and documenting the BH
+divergence above), 8 golden anchors.

@@ -38,3 +38,46 @@ def require_analysis_v2():
         return importlib.import_module("analysis_v2")
     except ImportError:
         pytest.skip(f"could not import analysis_v2 from {path!r}")
+
+
+def require_analysis_v2_module(relative_path: str):
+    """Load a single analysis_v2 source file directly via its file path,
+    bypassing ``analysis_v2/__init__.py`` and intermediate package
+    ``__init__.py`` files entirely.
+
+    Several analysis_v2 subpackages (e.g. ``factors/__init__.py``) pull in
+    a long chain of production dependencies (pydantic, duckdb, ...) purely
+    as import-time side effects, even though the specific module under
+    test (e.g. ``factors/cross_section_ops.py``) has none of its own. Using
+    ``importlib.import_module("analysis_v2.factors.cross_section_ops")``
+    would drag in that whole chain just to reach one leaf file. Loading the
+    file directly avoids it, and is the only way several oracle modules in
+    this migration are reachable without installing analysis_v2's full
+    production dependency set.
+
+    Parameters
+    ----------
+    relative_path : str
+        Path relative to the analysis_v2 repository root, e.g.
+        ``"analysis_v2/factors/cross_section_ops.py"``.
+    """
+    path = os.environ.get("ANALYSIS_V2_PATH")
+    if not path:
+        pytest.skip("ANALYSIS_V2_PATH not set; skipping differential test against analysis_v2")
+    import importlib.util
+    from pathlib import Path
+
+    file_path = Path(path) / relative_path
+    if not file_path.exists():
+        pytest.skip(f"oracle file not found: {file_path}")
+
+    module_name = f"_oracle_{file_path.stem}"
+    spec = importlib.util.spec_from_file_location(module_name, file_path)
+    if spec is None or spec.loader is None:
+        pytest.skip(f"could not load oracle module from {file_path}")
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except ImportError as exc:
+        pytest.skip(f"oracle module {file_path} has unmet dependencies: {exc}")
+    return module

@@ -86,3 +86,30 @@ def series_factory():
 @pytest.fixture
 def rng():
     return np.random.default_rng(20260904)
+
+
+def _make_ohlc(n: int, *, seed: int = 0, holes: bool = False) -> pd.DataFrame:
+    """Deterministic synthetic OHLC panel with a valid high>=low relationship."""
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2024-01-02", periods=n)
+    close = 100.0 * np.exp(np.cumsum(rng.normal(0.0, 0.01, size=n)))
+    open_ = close * (1 + rng.normal(0.0, 0.002, size=n))
+    spread = np.abs(rng.normal(0.0, 0.01, size=n)) + 1e-4
+    high = np.maximum(open_, close) * (1 + spread)
+    low = np.minimum(open_, close) * (1 - spread)
+    volume = rng.uniform(1e5, 1e6, size=n)
+    df = pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=dates
+    )
+    if holes:
+        mask = rng.random(size=len(df)) < 0.1
+        df.loc[mask, ["open", "high", "low", "close", "volume"]] = np.nan
+    return df
+
+
+@pytest.fixture
+def ohlc_factory():
+    """Returns a callable building a deterministic OHLCV DataFrame with a
+    valid high >= max(open, close) >= min(open, close) >= low relationship.
+    """
+    return _make_ohlc

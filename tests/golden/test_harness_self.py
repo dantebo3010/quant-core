@@ -4,12 +4,8 @@ mechanism itself works before any real function depends on it.
 
 from __future__ import annotations
 
-import os
-
 import numpy as np
 import pandas as pd
-
-from tests.golden._harness import assert_golden
 
 
 def test_golden_roundtrip_series(tmp_path, monkeypatch):

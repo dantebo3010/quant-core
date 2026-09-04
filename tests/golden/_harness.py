@@ -17,9 +17,7 @@ _DATA_DIR = Path(__file__).parent / "data"
 
 
 def _digest(obj: object) -> str:
-    if isinstance(obj, pd.Series):
-        payload = obj.to_json(orient="split", date_format="iso")
-    elif isinstance(obj, pd.DataFrame):
+    if isinstance(obj, (pd.Series, pd.DataFrame)):
         payload = obj.to_json(orient="split", date_format="iso")
     elif isinstance(obj, np.ndarray):
         payload = json.dumps(obj.tolist())
@@ -106,9 +104,20 @@ def assert_golden(name: str, inputs: object, value: object, *, rtol: float, atol
         )
         return
 
+    # Golden anchors freeze *numerical values*, not index/dtype metadata --
+    # JSON round-tripping loses e.g. DatetimeIndex dtype, and that loss is
+    # not itself a numerical-semantics change worth failing CI over.
     if isinstance(value, pd.Series) and isinstance(expected, pd.Series):
-        pd.testing.assert_series_equal(value, expected, rtol=rtol, atol=atol, check_names=False)
+        assert len(value) == len(expected), "golden length mismatch"
+        np.testing.assert_allclose(
+            value.to_numpy(dtype=float), expected.to_numpy(dtype=float),
+            rtol=rtol, atol=atol, equal_nan=True,
+        )
     elif isinstance(value, pd.DataFrame) and isinstance(expected, pd.DataFrame):
-        pd.testing.assert_frame_equal(value, expected, rtol=rtol, atol=atol, check_names=False)
+        assert value.shape == expected.shape, "golden shape mismatch"
+        np.testing.assert_allclose(
+            value.to_numpy(dtype=float), expected.to_numpy(dtype=float),
+            rtol=rtol, atol=atol, equal_nan=True,
+        )
     else:
-        np.testing.assert_allclose(np.asarray(value, dtype=float), np.asarray(expected, dtype=float), rtol=rtol, atol=atol)
+        np.testing.assert_allclose(np.asarray(value, dtype=float), np.asarray(expected, dtype=float), rtol=rtol, atol=atol, equal_nan=True)

@@ -61,6 +61,7 @@ quant_core/
 ├── portfolio/     资产分配、约束与优化
 ├── execution/     调仓、费用、滑点与参考成交
 ├── accounting/    显式状态转移与损益计算
+├── market_rules/  交易所制度约束的可成交性判定
 ├── backtest/      对纯组件的参考组合函数
 ├── _typing.py     仅在需要时提供共享类型
 └── _results.py    仅在需要时提供共享结果值对象
@@ -79,7 +80,7 @@ market arrays                 ─→ indicators ─→ factors ─→ signals
 factors/signals + returns     ─→ evaluation
 returns/exposures             ─→ risk
 signals/scores + risk inputs  ─→ portfolio targets
-targets + current positions   ─→ execution ─→ fills ─→ accounting
+targets + current positions   ─→ market_rules ─→ execution ─→ fills ─→ accounting
 
 backtest = 对以上函数的可选参考组合
 ```
@@ -91,6 +92,7 @@ backtest = 对以上函数的可选参考组合
 - `evaluation` 接受普通数值序列，不要求输入来自特定 factor/signal 类。
 - `risk` 负责风险估计，`portfolio` 负责使用估计进行资产分配。
 - `portfolio` 不依赖策略、回测或账户对象。
+- `market_rules` 判定制度约束下能否成交、能成交多少；规则取值由调用方传入（ADR-0005）。
 - `execution` 只做数值和状态转换，不连接市场。
 - `accounting` 的状态由参数传入，不保存在全局或 singleton。
 - `backtest` 只是参考组合函数，不是 Runtime。
@@ -129,4 +131,5 @@ backtest = 对以上函数的可选参考组合
 - 删除 backtest 模块不会影响 indicators、factors、evaluation 或 portfolio。
 - 不联网也能运行全部单元测试。
 - 核心函数不关心结果最终用于研究、paper 还是 live。
+- 数值口径的变化对调用方可见且可复现，见[版本与数值语义](versioning.md)。
 - 一个源文件可以在几分钟内理解，不需要先学习平台生命周期。

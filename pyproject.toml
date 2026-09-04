@@ -7,10 +7,12 @@ name = "quant-core"
 version = "0.0.0"
 description = "Stateless quantitative computing components"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy>=1.26", "pandas>=2.1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+solver = ["cvxpy>=1.4"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+oracle = ["scipy>=1.11", "statsmodels>=0.14"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/quant_core"]
@@ -21,3 +23,8 @@ target-version = "py311"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+ignore_missing_imports = true

@@ -20,6 +20,7 @@
 | Differential test | 与 SciPy、statsmodels、CVXPY、TA-Lib 或旧实现比较 |
 | Regression test | 固定 bug 样本，防止复发 |
 | Benchmark | 大数组和长面板性能退化检测 |
+| Golden | 冻结输入输出，锚定数值口径，见[版本与数值语义](versioning.md) |
 
 ## 重点不变量
 
@@ -37,7 +38,7 @@
 
 迁入前回答：
 
-1. 这个计算是否已有两个真实业务消费者，而不只是两个设想场景？
+1. 属于哪一档（[ADR-0006](decisions/0006-admission-tiers.md)）？语义型才需要两个真实业务消费者；确定型只需独立预期结果。
 2. 能否在没有旧项目配置和数据目录时调用？
 3. 数学语义和时间语义是否清楚？
 4. 是否有独立预期结果？

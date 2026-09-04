@@ -71,13 +71,25 @@ def require_analysis_v2_module(relative_path: str):
     if not file_path.exists():
         pytest.skip(f"oracle file not found: {file_path}")
 
+    import sys as _sys
+
+    if path not in _sys.path:
+        _sys.path.insert(0, path)
+
     module_name = f"_oracle_{file_path.stem}"
     spec = importlib.util.spec_from_file_location(module_name, file_path)
     if spec is None or spec.loader is None:
         pytest.skip(f"could not load oracle module from {file_path}")
     module = importlib.util.module_from_spec(spec)
+    # Register in sys.modules before exec: some source files use dataclasses
+    # with string type annotations, which the dataclasses module resolves
+    # via sys.modules[cls.__module__] -- without this the lookup raises
+    # AttributeError on None instead of a clean ImportError/skip.
+    _sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
     except ImportError as exc:
         pytest.skip(f"oracle module {file_path} has unmet dependencies: {exc}")
+    finally:
+        _sys.modules.pop(module_name, None)
     return module

@@ -107,3 +107,66 @@ Testing (48 new tests, 180 total in the suite):
   dependency chain (pydantic, duckdb, ...) which is irrelevant to the leaf
   module under test.
 - 7 golden anchors.
+
+### Batch 2 — Return and performance statistics (`quant_core.evaluation`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B2.
+Consolidates `analysis_v2/core/metrics.py` and
+`analysis_v2/evaluation/robustness/metrics_daily.py`, which disagreed on
+the compounding convention for annualized return -- a real, material
+difference (verified in `test_annualized_return_arithmetic_vs_geometric_differ`),
+not a rounding-level one.
+
+**Numerical-semantics decisions:**
+
+- `annualized_return(returns, *, periods_per_year, method)`: `method` has
+  **no default**. `"arithmetic"` is `mean(returns) * periods_per_year`
+  (`core/metrics.py`); `"geometric"` is
+  `(1+returns).prod() ** (periods_per_year/n) - 1`
+  (`metrics_daily.py`). Both differentially verified exact matches against
+  their respective sources.
+- `max_drawdown(returns, *, method="geometric")`: `"geometric"` computes
+  drawdown on compounded wealth (both sources' primary path);
+  `"arithmetic"` on cumulative-summed returns (`core/metrics.py`'s
+  alternate path). Both verified.
+- `sharpe_ratio(..., method="arithmetic")`: `"arithmetic"` matches
+  `core/metrics.py::sharpe_ratio` exactly (mean/std of per-period excess
+  returns, then annualize the ratio). `"geometric"` matches
+  `metrics_daily.py::compute_sharpe` (divide geometric annualized return by
+  annualized volatility).
+- **A ddof mismatch was caught by the differential harness, not by
+  reading the source carefully enough the first time**: an initial port
+  assumed both sources used population std (ddof=0) for volatility, since
+  `core/metrics.py::annualized_vol` explicitly does
+  (`np.std(...)`, ddof=0). But `metrics_daily.py::compute_annualized_vol`
+  uses `returns.std()` -- pandas' *default* ddof=1, silently different from
+  numpy's default. This was invisible in review and only surfaced as a
+  ~0.5% numerical mismatch in
+  `test_sharpe_geometric_matches_metrics_daily` and
+  `test_sortino_matches_metrics_daily`. Fixed by hardcoding `ddof=1` inside
+  `sharpe_ratio`'s `"geometric"` path and `sortino_ratio` (both port
+  `metrics_daily.py` formulas specifically), while
+  `annualized_volatility`'s own default stays `ddof=0` to match
+  `core/metrics.py`. This is exactly the class of bug
+  docs/migration/plan.md's differential-testing requirement exists to
+  catch, and it worked as designed.
+- `turnover()` ports `backtesting/metrics.py::calculate_turnover`
+  unchanged. Differential test against that source is written but
+  **skipped in this environment** -- reaching it via normal package import
+  pulls in `analysis_v2.backtesting`'s full dependency chain
+  (pydantic, duckdb, pyarrow, statsmodels, scikit-learn, ...), and its use
+  of relative imports (`from ..backtesting.types import ...`) makes the
+  direct-file-loading approach used elsewhere in this batch inapplicable.
+  Confidence instead comes from a hand-computed unit test
+  (`test_turnover_hand_computed`) reproducing the source formula by
+  inspection.
+
+`drawdown_series()` is new (not a direct port): returns a `DrawdownResult`
+with the full drawdown path, trough date, and recovery time, since several
+call sites in the source recomputed these ad hoc.
+
+Testing (51 new tests, 231 total): 27 unit tests, 16 property tests
+(drawdown non-positivity, win-rate boundedness, NAV monotonicity under
+all-positive returns, return/price round-trip), 10 of 11 differential tests
+passing against `core/metrics.py` and `metrics_daily.py` (1 skipped per
+above), 8 golden anchors.

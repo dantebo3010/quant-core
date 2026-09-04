@@ -46,6 +46,28 @@ class ICSummary:
 
 
 @dataclass(frozen=True)
+class SplitFold:
+    """One train/test fold from a time-ordered split.
+
+    Attributes
+    ----------
+    train_start, train_end : int
+        Half-open ``[train_start, train_end)`` integer position range for
+        the training set (suitable for ``.iloc[train_start:train_end]``).
+    test_start, test_end : int
+        Half-open ``[test_start, test_end)`` integer position range for
+        the test set. ``test_start`` already reflects any purge gap;
+        ``train_end`` already reflects any embargo shrinkage -- both
+        splitters guarantee ``train_end <= test_start``.
+    """
+
+    train_start: int
+    train_end: int
+    test_start: int
+    test_end: int
+
+
+@dataclass(frozen=True)
 class RegressionResult:
     """Result of a single cross-sectional or time-series OLS fit."""
 

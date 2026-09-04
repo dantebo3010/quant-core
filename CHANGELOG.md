@@ -398,3 +398,48 @@ risk_benchmark.py`, `risk_drawdown.py`, and `risk_volatility.py` -- all
 30 exact/near-exact matches, 10 golden anchors (2 tuple-returning
 functions serialized as lists; the harness's `_to_jsonable` only handles
 scalars/Series/DataFrame, not bare ndarrays).
+
+### Batch 13 — Walk-forward and purged-K-fold splitting (`quant_core.evaluation.splitting`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B13.
+A Carve extraction, not a Lift: neither source function exposed the fold
+arithmetic on its own. `walk_forward_split` extracts the window/train/test
+geometry from `analysis_v2/backtesting/walk_forward.py::
+walk_forward_backtest` (which fuses that geometry with actually running
+`backtest_fn` on each fold); `purged_kfold_split` extracts the
+embargo+purge geometry from the same file's `purged_walk_forward_backtest`
+(same fusion, plus optional per-fold grid search). Both now return the
+splitting decision alone, as a list of `SplitFold(train_start, train_end,
+test_start, test_end)` -- a new frozen dataclass in `_results.py`, added
+because a leakage bug from swapping `train_end`/`test_start` in a bare
+tuple is exactly the mistake explicit field names exist to prevent.
+
+`min_train`/`min_test` (`walk_forward_split`) and `n_train`/`n_test`/
+`embargo` (`purged_kfold_split`) never have defaults: these are the
+parameters that directly decide whether a fold leaks future information
+into training, so inheriting an unexamined default here would be the
+exact kind of silent decision the no-default convention
+(docs/versioning.md section 7) exists to prevent. `n_windows`,
+`train_ratio`, `n_splits`, `purge`, and `expanding` keep the source's
+defaults since they don't carry that same leakage risk.
+
+Both splitters preserve source quirks rather than "fixing" them:
+`purged_kfold_split` keeps the source's hardcoded minimums of 10 training
+and 5 test positions per fold (below which the fold is silently skipped,
+not raised) -- these thresholds have no stated rationale in the source
+either, but changing them would be a behavior change, not a port.
+
+Testing (86 new tests, 661 total): 16 unit tests (hand-computed fold
+boundaries, embargo/purge arithmetic, expanding-vs-rolling, skip
+conditions), 60 property tests across randomized `(n, min_train, min_test,
+n_windows, train_ratio, expanding)` / `(n, n_train, n_test, embargo,
+purge, n_splits, expanding)` combinations asserting the core leakage
+invariant (`train_end <= test_start`, with the purge gap enforced
+explicitly) plus fold-monotonicity and in-bounds checks -- this is the
+batch whose entire purpose is the leakage guarantee, so it gets 20-seed
+randomized coverage per property rather than a handful of fixed cases, 8
+differential tests that drive the actual source functions
+(`walk_forward_backtest`, `purged_walk_forward_backtest`) with a stub
+`backtest_fn` recording which integer positions it was called with, then
+compare those recorded fold boundaries against quant_core's standalone
+splitters -- all 8 exact matches, 2 golden anchors.

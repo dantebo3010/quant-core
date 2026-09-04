@@ -41,6 +41,7 @@ from quant_core.evaluation.performance import (
     win_rate,
 )
 from quant_core.evaluation.resampling import block_bootstrap_ic_test, block_bootstrap_mean
+from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
 from quant_core.evaluation.significance import (
     benjamini_hochberg,
     deflated_sharpe_ratio,
@@ -76,6 +77,7 @@ __all__ = [
     "max_drawdown",
     "newey_west_tstat",
     "probability_of_backtest_overfitting",
+    "purged_kfold_split",
     "recovery_time",
     "relative_drawdown",
     "rolling_beta",
@@ -86,5 +88,6 @@ __all__ = [
     "treynor_ratio",
     "turnover",
     "ulcer_index",
+    "walk_forward_split",
     "win_rate",
 ]

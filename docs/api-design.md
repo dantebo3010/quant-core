@@ -95,7 +95,7 @@ ledoit_wolf_covariance
 min_variance_weights
 linear_transaction_cost
 apply_fill
-simulate_rebalance
+backtest_weights
 ```
 
 避免没有必要的抽象名称：
@@ -108,3 +108,9 @@ ExecutionOrchestrator
 UnifiedFramework
 ```
 
+领域名也使用量化行业惯例：
+
+- 市场序列变换叫 `indicator`；
+- 具有收益、风险或资产排序语义的变量叫 `factor`；
+- 方向、进出场或目标强度叫 `signal`；
+- `feature` 只作为机器学习调用方组织输入矩阵时的通用概念，不设顶层模块。

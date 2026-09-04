@@ -4,18 +4,21 @@
 
 ## 组件文档
 
-1. [Types](domains/01-types.md)
-2. [Data](domains/02-data.md)
-3. [Features](domains/03-features.md)
-4. [Statistics](domains/04-statistics.md)
-5. [Portfolio](domains/05-portfolio.md)
-6. [Execution](domains/06-execution.md)
-7. [Accounting](domains/07-accounting.md)
-8. [Simulation](domains/08-simulation.md)
+1. [Time Series](domains/01-timeseries.md)
+2. [Indicators](domains/02-indicators.md)
+3. [Factors](domains/03-factors.md)
+4. [Signals](domains/04-signals.md)
+5. [Evaluation](domains/05-evaluation.md)
+6. [Risk](domains/06-risk.md)
+7. [Portfolio](domains/07-portfolio.md)
+8. [Execution](domains/08-execution.md)
+9. [Accounting](domains/09-accounting.md)
+10. [Backtest](domains/10-backtest.md)
 
 ## 公共设计
 
 - [设计总览](architecture.md)
+- [模块命名与边界](naming.md)
 - [API 设计](api-design.md)
 - [工程质量](quality.md)
 - [实施路线图](roadmap.md)
@@ -26,4 +29,3 @@
 - [ADR-0001：无状态函数核心](decisions/0001-stateless-functional-core.md)
 - [ADR-0002：单一 Python 包](decisions/0002-single-package.md)
 - [ADR-0003：I/O 和业务逻辑外置](decisions/0003-io-and-business-outside.md)
-

@@ -21,42 +21,69 @@
 
 ## Qlib
 
-参考其数据表达式、特征计算、因子分析和组合算法，但不复制 Workflow、Recorder、数据准备和完整研究平台。
+参考其数据表达式、ML feature 组织、因子评价和组合算法，但不复制 Workflow、Recorder、数据准备和完整研究平台。Qlib 把 Alpha158/Alpha360 的模型输入字段分组称为 `feature`；这是机器学习数据集语义，不等于 core 应建立一个宽泛的 `features` 模块。
 
 - [Qlib Data Layer](https://qlib.readthedocs.io/en/latest/component/data.html)
-- [Qlib GitHub](https://github.com/microsoft/qlib)
+- [Qlib package structure](https://github.com/microsoft/qlib/tree/main/qlib)
+- [Qlib Alpha handlers](https://github.com/microsoft/qlib/blob/main/qlib/contrib/data/handler.py)
 
 对应关系：
 
 ```text
-Qlib feature/data expressions → quant_core.data / features
-Qlib analysis                → quant_core.stats
-Qlib portfolio algorithms    → quant_core.portfolio
-Qlib workflow/recorder       → 不属于 quant-core
+Qlib time/data expressions  → quant_core.timeseries / indicators
+Qlib Alpha feature fields   → quant_core.factors 的输出可作为这些输入
+Qlib contrib.evaluate       → quant_core.evaluation
+Qlib portfolio algorithms   → quant_core.risk / portfolio
+Qlib workflow/recorder      → 不属于 quant-core
 ```
 
 ## LEAN
 
-参考 Insight、PortfolioTarget、费用、滑点、订单和持仓计算之间的概念分离，但不实现 Algorithm Framework 或交易节点。
+参考 `Indicators` 以及 Algorithm Framework 中 `Alphas / Portfolio / Risk / Execution` 的职责分离，但不实现 Framework 或交易节点。
 
 - [LEAN Algorithm Framework](https://www.quantconnect.com/docs/v2/writing-algorithms/algorithm-framework/overview)
-- [LEAN GitHub](https://github.com/QuantConnect/Lean)
+- [LEAN Framework source](https://github.com/QuantConnect/Lean/tree/master/Algorithm.Framework)
+- [LEAN Indicators source](https://github.com/QuantConnect/Lean/tree/master/Indicators)
 
 对应关系：
 
 ```text
-Portfolio math / models → quant_core.portfolio
-Fee / slippage models   → quant_core.execution
-Holdings / PnL math     → quant_core.accounting
+Indicators              → quant_core.indicators
+Alpha/Insight transforms→ quant_core.signals 的部分纯计算
+Risk models/math        → quant_core.risk
+Portfolio math/models   → quant_core.portfolio
+Fee/slippage models     → quant_core.execution
+Holdings/PnL math       → quant_core.accounting
 Algorithm runtime       → 不属于 quant-core
 ```
 
 ## NautilusTrader
 
-参考其金融计算、订单、成交和账户语义。EventBus、RuntimeNode、Cache、live/backtest infrastructure 明确不进入本项目。
+其源码直接区分 `indicators`、`analysis`、`portfolio`、`risk`、`execution` 和 `backtest`。这些名称说明风险、组合和执行是可比较的独立领域。EventBus、RuntimeNode、Cache、live/backtest infrastructure 明确不进入本项目。
 
 - [NautilusTrader Architecture](https://nautilustrader.io/docs/latest/concepts/architecture/)
-- [NautilusTrader GitHub](https://github.com/nautechsystems/nautilus_trader)
+- [NautilusTrader crates](https://github.com/nautechsystems/nautilus_trader/tree/develop/crates)
+
+## Zipline
+
+Zipline 的 Pipeline 直接使用 `factors`，并在 finance 下区分 execution、ledger、commission 和 slippage。`quant-core` 采用 `factors` 和 `execution`；但使用 `accounting` 而不是 `ledger`，因为核心不持久保存流水。
+
+- [Zipline Pipeline Factors](https://github.com/quantopian/zipline/tree/master/zipline/pipeline/factors)
+- [Zipline Finance](https://github.com/quantopian/zipline/tree/master/zipline/finance)
+
+## vectorbt
+
+vectorbt 分开组织 `indicators`、`signals`、`portfolio`、`returns` 和 `data`。这支持 indicator、signal 和 portfolio 不是同一种 feature 的判断；其 data 下载能力则不进入本项目。
+
+- [vectorbt package structure](https://github.com/polakowo/vectorbt/tree/master/vectorbt)
+
+## PyPortfolioOpt / empyrical / Alphalens
+
+PyPortfolioOpt 把 `risk_models` 与 expected returns、objectives、efficient frontier 分开，支持 `risk` 从 `portfolio` 独立。empyrical 和 Alphalens 提供绩效/因子评价函数，是 `evaluation` 的函数级参考。
+
+- [PyPortfolioOpt source](https://github.com/robertmartin8/PyPortfolioOpt/tree/main/pypfopt)
+- [empyrical source](https://github.com/quantopian/empyrical/tree/master/empyrical)
+- [Alphalens source](https://github.com/quantopian/alphalens/tree/master/alphalens)
 
 ## CVXPY
 
@@ -71,4 +98,3 @@ CVXPY 等成熟求解器作为 `portfolio` 的可选数值后端。核心提供�
 - Kafka/Redis：属于 runtime/infrastructure。
 - Feast Feature Store：属于数据服务和注册层。
 - Broker SDK：属于 adapter。
-

@@ -4,15 +4,16 @@
 
 ## Phase 1：基础数值工具
 
-- 建立 `types`、`data`、`features`、`stats` 模块。
-- 实现索引对齐、PIT join、收益、滚动和截面函数。
+- 建立 `timeseries`、`indicators`、`factors`、`signals`、`evaluation` 模块。
+- 实现索引对齐、PIT join、收益、滚动、因子截面处理和信号函数。
 - 建立小型手算 fixture 与差分测试。
 
-退出条件：可以从一份调用者传入的日线 DataFrame 计算特征、forward return 和 IC，全程无 I/O、无全局配置。
+退出条件：可以从一份调用者传入的日线 DataFrame 计算指标、因子、信号、forward return 和 IC，全程无 I/O、无全局配置。
 
 ## Phase 2：组合工具
 
-- 协方差估计；
+- 建立独立的 `risk` 与 `portfolio` 模块；
+- 协方差、风险贡献、暴露与压力估计；
 - 等权、逆波动、最小方差、均值方差；
 - bounds、budget、group exposure 和 turnover 约束；
 - 求解状态和残差结果。
@@ -29,23 +30,23 @@
 
 退出条件：给定旧状态和事件，能够纯函数式计算新状态并通过现金/持仓守恒测试。
 
-## Phase 4：轻量仿真函数
+## Phase 4：轻量回测函数
 
-- vectorized rebalance simulation；
+- 建立 `backtest` 模块；
+- vectorized rebalance backtest；
 - 对调用者提供的事件序列做 fold；
 - 路径对比工具；
 - 不创建 Runtime、Scheduler 或 EventBus。
 
-退出条件：简单策略可以由外部脚本组合组件完成仿真，而 `quant-core` 本身不知道策略名和运行阶段。
+退出条件：简单策略可以由外部脚本组合组件完成回测，而 `quant-core` 本身不知道策略名和运行阶段。
 
 ## Phase 5：选择性提取旧能力
 
 按函数级别评估：
 
-- `analysis_v2`：PIT、特征、统计和组合算法；
+- `analysis_v2`：按 `timeseries`、`indicators`、`factors`、`signals`、`evaluation` 重新归类后，提取 PIT、指标、因子评价和组合算法；
 - FPE：优化目标、约束和诊断函数；
 - JK2BT：仅提取通用费用、撮合或会计公式；
 - QSearch：只提取统计方法，不迁移搜索流程和治理逻辑。
 
 明确不迁移：CLI、数据下载、缓存管理、Run 目录、Registry、Workflow、策略包和生产配置。
-

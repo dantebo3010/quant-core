@@ -52,42 +52,49 @@ quant-core 负责：输入 → 验证 → 计算 → 结果
 
 ```text
 quant_core/
-├── types/         轻量 dataclass、枚举和结果类型
-├── data/          数组、Series、DataFrame 的时间与面板变换
-├── features/      指标、滚动、截面和表达式计算
-├── stats/         统计、收益、OOS 和归因
-├── portfolio/     风险、约束和优化
-├── execution/     调仓、费用、滑点和成交计算
-├── accounting/    显式状态转移和损益计算
-└── simulation/    对纯组件的参考组合函数
+├── timeseries/    内存时间序列与面板变换
+├── indicators/    滚动算子与技术指标
+├── factors/       因子构造与截面处理
+├── signals/       方向、进出场与目标强度
+├── evaluation/    因子、信号与绩效评价
+├── risk/          风险估计、暴露与压力计算
+├── portfolio/     资产分配、约束与优化
+├── execution/     调仓、费用、滑点与参考成交
+├── accounting/    显式状态转移与损益计算
+├── backtest/      对纯组件的参考组合函数
+├── _typing.py     仅在需要时提供共享类型
+└── _results.py    仅在需要时提供共享结果值对象
 ```
 
 `testing` 作为仓库内部测试目录存在，不发布成独立产品组件。
 
+这里按量化语义命名，而不是按过于宽泛的软件概念命名。详细定义和开源对照见[模块命名与边界](naming.md)。
+
 ## 4. 依赖方向
 
-所有模块属于同一个 wheel，但保持简单依赖：
+所有模块属于同一个 wheel。内部 `_typing`、`_results` 可以被各模块使用。下面是数据语义流，不要求每一步形成类或框架：
 
 ```text
-types
-├── data
-├── features
-├── stats
-├── portfolio
-├── execution
-└── accounting
+market arrays                 ─→ indicators ─→ factors ─→ signals
+factors/signals + returns     ─→ evaluation
+returns/exposures             ─→ risk
+signals/scores + risk inputs  ─→ portfolio targets
+targets + current positions   ─→ execution ─→ fills ─→ accounting
 
-simulation → types + data + portfolio + execution + accounting
+backtest = 对以上函数的可选参考组合
 ```
 
 补充约束：
 
-- `features` 可以消费数组/Series，不要求 `data` 的存储对象。
-- `stats` 不依赖 `features`，任何数值序列都可评估。
+- `indicators` 可以消费数组/Series，不要求 `timeseries` 的封装对象。
+- `factors` 可以使用指标原语，但指标不反向依赖因子。
+- `evaluation` 接受普通数值序列，不要求输入来自特定 factor/signal 类。
+- `risk` 负责风险估计，`portfolio` 负责使用估计进行资产分配。
 - `portfolio` 不依赖策略、回测或账户对象。
 - `execution` 只做数值和状态转换，不连接市场。
 - `accounting` 的状态由参数传入，不保存在全局或 singleton。
-- `simulation` 只是参考组合函数，不是 Runtime。
+- `backtest` 只是参考组合函数，不是 Runtime。
+- 除少量值对象外，各模块优先传递 NumPy/pandas 数据，不建立庞大的统一领域模型。
 
 ## 5. 从原设计移出的内容
 
@@ -119,8 +126,7 @@ simulation → types + data + portfolio + execution + accounting
 
 - 用户可以只 import 一个函数，不初始化框架。
 - 任何组件可以在 notebook、脚本、服务或其他框架中使用。
-- 删除 simulation 模块不会影响 features、stats 或 portfolio。
+- 删除 backtest 模块不会影响 indicators、factors、evaluation 或 portfolio。
 - 不联网也能运行全部单元测试。
 - 核心函数不关心结果最终用于研究、paper 还是 live。
 - 一个源文件可以在几分钟内理解，不需要先学习平台生命周期。
-

@@ -23,14 +23,18 @@ next_state = transition(previous_state, event, parameters)
 
 | 模块 | 能力 | 文档 |
 |---|---|---|
-| `quant_core.types` | 轻量配置、结果和通用类型 | [Types](docs/domains/01-types.md) |
-| `quant_core.data` | 时间对齐、PIT join、复权和面板变换 | [Data](docs/domains/02-data.md) |
-| `quant_core.features` | 指标、滚动算子、截面处理和表达式计算 | [Features](docs/domains/03-features.md) |
-| `quant_core.stats` | 收益、IC、统计检验、OOS 和归因函数 | [Statistics](docs/domains/04-statistics.md) |
-| `quant_core.portfolio` | 风险估计、约束和组合优化函数 | [Portfolio](docs/domains/05-portfolio.md) |
-| `quant_core.execution` | 调仓差额、费用、滑点和成交模型 | [Execution](docs/domains/06-execution.md) |
-| `quant_core.accounting` | 现金、持仓、成本与损益状态转移 | [Accounting](docs/domains/07-accounting.md) |
-| `quant_core.simulation` | 纯函数式向量化与事件序列仿真 | [Simulation](docs/domains/08-simulation.md) |
+| `quant_core.timeseries` | 内存时间序列对齐、PIT、复权和面板变换 | [Time Series](docs/domains/01-timeseries.md) |
+| `quant_core.indicators` | 滚动算子和技术指标 | [Indicators](docs/domains/02-indicators.md) |
+| `quant_core.factors` | 因子构造、截面处理和中性化 | [Factors](docs/domains/03-factors.md) |
+| `quant_core.signals` | 方向、进出场和目标强度计算 | [Signals](docs/domains/04-signals.md) |
+| `quant_core.evaluation` | 因子、信号和绩效评价 | [Evaluation](docs/domains/05-evaluation.md) |
+| `quant_core.risk` | 协方差、暴露、风险贡献和压力计算 | [Risk](docs/domains/06-risk.md) |
+| `quant_core.portfolio` | 资产分配、约束和组合优化 | [Portfolio](docs/domains/07-portfolio.md) |
+| `quant_core.execution` | 调仓差额、费用、滑点和参考成交 | [Execution](docs/domains/08-execution.md) |
+| `quant_core.accounting` | 现金、持仓、成本与损益状态转移 | [Accounting](docs/domains/09-accounting.md) |
+| `quant_core.backtest` | 纯函数式向量化与事件序列回测 | [Backtest](docs/domains/10-backtest.md) |
+
+`types` 不再作为领域模块；共享类型按需放入内部 `_typing`、`_results`。`features` 被拆为量化语义更明确的 `indicators`、`factors`、`signals`。完整依据见[模块命名与边界](docs/naming.md)。
 
 ## 不属于本项目
 
@@ -47,6 +51,7 @@ CLI、API、UI 和报表      → 外部应用
 ## 文档
 
 - [设计总览](docs/architecture.md)
+- [模块命名与边界](docs/naming.md)
 - [API 设计](docs/api-design.md)
 - [组件索引](docs/index.md)
 - [工程质量](docs/quality.md)
@@ -54,4 +59,3 @@ CLI、API、UI 和报表      → 外部应用
 - [开源项目对照](docs/references.md)
 
 当前只建立架构和最小 Python 包骨架，尚未迁移旧项目代码。
-

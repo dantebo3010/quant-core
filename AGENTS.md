@@ -2,20 +2,20 @@
 
 ## Scope
 
-This repository contains reusable technical capabilities only. Do not add named investment strategies, production approvals, account policies, vendor credentials, business dashboards, or organization-specific workflow logic.
+This repository is a stateless quantitative computation library. Add reusable functions, immutable configuration/result objects, and thin callable algorithm classes only.
 
-## Architecture
+## Hard boundaries
 
-- Respect the dependency graph in `docs/architecture.md`.
-- Cross-package use must go through public APIs and versioned contracts.
-- Prefer pure functions and explicit context objects over global configuration.
-- Time, units, currency, adjustment policy, and missing-data behavior must be explicit.
-- Business policy belongs outside this repository.
+- No network, database, filesystem, environment-variable, scheduler, broker, or UI behavior.
+- No strategy admission, approval, lifecycle, production configuration, or account policy.
+- No hidden clock, random seed, cache, registry, singleton, or mutable module state.
+- State-transition utilities must receive state explicitly and return new state.
+- Prefer a function over an Engine, Manager, Service, Workflow, or Framework abstraction.
 
-## Changes
+## Development
 
-- Update the relevant domain design document before introducing a new public concept.
-- Add contract, property, and replay tests in proportion to financial risk.
-- Do not migrate old code verbatim. Port the smallest verified capability and preserve provenance.
-- Do not commit market data, credentials, generated runs, caches, or build artifacts.
+- Keep dependencies minimal and dependencies between modules acyclic.
+- Document input shape, units, missing-value behavior, and numerical assumptions.
+- Add unit, property, and differential tests for financial calculations.
+- Do not migrate old modules wholesale; extract the smallest independently useful calculation.
 

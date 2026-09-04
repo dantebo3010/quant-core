@@ -1,59 +1,57 @@
 # quant-core
 
-`quant-core` 是一个面向量化投研与交易系统的可复用技术能力内核。
+`quant-core` 是一个轻量、无状态的量化计算组件库。
 
-它只回答“如何正确、确定性地计算”，不回答“公司当前采用哪条策略、是否批准上线、账户应该承担多少业务风险”。具体策略、准入政策、审批状态、生产配置、数据授权和券商账户均不属于本项目。
+它更接近 NumPy、SciPy、statsmodels 或一组高质量 `utils`，而不是研究平台、交易平台或业务框架。核心只提供可复用的函数、不可变配置对象和薄算法类：调用者传入完整数据与参数，组件返回结果，不读取外部状态，也不负责组织业务流程。
 
-## 当前阶段
+```python
+result = function(data, parameters)
+next_state = transition(previous_state, event, parameters)
+```
 
-项目处于架构与契约设计阶段，暂不迁移任何旧仓库代码。旧实现必须通过能力准入标准后，才能以重新实现或验证移植的方式进入本项目。
+## 核心原则
 
-## 设计目标
+- 无隐藏状态：不使用全局单例、当前工作目录、环境变量或系统当前时间。
+- 无 I/O：不下载数据、不连接数据库、不调用券商、不管理文件。
+- 无业务规则：不包含策略准入、审批、生命周期、正式配置或账户政策。
+- 无运行框架：不提供事件总线、Scheduler、Worker、Run Registry 或部署服务。
+- 显式计算：时间、窗口、费用、约束和缺失值处理通过参数传入。
+- 小组件优先：函数能解决的问题不创建 Engine、Manager 或 Service。
+- 可组合：输出可直接作为另一个组件的输入，但没有中央编排器。
 
-- 为研究、回测、paper 和 live 提供共享的金融类型与计算语义。
-- 同时支持向量化研究路径和事件驱动路径，并能进行交叉验证。
-- 把信号、组合目标、风险调整目标、订单、成交、持仓和损益明确分开。
-- 将 point-in-time、可知时间、交易时间和接收时间作为一等语义。
-- 所有关键计算可重放、可追踪、可验证，不依赖隐式全局状态。
-- 通过稳定的 Python API、Arrow/Parquet 数据边界和版本化契约与外部系统互操作。
+## 组件
 
-## 领域包
-
-| 包 | 技术职责 | 设计文档 |
+| 模块 | 能力 | 文档 |
 |---|---|---|
-| `quant-types` | 金融基础类型、标识、事件与协议 | [Foundation & Types](docs/domains/01-foundation-types.md) |
-| `quant-data` | 时间语义、PIT 数据、日历、复权与数据质量 | [Temporal Data](docs/domains/02-temporal-data.md) |
-| `quant-features` | 指标、因子、表达式与截面预处理 | [Feature Engine](docs/domains/03-feature-engine.md) |
-| `quant-evaluation` | OOS、统计检验、归因与稳健性评估 | [Evaluation](docs/domains/04-evaluation.md) |
-| `quant-portfolio` | 风险模型、约束、优化与目标生成 | [Portfolio & Risk](docs/domains/05-portfolio-risk.md) |
-| `quant-execution` | 订单语义、成交模型、费用、滑点和市场约束 | [Execution](docs/domains/06-execution.md) |
-| `quant-accounting` | 现金、持仓、公司行动、估值和损益账本 | [Accounting](docs/domains/07-accounting.md) |
-| `quant-runtime` | 时钟、事件总线、组件生命周期和确定性调度 | [Runtime](docs/domains/08-runtime.md) |
-| `quant-simulation` | 向量化与事件驱动仿真、场景和 replay | [Simulation](docs/domains/09-simulation.md) |
-| `quant-artifacts` | Run、manifest、哈希、血缘和不可变产物 | [Artifacts](docs/domains/10-artifacts.md) |
-| `quant-testkit` | 合约测试、性质测试、基准数据和差分测试 | [Testkit](docs/domains/11-testkit.md) |
+| `quant_core.types` | 轻量配置、结果和通用类型 | [Types](docs/domains/01-types.md) |
+| `quant_core.data` | 时间对齐、PIT join、复权和面板变换 | [Data](docs/domains/02-data.md) |
+| `quant_core.features` | 指标、滚动算子、截面处理和表达式计算 | [Features](docs/domains/03-features.md) |
+| `quant_core.stats` | 收益、IC、统计检验、OOS 和归因函数 | [Statistics](docs/domains/04-statistics.md) |
+| `quant_core.portfolio` | 风险估计、约束和组合优化函数 | [Portfolio](docs/domains/05-portfolio.md) |
+| `quant_core.execution` | 调仓差额、费用、滑点和成交模型 | [Execution](docs/domains/06-execution.md) |
+| `quant_core.accounting` | 现金、持仓、成本与损益状态转移 | [Accounting](docs/domains/07-accounting.md) |
+| `quant_core.simulation` | 纯函数式向量化与事件序列仿真 | [Simulation](docs/domains/08-simulation.md) |
 
-## 文档入口
+## 不属于本项目
 
-- [文档索引](docs/index.md)
-- [总体架构](docs/architecture.md)
-- [跨领域契约](docs/contracts.md)
-- [术语表](docs/glossary.md)
-- [外部体系对照](docs/references.md)
-- [质量与验证标准](docs/quality.md)
+```text
+数据源和数据发布        → 外部应用或 adapter
+策略定义与研究流程      → 后续业务项目
+Experiment/Run/Artifact → 外部工具，例如 MLflow
+任务调度和事件总线      → 外部 runtime
+准入、审批和生命周期    → 后续业务项目
+券商和实盘连接          → 外部 adapter/runtime
+CLI、API、UI 和报表      → 外部应用
+```
+
+## 文档
+
+- [设计总览](docs/architecture.md)
+- [API 设计](docs/api-design.md)
+- [组件索引](docs/index.md)
+- [工程质量](docs/quality.md)
 - [实施路线图](docs/roadmap.md)
-- [核心与业务边界 ADR](docs/decisions/0001-core-business-boundary.md)
-- [领域包与依赖方向 ADR](docs/decisions/0002-package-boundaries.md)
-- [时间与确定性 ADR](docs/decisions/0003-time-and-determinism.md)
+- [开源项目对照](docs/references.md)
 
-## 外部参照
-
-本项目不会复制某一个现有框架，而是采用行业中已经稳定的共同语义：
-
-- Qlib：数据、特征、模型、策略、回测和实验记录的研究链路。
-- LEAN：Universe、Alpha/Insight、PortfolioTarget、Risk、Execution 的模块化对象链。
-- NautilusTrader：事件驱动、ports and adapters、确定性调度和 backtest/live 共享内核。
-- MLflow：Experiment、Run、Artifact、Version 和 Lineage。
-
-详细映射见[总体架构](docs/architecture.md)。
+当前只建立架构和最小 Python 包骨架，尚未迁移旧项目代码。
 

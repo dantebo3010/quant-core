@@ -3,11 +3,14 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "quant-core-workspace"
+name = "quant-core"
 version = "0.0.0"
-description = "Architecture workspace for reusable quantitative engineering capabilities"
+description = "Stateless quantitative computing components"
 requires-python = ">=3.11"
 dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quant_core"]
 
 [tool.ruff]
 line-length = 100
@@ -15,6 +18,3 @@ target-version = "py311"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-
-[tool.hatch.build.targets.wheel]
-bypass-selection = true

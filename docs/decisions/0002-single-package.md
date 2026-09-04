@@ -1,0 +1,31 @@
+# ADR-0002：采用单一 Python 包
+
+- 状态：Accepted
+- 日期：2026-09-04
+
+## 决策
+
+所有组件作为一个 `quant-core` wheel 发布，import namespace 为 `quant_core`。
+
+```text
+quant_core.types
+quant_core.data
+quant_core.features
+quant_core.stats
+quant_core.portfolio
+quant_core.execution
+quant_core.accounting
+quant_core.simulation
+```
+
+不为每个组件创建独立 wheel，也不建设 workspace 发布系统。
+
+## 原因
+
+- 组件细粒度、无状态、依赖关系简单；
+- 当前没有独立团队和发布周期；
+- 单一安装体验更像通用工具库；
+- 模块边界已经足以控制耦合。
+
+如果未来某个模块形成明显不同的语言、依赖或发布周期，再按实际证据拆包。
+

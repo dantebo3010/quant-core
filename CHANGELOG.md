@@ -526,3 +526,74 @@ against `redundancy.py`, `core/factor_correlation.py`, and
 pair-extraction loop on a precomputed matrix, since the ported function
 intentionally does not include the source's panel-to-matrix step), 4
 golden anchors.
+
+### Batch 6 — Risk and portfolio (`quant_core.risk`, `quant_core.portfolio`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B6,
+from `analysis_v2/factors/risk_model/covariance.py` (`ewma_covariance`,
+`newey_west_adjust`, `eigenfactor_adjust`, `effective_sample_size`,
+`estimate_factor_cov`), `analysis_v2/backtesting/optimization.py`
+(`ledoit_wolf_shrinkage`, and the inline inverse-volatility formula used
+as `risk_parity_optimization`'s solver seed), and
+`analysis_v2/backtesting/risk_decomp.py::decompose_risk`
+(`risk_contribution`). First batch to populate the previously-empty
+`quant_core.risk` / `quant_core.portfolio` package scaffolding from B0.
+
+**Scope note**: this batch deliberately excludes the solver-based weight
+functions the inventory also names --
+`min_variance_weights`/`mean_variance_weights` (CVXPY-based
+`_mvo_solve`/`mean_variance_optimization`) and the full
+`risk_parity_weights` convergence loop
+(`risk_parity_optimization`, `scipy.optimize.minimize` SLSQP). What's
+ported instead is the pure input-preparation math around them: the
+covariance estimators the solvers consume
+(`ewma_covariance`/`newey_west_adjust`/`eigenfactor_adjust`/
+`ledoit_wolf_shrinkage`), the diversified starting-point heuristics
+(`equal_weight`, `inverse_volatility_weights` -- the latter a verbatim
+Lift of `risk_parity_optimization`'s own `x0` line), and the risk-
+decomposition formula used to *evaluate* any resulting weight vector
+(`risk_contribution`) -- matching the inventory's own framing: "求解器后端
+作为可选 extra，核心提供输入整理与结果校验，不自研 solver" (solver backends
+are an optional extra; the core prepares inputs and validates results, it
+does not implement its own solver). `analysis_v2/backtesting/
+portfolio/constraints.py`'s 11 functions (also referenced in the
+inventory as "约束投影 bounds/budget/group") were read and excluded for
+the same reason as B13's `sensitivity_analysis`: they are a declarative
+validation schema (`ConstraintSet`, `validate_constraint_set`) specific to
+this system's nine product-line managers, not projection/clipping
+primitives -- there is no portable numerical algorithm to extract.
+`black_litterman_optimization` and `compute_efficient_frontier` were
+already flagged not-to-migrate in the inventory itself (subjective-view
+input and a visualization helper, respectively).
+
+`eigenfactor_adjust`'s `rng` parameter has no default, unlike the
+source's `seed: int | None = 0` -- silently reusing seed 0 across
+independent Monte Carlo estimation runs is exactly the
+accidental-determinism trap docs/versioning.md section 7 warns about for
+randomized numerical functions. `estimate_factor_cov` (which calls it
+internally) inherits the same no-default `rng` requirement.
+
+`ledoit_wolf_shrinkage` keeps the source's O(p^2) double-loop
+implementation of the asymptotic pi/rho terms verbatim rather than
+vectorizing it -- extraction discipline forbids "improving" an algorithm
+mid-port; a vectorized rewrite is a separate, reviewable change.
+
+`risk_contribution` takes plain `np.ndarray` weights/covariance and
+returns a bare tuple rather than the source's asset-name-keyed dicts plus
+`RiskDecomposition` dataclass -- that label bookkeeping is left to the
+caller, matching this port's array-in/array-out convention (consistent
+with B12/B11's preference for arrays/Series over dicts).
+
+Testing (115 new tests, 860 total): 28 unit tests (PSD/symmetry checks,
+shrinkage bounds, zero-portfolio-vol edge case, equal-vol/equal-weight
+equivalence), 53 property tests (EWMA/Newey-West covariance always PSD
+across randomized factor counts, shrinkage bounded in `[0,1]`, risk
+contributions summing exactly to portfolio vol/1.0, inverse-volatility
+weights monotonic in vol), 26 differential tests against
+`factors/risk_model/covariance.py`, `backtesting/optimization.py`, and
+`backtesting/risk_decomp.py` -- including a Monte Carlo differential test
+(`eigenfactor_adjust` with the same `rng`/`seed` reproduces the source's
+random simulation bit-for-bit) and a monkeypatch-based differential test
+that intercepts the actual `x0` array `risk_parity_optimization` passes
+to `scipy.optimize.minimize` internally, rather than re-deriving the
+formula by hand -- all 26 exact matches, 8 golden anchors.

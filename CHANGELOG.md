@@ -170,3 +170,39 @@ Testing (51 new tests, 231 total): 27 unit tests, 16 property tests
 all-positive returns, return/price round-trip), 10 of 11 differential tests
 passing against `core/metrics.py` and `metrics_daily.py` (1 skipped per
 above), 8 golden anchors.
+
+### Batch 3 — Cross-sectional IC (`quant_core.evaluation.ic`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B3.
+Consolidates `core/ic_core.py::cross_sectional_ic` and
+`core/_ic_kernels.py::cross_sectional_ic_fast`, which disagreed on the
+default minimum-observations threshold (5 vs. 10).
+
+**Numerical-semantics decisions:**
+
+- `cross_sectional_ic(..., *, min_observations)`: **no default**. The two
+  sources disagreed (5 vs. 10); `test_cross_sectional_ic_min_stocks_default_mismatch_is_real`
+  demonstrates they can produce different NaN patterns on the same panel.
+- Rank IC is computed via `pandas.Series.rank()` + Pearson correlation on
+  the ranks, **not** `scipy.stats.spearmanr` -- this keeps scipy out of the
+  runtime dependency set (docs/migration/technical-spec.md section 2).
+  `test_cross_sectional_ic_rank_matches_legacy_min_stocks_5` differentially
+  verifies this reimplementation is exact, not approximate, against the
+  scipy-based source on the same random panels.
+- `ic_std` exposes `ddof` (default 1, pandas' own default) rather than
+  hardcoding it, since Batch 1 and Batch 2 both found the source
+  inconsistent about ddof elsewhere.
+
+Not yet migrated (deferred, tracked for a future batch continuation):
+`ic_significance`, `ic_half_life` (curve-fit-based, needs scipy as an
+oracle even to design the interface), `ic_newey_west_tstat`,
+`ic_confidence_interval`, `block_bootstrap_ic_test`. These belong to
+Batch 4 (statistical significance and resampling) per
+docs/migration/technical-spec.md and were intentionally left for that
+batch rather than half-migrated here.
+
+Testing (26 new tests, 257 total): 14 unit tests, 12 property tests
+(IC boundedness in [-1,1], invariance to monotonic factor transforms since
+rank correlation only depends on order, IC-IR sign matching mean sign),
+6 differential tests against `core/ic_core.py` (all passing, including
+the numpy-vs-scipy rank correlation equivalence check), 2 golden anchors.

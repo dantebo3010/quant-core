@@ -59,6 +59,7 @@ CLI、API、UI 和报表      → 外部应用
 - [版本与数值语义](docs/versioning.md)
 - [实施路线图](docs/roadmap.md)
 - [开源项目对照](docs/references.md)
+- [迁移清单：从既有仓库到 quant-core](docs/migration/inventory.md)
 - [消费者驱动的能力准入](docs/decisions/0004-consumer-driven-admission.md)
 - [交易所规则作为独立模块](docs/decisions/0005-market-rules-module.md)
 - [按正确性来源分档的准入](docs/decisions/0006-admission-tiers.md)

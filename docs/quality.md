@@ -20,6 +20,7 @@
 | Differential test | 与 SciPy、statsmodels、CVXPY、TA-Lib 或旧实现比较 |
 | Regression test | 固定 bug 样本，防止复发 |
 | Benchmark | 大数组和长面板性能退化检测 |
+| Golden | 冻结输入输出，锚定数值口径，见[版本与数值语义](versioning.md) |
 
 ## 重点不变量
 

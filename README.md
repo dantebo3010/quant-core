@@ -33,6 +33,7 @@ next_state = transition(previous_state, event, parameters)
 | `quant_core.execution` | 调仓差额、费用、滑点和参考成交 | [Execution](docs/domains/08-execution.md) |
 | `quant_core.accounting` | 现金、持仓、成本与损益状态转移 | [Accounting](docs/domains/09-accounting.md) |
 | `quant_core.backtest` | 纯函数式向量化与事件序列回测 | [Backtest](docs/domains/10-backtest.md) |
+| `quant_core.market_rules` | 涨跌停、停牌、T+N 与手数的可成交性判定 | [Market Rules](docs/domains/11-market-rules.md) |
 
 `types` 不再作为领域模块；共享类型按需放入内部 `_typing`、`_results`。`features` 被拆为量化语义更明确的 `indicators`、`factors`、`signals`。完整依据见[模块命名与边界](docs/naming.md)。
 
@@ -55,8 +56,10 @@ CLI、API、UI 和报表      → 外部应用
 - [API 设计](docs/api-design.md)
 - [组件索引](docs/index.md)
 - [工程质量](docs/quality.md)
+- [版本与数值语义](docs/versioning.md)
 - [实施路线图](docs/roadmap.md)
 - [开源项目对照](docs/references.md)
 - [消费者驱动的能力准入](docs/decisions/0004-consumer-driven-admission.md)
+- [交易所规则作为独立模块](docs/decisions/0005-market-rules-module.md)
 
 当前只建立架构和最小 Python 包骨架，尚未迁移旧项目代码。

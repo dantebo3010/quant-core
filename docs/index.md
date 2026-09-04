@@ -33,3 +33,4 @@
 - [ADR-0003：I/O 和业务逻辑外置](decisions/0003-io-and-business-outside.md)
 - [ADR-0004：消费者驱动的能力准入](decisions/0004-consumer-driven-admission.md)
 - [ADR-0005：交易所规则作为独立模块](decisions/0005-market-rules-module.md)
+- [ADR-0006：暂缓建设，等待两个在跑的消费者](decisions/0006-defer-core-construction.md)

@@ -61,5 +61,10 @@ CLI、API、UI 和报表      → 外部应用
 - [开源项目对照](docs/references.md)
 - [消费者驱动的能力准入](docs/decisions/0004-consumer-driven-admission.md)
 - [交易所规则作为独立模块](docs/decisions/0005-market-rules-module.md)
+- [暂缓建设，等待两个在跑的消费者](docs/decisions/0006-defer-core-construction.md)
 
-当前只建立架构和最小 Python 包骨架，尚未迁移旧项目代码。
+**当前状态：暂缓建设（[ADR-0006](docs/decisions/0006-defer-core-construction.md)）。**
+
+本仓库保留架构文档与最小包骨架，不新增实现代码。策略实现集中在
+`investment-platform/strategies/`，各策略允许重复实现同一段计算。
+重启条件是出现两个真实在跑的策略，各自独立实现了同一段计算且要求确实一致。

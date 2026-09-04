@@ -26,6 +26,7 @@
 - [实施路线图](roadmap.md)
 - [开源项目对照](references.md)
 - [迁移清单](migration/inventory.md)
+- [迁移技术方案](migration/plan.md)
 
 ## 架构决策
 

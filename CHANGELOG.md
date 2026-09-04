@@ -443,3 +443,86 @@ differential tests that drive the actual source functions
 `backtest_fn` recording which integer positions it was called with, then
 compare those recorded fold boundaries against quant_core's standalone
 splitters -- all 8 exact matches, 2 golden anchors.
+
+**B13 scope note**: `docs/migration/technical-spec.md` section 7 also
+listed `sensitivity_analysis` under B13. Deliberately not ported:
+`analysis_v2/backtesting/statistical_tests.py::sensitivity_analysis` is a
+generic parameter-sweep harness -- it takes an arbitrary caller-supplied
+`base_returns_fn` callable, loops over parameter values calling it, and
+aggregates via `calculate_metrics`. It has no numerical algorithm of its
+own to port (the actual math is `calculate_metrics`, already covered by
+`quant_core.evaluation.performance`) and it shapes execution around a
+caller's callback rather than transforming arrays/panels, which doesn't
+fit the stateless-functional-core shape the rest of `quant_core` follows
+(ADR-0002). A thin sweep loop like this belongs in each consuming
+repository, not in quant-core.
+
+### Batch 11 — Factor/strategy similarity and redundancy (`quant_core.evaluation.similarity`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B11,
+from `analysis_v2/evaluation/robustness/redundancy.py`
+(`effective_dimension`, `redundant_pairs`),
+`analysis_v2/core/factor_correlation.py` (`effective_number_of_bets`), and
+`analysis_v2/evaluation/statistics/ic/factor_correlation.py`
+(`greedy_correlation_dedup`).
+
+**Scope note**: technical-spec.md section 7 named this batch's functions
+`pnl_overlap`/`drawdown_overlap`/`holding_overlap`/`effective_dimension` --
+the first three were a conceptual placeholder from an earlier scan, not
+literal source names; no such functions exist anywhere in analysis_v2.
+What the source actually has, and what's ported here instead, is the
+concrete correlation-based redundancy machinery it uses to decide which
+factors duplicate each other's information. `compute_factor_orthogonality`
+(Gram-Schmidt via per-date per-pair OLS, requires statsmodels) was
+considered and excluded: it's a different concept (residualizing one
+factor against another) adjacent to B1's `neutralize`, with an O(factors^2
+x dates) OLS cost that doesn't fit this batch's scope.
+
+**Two independent "effective dimension" formulas on the same correlation
+matrix are kept as separate functions, not merged** -- the same pattern as
+B2's two `annualized_return` conventions:
+- `effective_dimension`: participation ratio,
+  `n_eff = (sum(lambda))^2 / sum(lambda^2)`, with near-zero/negative
+  eigenvalues (numerical noise, threshold `1e-10`) filtered out first
+  (`redundancy.py::compute_effective_dimension`).
+- `effective_number_of_bets`: eigenvalue Shannon entropy,
+  `ENB = exp(-sum(p_i * log(p_i)))`, no eigenvalue filtering
+  (`core/factor_correlation.py::effective_number_of_bets`).
+`test_effective_dimension_and_effective_number_of_bets_differ_on_partial_correlation`
+confirms they give different numbers on the same matrix.
+
+`redundant_pairs` is a Peel extraction from `detect_redundant_pairs`: it
+takes a precomputed correlation matrix rather than raw panel data, since
+the source's panel-to-correlation-matrix step (`date`/`stock_id` column
+conventions, cross-sectional rank, `min_periods` business gating) is a
+different, business-shaped concern from the pure threshold-pair-extraction
+logic this function ports.
+
+`greedy_correlation_dedup` generalizes `dedup_by_correlation`: the
+source's scored-factor-dict bookkeeping (`factors: list[dict]` with
+`"name"`/`"score"` keys) is the caller's responsibility here; this
+function takes a pre-ranked `names` sequence directly. Preserves a real
+source quirk rather than "fixing" it: the redundancy check is
+`corr > threshold`, a **signed** comparison, not `abs(corr) > threshold`
+-- a name whose series is strongly *negatively* correlated with an
+already-kept one is never flagged redundant
+(`test_greedy_correlation_dedup_negative_correlation_not_flagged` and its
+differential counterpart both confirm this against the source).
+
+`min_observations` never has a default on `greedy_correlation_dedup`: the
+source hardcoded `10` for the minimum overlapping observations required
+before two series' correlation is even computed, with no stated rationale
+-- same no-default rule as B12's `alpha_beta`.
+
+Testing (84 new tests, 745 total): 19 unit tests (bounds, the two
+effective-dimension formulas' divergence, the signed-correlation quirk,
+non-comparable-series pass-through), 31 property tests (effective
+dimension/ENB bounded in `[1, K]` across randomized correlation matrices,
+redundant-pairs descending-sort invariant, dedup's selected/redundant
+partition covering every input name exactly once), 30 differential tests
+against `redundancy.py`, `core/factor_correlation.py`, and
+`evaluation/statistics/ic/factor_correlation.py` -- all 30 exact matches
+(the `redundant_pairs` differential test reproduces the source's own
+pair-extraction loop on a precomputed matrix, since the ported function
+intentionally does not include the source's panel-to-matrix step), 4
+golden anchors.

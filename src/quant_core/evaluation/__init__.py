@@ -42,6 +42,12 @@ from quant_core.evaluation.performance import (
 )
 from quant_core.evaluation.resampling import block_bootstrap_ic_test, block_bootstrap_mean
 from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
+from quant_core.evaluation.similarity import (
+    effective_dimension,
+    effective_number_of_bets,
+    greedy_correlation_dedup,
+    redundant_pairs,
+)
 from quant_core.evaluation.significance import (
     benjamini_hochberg,
     deflated_sharpe_ratio,
@@ -64,6 +70,9 @@ __all__ = [
     "deflated_sharpe_ratio",
     "downside_deviation",
     "drawdown_series",
+    "effective_dimension",
+    "effective_number_of_bets",
+    "greedy_correlation_dedup",
     "ic_decay",
     "ic_ir",
     "ic_mean",
@@ -79,6 +88,7 @@ __all__ = [
     "probability_of_backtest_overfitting",
     "purged_kfold_split",
     "recovery_time",
+    "redundant_pairs",
     "relative_drawdown",
     "rolling_beta",
     "sharpe_ratio",

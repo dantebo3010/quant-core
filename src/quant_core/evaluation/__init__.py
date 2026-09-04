@@ -4,6 +4,18 @@ statistics. See docs/domains/05-evaluation.md.
 
 from __future__ import annotations
 
+from quant_core.evaluation.benchmark import (
+    alpha_beta,
+    capture_ratios,
+    downside_deviation,
+    information_ratio,
+    recovery_time,
+    relative_drawdown,
+    rolling_beta,
+    tail_ratio,
+    treynor_ratio,
+    ulcer_index,
+)
 from quant_core.evaluation.ic import (
     cross_sectional_ic,
     ic_decay,
@@ -36,18 +48,31 @@ from quant_core.evaluation.significance import (
     newey_west_tstat,
     probability_of_backtest_overfitting,
 )
+from quant_core.evaluation.similarity import (
+    effective_dimension,
+    effective_number_of_bets,
+    greedy_correlation_dedup,
+    redundant_pairs,
+)
+from quant_core.evaluation.splitting import purged_kfold_split, walk_forward_split
 
 __all__ = [
+    "alpha_beta",
     "annualized_return",
     "annualized_volatility",
     "benjamini_hochberg",
     "block_bootstrap_ic_test",
     "block_bootstrap_mean",
     "calmar_ratio",
+    "capture_ratios",
     "cross_sectional_ic",
     "cumulative_nav",
     "deflated_sharpe_ratio",
+    "downside_deviation",
     "drawdown_series",
+    "effective_dimension",
+    "effective_number_of_bets",
+    "greedy_correlation_dedup",
     "ic_decay",
     "ic_ir",
     "ic_mean",
@@ -55,14 +80,24 @@ __all__ = [
     "ic_significance",
     "ic_std",
     "ic_summary",
+    "information_ratio",
     "log_returns",
     "max_consecutive_losses",
     "max_drawdown",
     "newey_west_tstat",
     "probability_of_backtest_overfitting",
+    "purged_kfold_split",
+    "recovery_time",
+    "redundant_pairs",
+    "relative_drawdown",
+    "rolling_beta",
     "sharpe_ratio",
     "simple_returns",
     "sortino_ratio",
+    "tail_ratio",
+    "treynor_ratio",
     "turnover",
+    "ulcer_index",
+    "walk_forward_split",
     "win_rate",
 ]

@@ -93,3 +93,29 @@ def require_analysis_v2_module(relative_path: str):
     finally:
         _sys.modules.pop(module_name, None)
     return module
+
+
+def require_analysis_v2_dotted(dotted_path: str):
+    """Load an analysis_v2 module by its real dotted path (e.g.
+    "analysis_v2.factors.expression.functions") via normal package import.
+
+    Use this instead of require_analysis_v2_module when the target file
+    itself uses relative imports (``from ...indicators import x``), which
+    only resolve under real package context -- direct file loading via
+    spec_from_file_location breaks those. The cost is pulling in whatever
+    dependency chain the parent packages' __init__.py files carry; if
+    that chain is unmet in this environment, skip (not fail) says so.
+    """
+    path = os.environ.get("ANALYSIS_V2_PATH")
+    if not path:
+        pytest.skip("ANALYSIS_V2_PATH not set; skipping differential test against analysis_v2")
+    import sys as _sys
+
+    if path not in _sys.path:
+        _sys.path.insert(0, path)
+    import importlib
+
+    try:
+        return importlib.import_module(dotted_path)
+    except ImportError as exc:
+        pytest.skip(f"oracle module {dotted_path} has unmet dependencies: {exc}")

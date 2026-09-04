@@ -263,3 +263,513 @@ significant p-values, more trials never increases DSR's z-score), 13
 differential tests against scipy (the `_stats` foundation) plus 6 against
 `analysis_v2` (5 exact matches, 1 exposing and documenting the BH
 divergence above), 8 golden anchors.
+
+### Batch 7 — Time-series operators (`quant_core.indicators.ts_ops`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B7:
+`ref`, `ts_diff`, `ts_sum`, `ts_std`, `ts_slope`, `ts_rank`, `ts_count`,
+`ts_all`, `ts_any`, `bars_since`, `bars_since_count`, `cross`, ported from
+`analysis_v2/factors/expression/functions.py`.
+
+**Preserved rather than fixed: the source's two-tier warm-up convention.**
+The source's own module docstring documents a deliberate inconsistency:
+`SMA`/`HHV`/`LLV`/`SUM`/`COUNT` use `min_periods=1` (a partial window still
+produces a value), while `ts_mean`/`ts_sum`/`ts_std`/`ts_max`/`ts_min`/`SLOPE`
+use pandas' strict default (`min_periods=window`). The source explains why
+this was never unified: doing so changes historical output for every
+downstream factor panel, and the fix requires a scoped recompute, not a
+drive-by patch. This port keeps the same split and makes it a parameter
+instead of a hidden default: `ts_sum`/`ts_std` take an explicit
+`min_periods` (defaulting to the strict `ts_*`-family behavior);
+`ts_count`/`ts_all`/`ts_any` default to the loose `COUNT`/`EVERY`/`EXIST`
+behavior. `ma`/`highest`/`lowest` (Batch 5) already carry the strict
+convention matching `analysis_v2/indicators/indicators.py`'s originals, so
+this batch does not introduce `SMA`/`HHV`/`LLV` aliases -- they already
+exist under those names with compatible semantics.
+
+`bars_since` (BARSLAST) treats NaN in the condition as False, not
+"unknown" -- matches the source's explicit choice, documented in its
+comments as avoiding numpy's truthy-NaN footgun (`bool(nan)` is `True`).
+Bars before any True has ever occurred return `len(condition)`, not NaN,
+so downstream threshold comparisons behave identically to the source.
+
+Extended `tests/differential/_oracles.py` with
+`require_analysis_v2_dotted`: `factors/expression/functions.py` itself
+uses relative imports (`from ...indicators import adx as _ind_adx`), which
+only resolve under real package import, not the direct-file-loading
+approach used for Batches 1-4's oracles. This variant accepts the cost of
+pulling in `analysis_v2.factors.__init__.py`'s full dependency chain
+(pydantic, duckdb, pyarrow, statsmodels, scikit-learn -- all now installed
+in this environment's oracle extras) since there's no way around it for a
+file with relative imports; skips cleanly when that chain is unmet.
+
+Testing (45 new tests, 337 total): 21 unit tests (including exact
+hand-computed BARSLAST/BARSLASTCOUNT/CROSS traces), 12 property tests
+(ts_rank boundedness, bars_since non-negativity, ts_all implies ts_any),
+12 differential tests against `analysis_v2/factors/expression/functions.py`
+-- all 12 exact matches, 5 golden anchors.
+
+### Batch 8 — WorldQuant-style transforms and group operators (`quant_core.factors`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B8,
+from `analysis_v2/factors/expression/phase2_ops.py`: `ts_skewness`,
+`ts_kurtosis`, `ts_ir`, `ts_backfill`, `ts_regression`, `normalize`,
+`pasteurize`, `bucket`, `days_from_last_change`, `last_diff_value`,
+`humpdecay` (`factors/transforms.py`); `vector_neut`, `group_neutralize`,
+`group_mean`, `group_vector_neut`, `group_rank`, `group_zscore`
+(`factors/group_ops.py`).
+
+**Two near-duplicate-looking function pairs are documented as legitimately
+different, not merged:**
+
+- `pasteurize` (this batch: quantile-clip a whole time series against its
+  own quantiles, computed once) vs. `winsorize(method="quantile")`
+  (Batch 1: quantile-clip one date's cross-section, per date). Same
+  mathematical idea, different axis -- keeping them separate means neither
+  has to guess which axis a caller means.
+- `bucket` (this batch: rank a static series once with
+  `method="first"` tie-breaking, divide into `n_buckets` equal-width rank
+  bins) vs. `quantile_bucket` (Batch 1: per-date cross-sectional
+  equal-frequency `qcut`). Different formula, not just a different axis --
+  `bucket` does not guarantee equal-frequency buckets under ties, documented
+  explicitly in its docstring so it isn't mistaken for the qcut version.
+- `group_neutralize`/`group_rank`/`group_zscore` (this batch: flat Series +
+  a same-length group-label Series, via pandas `groupby`) vs.
+  `neutralize` (Batch 1: wide date x symbol panel regressed against
+  one-hot industry dummies per date). Different input shape for a related
+  purpose -- which one to reach for depends on what shape the caller's data
+  is already in, not on which is "more correct."
+
+`ts_regression`'s `rettype` has no default (0=residual, 1=slope,
+2=intercept, 3=R-squared) -- a wrong default here would silently return the
+wrong statistic with no error.
+
+Testing (37 new tests, 383 total): 24 unit tests, 16 property tests
+(normalize's L1 property, pasteurize never widening the range, bucket
+bounds, group-rank boundedness, group-neutralize's per-group zero-mean
+guarantee), 16 differential tests against
+`analysis_v2/factors/expression/phase2_ops.py` -- all 16 exact matches,
+6 golden anchors.
+
+### Batch 12 — Benchmark-relative statistics (`quant_core.evaluation.benchmark`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B12,
+from `analysis_v2/backtesting/risk_benchmark.py` (`alpha_beta`,
+`information_ratio`, `capture_ratios`, `treynor_ratio`, `rolling_beta`,
+`relative_drawdown`), `analysis_v2/backtesting/risk_drawdown.py`
+(`ulcer_index`, `recovery_time`), and
+`analysis_v2/backtesting/risk_volatility.py` (`tail_ratio`,
+`downside_deviation`).
+
+`min_observations` never has a default on `alpha_beta`/`treynor_ratio`: the
+source hardcoded `10` inside `calculate_alpha_beta` with no stated
+rationale for that specific threshold -- callers must decide it explicitly
+rather than silently inherit an unexplained constant, matching the same
+no-default rule already applied to `cross_sectional_ic`'s
+`min_observations`. `periods_per_year` never has a default, per the
+project-wide rule (docs/versioning.md section 7).
+
+`alpha_beta` preserves a real numerical quirk of the source rather than
+"fixing" it: `beta = cov(x_excess, y_excess)[0,1] / var(x_excess)` uses
+`np.cov`'s default `ddof=1` for the covariance numerator over `np.var`'s
+default `ddof=0` for the variance denominator. This means beta for two
+identical return series is `n/(n-1)`, not exactly `1.0` -- confirmed by a
+differential test and documented in a unit test rather than silently
+using a consistent ddof that would diverge from the source's numbers.
+
+`alpha_beta`/`information_ratio` keep the source's price-level guard:
+if `benchmark_returns.iloc[0]` has `abs > 2`, the series is treated as
+price levels and converted via `pct_change()` before use. This protects
+against a documented historical bug (alpha=-1.0 from passing price levels
+where returns were expected) and is preserved as behavior, not a
+divergence to resolve.
+
+`downside_deviation` uses pandas' `Series.std()` default (`ddof=1`) on the
+below-threshold subset, matching `risk_volatility.py::
+calculate_downside_deviation` exactly -- no `ddof` parameter was added
+since the source has only one path.
+
+Testing (100 new tests, 575 total): 27 unit tests (including the beta
+`n/(n-1)` non-obviousness and the price-level-guard equivalence), 33
+property tests (non-negativity of relative_drawdown/downside_deviation/
+ulcer_index/tail_ratio, IR==0 when strategy==benchmark, capture-ratio
+linearity), 30 differential tests against `analysis_v2/backtesting/
+risk_benchmark.py`, `risk_drawdown.py`, and `risk_volatility.py` -- all
+30 exact/near-exact matches, 10 golden anchors (2 tuple-returning
+functions serialized as lists; the harness's `_to_jsonable` only handles
+scalars/Series/DataFrame, not bare ndarrays).
+
+### Batch 13 — Walk-forward and purged-K-fold splitting (`quant_core.evaluation.splitting`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B13.
+A Carve extraction, not a Lift: neither source function exposed the fold
+arithmetic on its own. `walk_forward_split` extracts the window/train/test
+geometry from `analysis_v2/backtesting/walk_forward.py::
+walk_forward_backtest` (which fuses that geometry with actually running
+`backtest_fn` on each fold); `purged_kfold_split` extracts the
+embargo+purge geometry from the same file's `purged_walk_forward_backtest`
+(same fusion, plus optional per-fold grid search). Both now return the
+splitting decision alone, as a list of `SplitFold(train_start, train_end,
+test_start, test_end)` -- a new frozen dataclass in `_results.py`, added
+because a leakage bug from swapping `train_end`/`test_start` in a bare
+tuple is exactly the mistake explicit field names exist to prevent.
+
+`min_train`/`min_test` (`walk_forward_split`) and `n_train`/`n_test`/
+`embargo` (`purged_kfold_split`) never have defaults: these are the
+parameters that directly decide whether a fold leaks future information
+into training, so inheriting an unexamined default here would be the
+exact kind of silent decision the no-default convention
+(docs/versioning.md section 7) exists to prevent. `n_windows`,
+`train_ratio`, `n_splits`, `purge`, and `expanding` keep the source's
+defaults since they don't carry that same leakage risk.
+
+Both splitters preserve source quirks rather than "fixing" them:
+`purged_kfold_split` keeps the source's hardcoded minimums of 10 training
+and 5 test positions per fold (below which the fold is silently skipped,
+not raised) -- these thresholds have no stated rationale in the source
+either, but changing them would be a behavior change, not a port.
+
+Testing (86 new tests, 661 total): 16 unit tests (hand-computed fold
+boundaries, embargo/purge arithmetic, expanding-vs-rolling, skip
+conditions), 60 property tests across randomized `(n, min_train, min_test,
+n_windows, train_ratio, expanding)` / `(n, n_train, n_test, embargo,
+purge, n_splits, expanding)` combinations asserting the core leakage
+invariant (`train_end <= test_start`, with the purge gap enforced
+explicitly) plus fold-monotonicity and in-bounds checks -- this is the
+batch whose entire purpose is the leakage guarantee, so it gets 20-seed
+randomized coverage per property rather than a handful of fixed cases, 8
+differential tests that drive the actual source functions
+(`walk_forward_backtest`, `purged_walk_forward_backtest`) with a stub
+`backtest_fn` recording which integer positions it was called with, then
+compare those recorded fold boundaries against quant_core's standalone
+splitters -- all 8 exact matches, 2 golden anchors.
+
+**B13 scope note**: `docs/migration/technical-spec.md` section 7 also
+listed `sensitivity_analysis` under B13. Deliberately not ported:
+`analysis_v2/backtesting/statistical_tests.py::sensitivity_analysis` is a
+generic parameter-sweep harness -- it takes an arbitrary caller-supplied
+`base_returns_fn` callable, loops over parameter values calling it, and
+aggregates via `calculate_metrics`. It has no numerical algorithm of its
+own to port (the actual math is `calculate_metrics`, already covered by
+`quant_core.evaluation.performance`) and it shapes execution around a
+caller's callback rather than transforming arrays/panels, which doesn't
+fit the stateless-functional-core shape the rest of `quant_core` follows
+(ADR-0002). A thin sweep loop like this belongs in each consuming
+repository, not in quant-core.
+
+### Batch 11 — Factor/strategy similarity and redundancy (`quant_core.evaluation.similarity`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B11,
+from `analysis_v2/evaluation/robustness/redundancy.py`
+(`effective_dimension`, `redundant_pairs`),
+`analysis_v2/core/factor_correlation.py` (`effective_number_of_bets`), and
+`analysis_v2/evaluation/statistics/ic/factor_correlation.py`
+(`greedy_correlation_dedup`).
+
+**Scope note**: technical-spec.md section 7 named this batch's functions
+`pnl_overlap`/`drawdown_overlap`/`holding_overlap`/`effective_dimension` --
+the first three were a conceptual placeholder from an earlier scan, not
+literal source names; no such functions exist anywhere in analysis_v2.
+What the source actually has, and what's ported here instead, is the
+concrete correlation-based redundancy machinery it uses to decide which
+factors duplicate each other's information. `compute_factor_orthogonality`
+(Gram-Schmidt via per-date per-pair OLS, requires statsmodels) was
+considered and excluded: it's a different concept (residualizing one
+factor against another) adjacent to B1's `neutralize`, with an O(factors^2
+x dates) OLS cost that doesn't fit this batch's scope.
+
+**Two independent "effective dimension" formulas on the same correlation
+matrix are kept as separate functions, not merged** -- the same pattern as
+B2's two `annualized_return` conventions:
+- `effective_dimension`: participation ratio,
+  `n_eff = (sum(lambda))^2 / sum(lambda^2)`, with near-zero/negative
+  eigenvalues (numerical noise, threshold `1e-10`) filtered out first
+  (`redundancy.py::compute_effective_dimension`).
+- `effective_number_of_bets`: eigenvalue Shannon entropy,
+  `ENB = exp(-sum(p_i * log(p_i)))`, no eigenvalue filtering
+  (`core/factor_correlation.py::effective_number_of_bets`).
+`test_effective_dimension_and_effective_number_of_bets_differ_on_partial_correlation`
+confirms they give different numbers on the same matrix.
+
+`redundant_pairs` is a Peel extraction from `detect_redundant_pairs`: it
+takes a precomputed correlation matrix rather than raw panel data, since
+the source's panel-to-correlation-matrix step (`date`/`stock_id` column
+conventions, cross-sectional rank, `min_periods` business gating) is a
+different, business-shaped concern from the pure threshold-pair-extraction
+logic this function ports.
+
+`greedy_correlation_dedup` generalizes `dedup_by_correlation`: the
+source's scored-factor-dict bookkeeping (`factors: list[dict]` with
+`"name"`/`"score"` keys) is the caller's responsibility here; this
+function takes a pre-ranked `names` sequence directly. Preserves a real
+source quirk rather than "fixing" it: the redundancy check is
+`corr > threshold`, a **signed** comparison, not `abs(corr) > threshold`
+-- a name whose series is strongly *negatively* correlated with an
+already-kept one is never flagged redundant
+(`test_greedy_correlation_dedup_negative_correlation_not_flagged` and its
+differential counterpart both confirm this against the source).
+
+`min_observations` never has a default on `greedy_correlation_dedup`: the
+source hardcoded `10` for the minimum overlapping observations required
+before two series' correlation is even computed, with no stated rationale
+-- same no-default rule as B12's `alpha_beta`.
+
+Testing (84 new tests, 745 total): 19 unit tests (bounds, the two
+effective-dimension formulas' divergence, the signed-correlation quirk,
+non-comparable-series pass-through), 31 property tests (effective
+dimension/ENB bounded in `[1, K]` across randomized correlation matrices,
+redundant-pairs descending-sort invariant, dedup's selected/redundant
+partition covering every input name exactly once), 30 differential tests
+against `redundancy.py`, `core/factor_correlation.py`, and
+`evaluation/statistics/ic/factor_correlation.py` -- all 30 exact matches
+(the `redundant_pairs` differential test reproduces the source's own
+pair-extraction loop on a precomputed matrix, since the ported function
+intentionally does not include the source's panel-to-matrix step), 4
+golden anchors.
+
+### Batch 6 — Risk and portfolio (`quant_core.risk`, `quant_core.portfolio`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B6,
+from `analysis_v2/factors/risk_model/covariance.py` (`ewma_covariance`,
+`newey_west_adjust`, `eigenfactor_adjust`, `effective_sample_size`,
+`estimate_factor_cov`), `analysis_v2/backtesting/optimization.py`
+(`ledoit_wolf_shrinkage`, and the inline inverse-volatility formula used
+as `risk_parity_optimization`'s solver seed), and
+`analysis_v2/backtesting/risk_decomp.py::decompose_risk`
+(`risk_contribution`). First batch to populate the previously-empty
+`quant_core.risk` / `quant_core.portfolio` package scaffolding from B0.
+
+**Scope note**: this batch deliberately excludes the solver-based weight
+functions the inventory also names --
+`min_variance_weights`/`mean_variance_weights` (CVXPY-based
+`_mvo_solve`/`mean_variance_optimization`) and the full
+`risk_parity_weights` convergence loop
+(`risk_parity_optimization`, `scipy.optimize.minimize` SLSQP). What's
+ported instead is the pure input-preparation math around them: the
+covariance estimators the solvers consume
+(`ewma_covariance`/`newey_west_adjust`/`eigenfactor_adjust`/
+`ledoit_wolf_shrinkage`), the diversified starting-point heuristics
+(`equal_weight`, `inverse_volatility_weights` -- the latter a verbatim
+Lift of `risk_parity_optimization`'s own `x0` line), and the risk-
+decomposition formula used to *evaluate* any resulting weight vector
+(`risk_contribution`) -- matching the inventory's own framing: "求解器后端
+作为可选 extra，核心提供输入整理与结果校验，不自研 solver" (solver backends
+are an optional extra; the core prepares inputs and validates results, it
+does not implement its own solver). `analysis_v2/backtesting/
+portfolio/constraints.py`'s 11 functions (also referenced in the
+inventory as "约束投影 bounds/budget/group") were read and excluded for
+the same reason as B13's `sensitivity_analysis`: they are a declarative
+validation schema (`ConstraintSet`, `validate_constraint_set`) specific to
+this system's nine product-line managers, not projection/clipping
+primitives -- there is no portable numerical algorithm to extract.
+`black_litterman_optimization` and `compute_efficient_frontier` were
+already flagged not-to-migrate in the inventory itself (subjective-view
+input and a visualization helper, respectively).
+
+`eigenfactor_adjust`'s `rng` parameter has no default, unlike the
+source's `seed: int | None = 0` -- silently reusing seed 0 across
+independent Monte Carlo estimation runs is exactly the
+accidental-determinism trap docs/versioning.md section 7 warns about for
+randomized numerical functions. `estimate_factor_cov` (which calls it
+internally) inherits the same no-default `rng` requirement.
+
+`ledoit_wolf_shrinkage` keeps the source's O(p^2) double-loop
+implementation of the asymptotic pi/rho terms verbatim rather than
+vectorizing it -- extraction discipline forbids "improving" an algorithm
+mid-port; a vectorized rewrite is a separate, reviewable change.
+
+`risk_contribution` takes plain `np.ndarray` weights/covariance and
+returns a bare tuple rather than the source's asset-name-keyed dicts plus
+`RiskDecomposition` dataclass -- that label bookkeeping is left to the
+caller, matching this port's array-in/array-out convention (consistent
+with B12/B11's preference for arrays/Series over dicts).
+
+Testing (115 new tests, 860 total): 28 unit tests (PSD/symmetry checks,
+shrinkage bounds, zero-portfolio-vol edge case, equal-vol/equal-weight
+equivalence), 53 property tests (EWMA/Newey-West covariance always PSD
+across randomized factor counts, shrinkage bounded in `[0,1]`, risk
+contributions summing exactly to portfolio vol/1.0, inverse-volatility
+weights monotonic in vol), 26 differential tests against
+`factors/risk_model/covariance.py`, `backtesting/optimization.py`, and
+`backtesting/risk_decomp.py` -- including a Monte Carlo differential test
+(`eigenfactor_adjust` with the same `rng`/`seed` reproduces the source's
+random simulation bit-for-bit) and a monkeypatch-based differential test
+that intercepts the actual `x0` array `risk_parity_optimization` passes
+to `scipy.optimize.minimize` internally, rather than re-deriving the
+formula by hand -- all 26 exact matches, 8 golden anchors.
+
+### Batch 14 — Trading cost and market-impact formulas (`quant_core.execution`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B14,
+from `analysis_v2/backtesting/market_impact.py`
+(`estimate_market_impact` -> `participation_impact`,
+`estimate_market_impact_series` -> `participation_impact_series`,
+`almgren_chriss_impact_bps` -> `almgren_chriss_impact`,
+`compute_turnover_cost` -> `turnover_cost`, `estimate_capacity`) and the
+pure-formula half of `analysis_v2/backtesting/cost_model.py::
+_adv_tier_slippage_bps` (-> `tiered_slippage`). First batch to populate
+the previously-empty `quant_core.execution` package scaffolding from B0.
+
+`tiered_slippage`'s `tiers`/`default_bps` never have defaults: the source
+hardcoded a specific five-tier A-share table
+(`>=0.9->15, >=0.7->25, >=0.5->35, >=0.3->50, else->80`) that is a business
+convention, not a universal formula. Per docs/migration/inventory.md
+section 4's split principle -- "拆分原则：公式归确定型，口径归语义型"
+(formulas are deterministic and belong in core; which table to use is
+semantics-determined and stays with the caller) -- this port keeps the
+lookup *mechanism* (highest matching threshold wins, tiers need not be
+pre-sorted) but requires the caller to supply the table.
+
+`participation_impact`/`participation_impact_series` generalize the
+source's hardcoded `sqrt(252)` daily-vol conversion into a required
+`periods_per_year` parameter -- the same no-default treatment already
+applied to every other annualization site in quant_core
+(docs/versioning.md section 7), and specifically what the batch's own
+grep gate (`grep -rn "252\|365\|ddof=1\|min_stocks" src/`) is designed to
+catch. Pass `periods_per_year=252` to reproduce the source's numbers
+exactly.
+
+`turnover_cost` keeps `compute_turnover_cost`'s exact signature, including
+a `prices` parameter the source itself never reads in the function body --
+kept rather than dropped, per extraction discipline: silently trimming
+even clearly-dead parameters during a port is a separate, reviewable
+decision, not something to fold into the copy step.
+
+`participation_impact_series` preserves a genuine scalar/series
+disagreement already present in the source: the scalar form treats
+non-positive `adv` as "return 0.0", while the series form treats an
+`adv` of exactly 0 as missing data (NaN result) via
+`.replace(0, np.nan)` -- not a divergence introduced by this port.
+
+Testing (80 new tests, 940 total): 18 unit tests (hand-computed impact
+formulas, tiered-slippage boundary/order-independence, capacity
+interpolation and no-breach cases), 35 property tests (impact
+non-negativity and monotonicity in participation, tiered-slippage output
+always drawn from the supplied table, non-increasing in ADV percentile),
+22 differential tests against `market_impact.py` and
+`cost_model.py::_adv_tier_slippage_bps` -- all 22 exact matches, 5 golden
+anchors.
+
+### Batch 9 — Point-in-time panel primitives (`quant_core.timeseries`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B9,
+a Carve extraction (docs/migration/plan.md section 2.3, extraction
+technique C -- characterization tests first, never fix bugs mid-port)
+from `analysis_v2/ml/platform/data/pit_panel.py`'s three highest-risk
+functions: `_count_trading_days_since_listing` (->
+`trading_days_since_first_seen`), `apply_disclosure_lag` (->
+`mask_before_disclosure`), and `check_survivorship_bias` (->
+`survivorship_summary`). First batch to populate the previously-empty
+`quant_core.timeseries` scaffolding from B0.
+
+**This is a narrow slice of a ~1500-line source file, by design.** The
+batch's own acceptance criterion (docs/migration/plan.md section 7) is
+"字段语义参数化，core 不认识任何具体字段名" (field semantics must be
+parametrized -- core must not know any specific column name). The source
+functions hardcode candidate column names (`["is_st", "st_status"]`,
+`["ann_date", "announcement_date", "disclosure_date"]`, ...), emit
+Chinese-language `UserWarning`s and structured log messages, and attach
+audit metadata via `df.attrs` -- none of that is ported; only the
+temporal-arithmetic decision that survives once a caller has already
+identified which series to look at. Three further exclusions, all
+documented in the module docstring:
+
+- `compute_tradable_mask` (ST/suspension/limit-up-limit-down/
+  delisting-period detection) is excluded entirely, not trimmed: per
+  docs/migration/inventory.md section 4, "what counts as tradable" is
+  semantics-determined (ADR-0005, still Proposed) and stays in the
+  consuming repository.
+- `check_survivorship_bias`'s embedded IC-comparison sub-feature
+  (`ic_all`/`ic_active`/`ic_diff_pct`) is not reproduced: it duplicates
+  cross-sectional IC math already ported in B3
+  (`quant_core.evaluation.ic.cross_sectional_ic`); composing this
+  module's `potentially_delisted_symbols` output with that existing
+  function reproduces the same comparison without a second IC
+  implementation to keep in sync.
+- `build_pit_panel` (495 lines) and `compute_tradable_mask` (623 lines)
+  are largely I/O and column-name-resolution pipelines with little
+  reusable pure computation once those two concerns are stripped; not
+  ported.
+
+`medium_risk_threshold`/`high_risk_threshold` never have defaults: the
+source hardcoded 5%/10% delisted-ratio cutoffs with no stated rationale --
+same treatment as B14's ADV-tier table.
+
+`survivorship_summary` raises `ValueError` on empty input rather than the
+source's placeholder all-zero/"low"-risk report -- a deliberate,
+documented divergence (a survivorship check on no data is a caller error,
+not a meaningful "low risk" finding), not an oversight; flagged explicitly
+in the docstring per this batch's "record don't fix" discipline applying
+only to bugs found in the *ported* logic, not to a fresh decision about
+this port's own error-handling boundary.
+
+`mask_before_disclosure` preserves the source's NaT-handling exactly:
+rows with an unparseable/missing disclosure date are left unmasked
+(pandas' own `NaT > date` evaluates to `False`, not NaN) -- verified
+directly against the source in
+`test_mask_before_disclosure_matches_source_with_nat_disclosures`.
+
+Testing (69 new tests, 1009 total): 15 unit tests (hand-computed tenure
+counts including a listing-gap-does-not-reset case, disclosure masking
+edge cases, survivorship risk-level boundaries), 30 property tests
+(tenure always non-negative and zero at first appearance, disclosure
+masking never un-masks pre-existing NaN and masks exactly the rows the
+mask predicate says it should, active+delisted always partitions the
+total symbol count), 21 differential tests against the actual
+`pit_panel.py` source functions on randomized long-format panels -- all
+21 exact matches (this batch's defining acceptance bar, per
+docs/migration/plan.md section 7: "表征测试全程逐位通过"), 3 golden
+anchors.
+
+### Batch 10 — Data validation primitives (`quant_core.timeseries.validate`)
+
+Migrated per [docs/migration/inventory.md](docs/migration/inventory.md) B10,
+a Peel extraction from `analysis_v2/core/store/quality_gate.py`'s private
+per-check functions (`_check_ohlc` -> `validate_ohlc`, `_check_pk` ->
+`null_key_mask` + `duplicate_key_mask`, `_check_null_ratio` ->
+`null_ratio`, `_check_date_range` -> `date_range_mask`,
+`_check_unit_sanity` -> `unit_sanity_mask`) and
+`analysis_v2/data_quality/comparator.py`'s `compare_field`/
+`FieldRule.within` (-> `field_discrepancy`). Fills in
+docs/domains/01-timeseries.md's `validate_ohlc` entry, which had a name
+and no implementation prior to this batch. Last of the 15 planned
+batches.
+
+Every source check this ports is a small pure boolean-mask or scalar
+computation wrapped in a much larger function that also decides which
+table/schema-specific column to look at (by hardcoded name or a candidate
+list), what severity to assign, and how to format a bilingual message.
+None of that wrapping is ported, per the same field-semantics rule B9 and
+B14 already established: every function here takes the series to check
+directly, never a DataFrame plus a hardcoded or guessed column name.
+
+`unit_sanity_mask`'s `floor` and `date_range_mask`'s `min_date`/
+`max_date` never have defaults: the source hardcoded a different
+magnitude floor per column (`amount`: 1.0, `volume`: 100.0,
+`market_cap`: 1e4, no shared formula between them) and fixed date bounds
+(1990-01-01, "tomorrow") that are data-source-specific conventions, not
+universal constants. `date_range_mask` additionally never reads the
+current wall-clock time itself (unlike the source's "tomorrow" bound) --
+docs/domains/01-timeseries.md's "无状态要求" (statelessness requirement)
+explicitly bars this domain from reading the current date; a caller
+wanting the source's not-in-the-future check passes
+`max_date=pd.Timestamp.now().normalize() + pd.Timedelta(days=1)` itself.
+
+`field_discrepancy` preserves a real source quirk: the one-NaN case
+returns `abs(a - b)` as `abs_diff`, which is itself NaN when one operand
+is NaN -- not "fixed" to return e.g. `inf`, because every real caller in
+the source only reads the accompanying `within_tolerance=False`, and a
+NaN `abs_diff` still correctly signals disagreement.
+
+Testing (88 new tests, 1097 total): 17 unit tests (hand-computed OHLC/key/
+date-range/unit-sanity cases, all four `field_discrepancy` branches), 35
+property tests (valid synthetic OHLC bars never flagged, null ratio
+bounded and exact, duplicate mask never overlaps null mask,
+`field_discrepancy` symmetry), 30 differential tests against the actual
+`quality_gate.py` `_check_*` functions and `comparator.py::compare_field`
+(driven via their real `QualityIssue`-list side channel, matching counts
+exactly) -- all 30 exact matches, 6 golden anchors.
+
+This completes all 15 batches planned in
+[docs/migration/technical-spec.md](docs/migration/technical-spec.md)
+section 7.

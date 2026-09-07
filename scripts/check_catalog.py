@@ -47,7 +47,10 @@ CATALOG_PATH = ROOT / "docs" / "migration" / "catalog.yaml"
 # e.g. "analysis_v2/...", consumers: ["short-alpha-admission"]) -> the env
 # var pointing at a local checkout of it. Extend this as B16+ batches and
 # adoptions add more source/consumer repos.
-SOURCE_REPO_ENV = {"analysis_v2": "ANALYSIS_V2_PATH"}
+SOURCE_REPO_ENV = {
+    "analysis_v2": "ANALYSIS_V2_PATH",
+    "factor-portfolio-engine": "FACTOR_PORTFOLIO_ENGINE_PATH",
+}
 CONSUMER_REPO_ENV = {
     "short-alpha-admission": "SHORT_ALPHA_ADMISSION_PATH",
     "factor-portfolio-engine": "FACTOR_PORTFOLIO_ENGINE_PATH",

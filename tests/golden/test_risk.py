@@ -12,6 +12,7 @@ from quant_core.risk.covariance import (
     ewma_covariance,
     ledoit_wolf_shrinkage,
     newey_west_adjust,
+    project_psd,
 )
 from tests.golden._harness import assert_golden
 
@@ -69,3 +70,11 @@ def test_golden_risk_contribution():
     port_vol, rc, rc_pct = risk_contribution(weights, cov)
     flat = [port_vol] + list(rc) + list(rc_pct)
     assert_golden("risk.risk_contribution", {"seed": [705]}, [float(x) for x in flat], rtol=RTOL, atol=ATOL)
+
+
+def test_golden_project_psd():
+    rng = np.random.default_rng(706)
+    a = rng.normal(0.0, 1.0, size=(5, 5))
+    result = project_psd(a)
+    flat = [float(x) for x in result.flatten()]
+    assert_golden("risk.project_psd", {"seed": [706]}, flat, rtol=RTOL, atol=ATOL)

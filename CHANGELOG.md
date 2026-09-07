@@ -2,6 +2,45 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 17 (started) — `project_psd`: promote an existing private helper
+
+One new public function: `quant_core.risk.covariance.project_psd`. Not
+new code -- it was `_project_psd`, private to that module since Batch 6,
+used only inside `ewma_covariance`. Promoted to public API because the
+identical formula (symmetrize, eigendecompose, clip eigenvalues to
+`1e-12`, reconstruct) was found duplicated **twice, independently,
+inside factor-portfolio-engine itself**: `packs/strategy_budget_v1/
+model.py::_nearest_psd` and `packs/stock_target_v1/solver.py::
+_nearest_psd`, byte-identical, with no shared source between them or
+with quant-core before this. This is the first B17 (risk/portfolio)
+function and follows docs/roadmap.md's priority list item "PSD 修正"
+from factor-portfolio-engine.
+
+Differentially verified against both FPE copies on 5 random seeds each
+(`tests/differential/risk/test_covariance_vs_factor_portfolio_engine.py`,
+requires `FACTOR_PORTFOLIO_ENGINE_PATH`) plus a test confirming the two
+FPE copies already agreed with each other exactly. `1e-12`'s default is
+kept (not made a required no-default parameter like most other
+constants in this package): it is a numerical-stability epsilon against
+floating-point noise on an already-PSD-in-theory matrix, not a
+regulatory or business convention -- see the function's own docstring
+and docs/versioning.md section 7's distinction between the two.
+
+Generalized `tests/differential/_oracles.py::require_analysis_v2_module`
+into `require_module_from_env(env_var, relative_path)` so a second oracle
+repo (factor-portfolio-engine, and any future one) can use the same
+ancestor-package-stubbing technique without repo-specific duplication of
+that logic; `require_analysis_v2_module` is now a one-line wrapper over
+it. `scripts/check_catalog.py`'s `SOURCE_REPO_ENV` gained a
+`factor-portfolio-engine` entry (checked against
+`FACTOR_PORTFOLIO_ENGINE_PATH`) alongside `analysis_v2`.
+
+Not yet reconnected in factor-portfolio-engine (both `_nearest_psd`
+copies still exist there) -- `consumers: []` in catalog.yaml reflects
+this honestly; that reconnection is the next step, not bundled into this
+commit so the core-side change and its own tests can be reviewed and
+merged independently of touching a second repository.
+
 ### Batch 16 (started) — First real consumer: short-alpha-admission
 
 No new public functions. `short-alpha-admission`'s `review/overlap.py`

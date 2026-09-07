@@ -1440,3 +1440,16 @@
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
   consumers: []
   status: migrated
+- api: quant_core.risk.covariance.project_psd
+  batch: B17
+  source:
+  - factor-portfolio-engine/src/fpe/packs/strategy_budget_v1/model.py::_nearest_psd
+  - factor-portfolio-engine/src/fpe/packs/stock_target_v1/solver.py::_nearest_psd
+  oracle: factor-portfolio-engine
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_factor_portfolio_engine.py
+  consumers: []
+  status: migrated
+  note: Was private _project_psd inside this module since Batch 6 (used only by ewma_covariance); promoted
+    to public API in Batch 17 once the identical formula was found duplicated twice, independently, inside
+    factor-portfolio-engine itself. Not yet reconnected there -- consumers is [] until that lands.

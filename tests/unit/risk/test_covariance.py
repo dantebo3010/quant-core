@@ -11,6 +11,7 @@ from quant_core.risk.covariance import (
     ewma_covariance,
     ledoit_wolf_shrinkage,
     newey_west_adjust,
+    project_psd,
 )
 
 
@@ -133,3 +134,41 @@ def test_ledoit_wolf_shrinkage_shrinks_toward_constant_correlation_target():
     returns = pd.DataFrame(rng.normal(0.0, 0.01, size=(10, 8)))
     _shrunk, shrinkage = ledoit_wolf_shrinkage(returns)
     assert shrinkage > 0.0
+
+
+def test_project_psd_leaves_already_psd_matrix_unchanged():
+    a = np.array([[2.0, 1.0, 0.5], [1.0, 2.0, 1.0], [0.5, 1.0, 2.0]])
+    assert (np.linalg.eigvalsh(a) > 0).all()  # fixture sanity: already PSD
+    out = project_psd(a)
+    np.testing.assert_allclose(out, a, atol=1e-10)
+
+
+def test_project_psd_clips_negative_eigenvalues():
+    # A symmetric indefinite matrix (eigenvalues [-1, 3]).
+    a = np.array([[1.0, 2.0], [2.0, 1.0]])
+    eigvals_before = np.linalg.eigvalsh(a)
+    assert (eigvals_before < 0).any()
+    out = project_psd(a)
+    eigvals_after = np.linalg.eigvalsh(out)
+    assert (eigvals_after >= -1e-10).all()
+
+
+def test_project_psd_symmetrizes_a_near_symmetric_input():
+    a = np.array([[2.0, 1.0], [1.0 + 1e-9, 2.0]])
+    out = project_psd(a)
+    np.testing.assert_allclose(out, out.T, atol=1e-12)
+
+
+def test_project_psd_default_floor_matches_factor_portfolio_engine_hand_computed():
+    # Hand-reproduces factor-portfolio-engine's independently-written
+    # _nearest_psd (packs/strategy_budget_v1/model.py and
+    # packs/stock_target_v1/solver.py, identical in both): symmetrize,
+    # eigh, clip to 1e-12, reconstruct -- no output symmetrization step.
+    # quant_core's project_psd adds that last step; on a matrix that is
+    # already exactly symmetric going in, both formulas must agree exactly.
+    a = np.array([[1.0, 2.0], [2.0, 1.0]])
+    sym = (a + a.T) / 2.0
+    eigvals, eigvecs = np.linalg.eigh(sym)
+    clipped = np.clip(eigvals, 1e-12, None)
+    expected = (eigvecs * clipped) @ eigvecs.T
+    np.testing.assert_allclose(project_psd(a), expected, atol=1e-12)

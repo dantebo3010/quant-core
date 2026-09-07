@@ -126,6 +126,12 @@ def test_drawdown_series_recovery_periods():
     assert result.recovery_periods == 2  # from index1 to index3
 
 
+def test_drawdown_series_single_recovery_point():
+    result = drawdown_series(pd.Series([100.0, 90.0, 100.0]))
+    assert result.trough_index == 1
+    assert result.recovery_periods == 1
+
+
 def test_drawdown_series_no_recovery_is_none():
     nav = pd.Series([100.0, 90.0, 92.0])
     result = drawdown_series(nav)

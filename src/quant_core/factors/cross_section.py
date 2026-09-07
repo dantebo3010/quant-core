@@ -173,18 +173,22 @@ def quantile_bucket(panel: pd.DataFrame, *, n_buckets: int) -> pd.DataFrame:
     """Assign each value to one of ``n_buckets`` equal-frequency cross-
     sectional buckets per date, labeled 0 (lowest) .. n_buckets-1 (highest).
 
-    NaN inputs produce NaN bucket labels. Ties are broken by rank order
-    (pandas ``qcut`` semantics) since equal-frequency buckets are
-    ill-defined under exact ties otherwise.
+    NaN inputs produce NaN bucket labels. Ties are broken deterministically
+    by column order before applying ``qcut`` so that, whenever at least
+    ``n_buckets`` values are present, all requested equal-frequency buckets
+    are represented.
     """
     require_dataframe(panel, "panel")
+    if n_buckets <= 0:
+        raise ValueError("quantile_bucket: n_buckets must be positive")
 
     def _bucket(row: pd.Series) -> pd.Series:
         valid = row.dropna()
         if len(valid) < n_buckets:
             return pd.Series(np.nan, index=row.index)
         try:
-            labels = pd.qcut(valid, n_buckets, labels=False, duplicates="drop")
+            tie_broken_ranks = valid.rank(method="first")
+            labels = pd.qcut(tie_broken_ranks, n_buckets, labels=False)
         except ValueError:
             return pd.Series(np.nan, index=row.index)
         out = pd.Series(np.nan, index=row.index)

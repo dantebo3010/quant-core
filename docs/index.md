@@ -25,6 +25,7 @@
 - [版本与数值语义](versioning.md)
 - [实施路线图](roadmap.md)
 - [开源项目对照](references.md)
+- [领域实现调研：先观察，再设计 API](research/domain-implementation-survey.md)
 - [迁移清单](migration/inventory.md)
 - [迁移技术方案](migration/plan.md)
 - [详细技术方案](migration/technical-spec.md)

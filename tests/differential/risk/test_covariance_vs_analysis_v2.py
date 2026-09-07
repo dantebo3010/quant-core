@@ -11,11 +11,11 @@ import pandas as pd
 import pytest
 
 from quant_core.risk.covariance import (
+    constant_correlation_shrinkage,
     effective_sample_size,
     eigenfactor_adjust,
     estimate_factor_cov,
     ewma_covariance,
-    ledoit_wolf_shrinkage,
     newey_west_adjust,
 )
 from tests.differential._oracles import require_analysis_v2_module
@@ -83,10 +83,10 @@ def test_estimate_factor_cov_matches_source_with_same_seed(risk_model_cov, seed)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_ledoit_wolf_shrinkage_matches_source(optimization, seed):
+def test_constant_correlation_shrinkage_matches_source(optimization, seed):
     rng = np.random.default_rng(seed)
     returns = pd.DataFrame(rng.normal(0.0, 0.01, size=(40, 6)))
-    got_cov, got_shrinkage = ledoit_wolf_shrinkage(returns)
+    got_cov, got_shrinkage = constant_correlation_shrinkage(returns)
     want_cov, want_shrinkage = optimization.ledoit_wolf_shrinkage(returns)
     np.testing.assert_allclose(got_cov, want_cov)
     assert got_shrinkage == pytest.approx(want_shrinkage)

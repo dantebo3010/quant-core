@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from quant_core.risk.covariance import (
+    constant_correlation_shrinkage,
     effective_sample_size,
     eigenfactor_adjust,
     estimate_factor_cov,
@@ -127,9 +128,9 @@ def test_ledoit_wolf_shrinkage_single_asset_zero_shrinkage():
     assert shrinkage == 0.0
 
 
-def test_ledoit_wolf_shrinkage_shrinks_toward_constant_correlation_target():
+def test_constant_correlation_shrinkage_shrinks_toward_target():
     rng = np.random.default_rng(3)
     # Highly noisy, few observations -> should shrink meaningfully (> 0).
     returns = pd.DataFrame(rng.normal(0.0, 0.01, size=(10, 8)))
-    _shrunk, shrinkage = ledoit_wolf_shrinkage(returns)
+    _shrunk, shrinkage = constant_correlation_shrinkage(returns)
     assert shrinkage > 0.0

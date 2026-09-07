@@ -117,6 +117,17 @@ def test_quantile_bucket_insufficient_data_is_nan():
     assert result.loc[0].isna().all()
 
 
+def test_quantile_bucket_breaks_ties_and_uses_all_buckets():
+    panel = pd.DataFrame([([1.0] * 4) + ([2.0] * 4)], columns=list("abcdefgh"))
+    result = quantile_bucket(panel, n_buckets=4)
+    assert result.loc[0].tolist() == [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]
+
+
+def test_quantile_bucket_rejects_non_positive_bucket_count():
+    with pytest.raises(ValueError):
+        quantile_bucket(pd.DataFrame({"A": [1.0]}), n_buckets=0)
+
+
 def test_cross_section_functions_do_not_mutate_input(panel_factory):
     panel = panel_factory(10, 8, seed=1, holes=True)
     before = panel.copy()

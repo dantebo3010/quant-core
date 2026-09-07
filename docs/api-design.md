@@ -20,10 +20,11 @@ cost = cost_model(trades)
 ## 2. 输入输出
 
 - 输入不被原地修改，除非函数名和文档明确包含 `_inplace`。
-- 默认返回 NumPy/pandas 对象或轻量 frozen dataclass。
+- 返回类型由已准入的消费者契约决定，不承诺一个函数自动兼容 sequence、NumPy 和 pandas。
+- 多轴数值计算可返回选定后端对象；需要诊断、单位或时间语义时使用轻量 frozen dataclass。
 - 多结果使用 dataclass，不使用位置含义不清晰的长 tuple。
 - 数组轴必须通过参数、Index 或结果 metadata 明确。
-- 时间戳使用 timezone-aware datetime 或 pandas DatetimeIndex。
+- 表示瞬间的时间戳必须带 timezone；仅表示交易 session 的值可以使用明确的 date/session label。
 
 ## 3. 参数
 
@@ -46,7 +47,8 @@ NumericalError      未收敛、非有限值等数值问题
 InfeasibleError     组合约束不可行
 ```
 
-不返回空表或零权重掩盖错误，不把异常只写入日志。
+异常类型表是候选分类，不要求首版一次性建立全部自定义异常。不返回空表或零权重掩盖错误，
+也不把异常只写入日志。
 
 ## 5. 状态转移
 
@@ -67,7 +69,8 @@ new_account, entries = apply_fill(
 
 ## 6. 随机性
 
-随机算法接受 `numpy.random.Generator`：
+随机算法显式接收 RNG；如果 NumPy 成为该能力的已选后端，可以接受
+`numpy.random.Generator`：
 
 ```python
 samples = block_bootstrap(values, block_size=20, rng=rng)
@@ -82,8 +85,10 @@ samples = block_bootstrap(values, block_size=20, rng=rng)
 - 组合向量使用显式 labels 或保留 pandas Index。
 - NaN 行为逐函数说明，不建立复杂全局 missing policy。
 - 研究向量和连续优化可以使用浮点数。
-- 进入 `accounting` 的现金、费用、成交金额和已实现损益必须使用 `Decimal` 或调用方提供的等价定点类型；不得把二进制浮点累计值直接作为权威账本金额。
-- 交易金额计算必须说明 rounding、precision 和币种；调用者在进入账本边界前完成量化。
+- 会计数值类型由已声明的精度和审计需求选择，可以是整数 minor units、定点值对象、
+  `Decimal`，或具有明确误差界限的浮点内部计算。
+- 交易金额计算必须说明 rounding、precision 和币种；若结果将进入权威账本，还必须保留
+  原始事件和量化规则，不能用事后类型转换声称恢复精度。
 
 ## 8. 命名
 

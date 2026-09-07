@@ -246,16 +246,60 @@ def estimate_factor_cov(
 
 
 def ledoit_wolf_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, float]:
-    """Ledoit-Wolf shrinkage covariance estimator: shrinks the sample
-    covariance toward a constant-correlation target.
+    """Standard Ledoit-Wolf covariance shrunk toward a scaled identity.
+
+    This NumPy implementation follows the Ledoit-Wolf estimator exposed by
+    :func:`sklearn.covariance.ledoit_wolf`, without making scikit-learn a
+    runtime dependency. The empirical covariance uses the maximum-likelihood
+    ``1/n`` normalization and the target is ``mu * I`` where
+    ``mu = trace(empirical_covariance) / n_assets``.
+
+    Returns ``(shrunk_covariance, shrinkage)``. Use
+    :func:`constant_correlation_shrinkage` for the distinct legacy estimator
+    migrated from ``analysis_v2``.
+    """
+    if not isinstance(returns, pd.DataFrame):
+        raise TypeError("ledoit_wolf_shrinkage: returns must be a DataFrame")
+    n_samples, n_features = returns.shape
+    if n_samples < 2 or n_features < 1:
+        raise ValueError("ledoit_wolf_shrinkage: need at least 2 samples and 1 feature")
+    values = returns.to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("ledoit_wolf_shrinkage: returns must contain only finite values")
+
+    centered = values - values.mean(axis=0)
+    empirical_covariance = centered.T @ centered / n_samples
+    if n_features == 1:
+        return empirical_covariance, 0.0
+
+    squared = centered**2
+    empirical_trace = squared.sum(axis=0) / n_samples
+    mu = float(empirical_trace.sum() / n_features)
+    beta_sum = float(np.sum(squared.T @ squared))
+    delta_sum = float(np.sum((centered.T @ centered) ** 2) / n_samples**2)
+    beta = (beta_sum / n_samples - delta_sum) / (n_features * n_samples)
+    delta = (
+        delta_sum - 2.0 * mu * empirical_trace.sum() + n_features * mu**2
+    ) / n_features
+    beta = min(beta, delta)
+    shrinkage = 0.0 if delta <= 0 or beta <= 0 else float(beta / delta)
+
+    shrunk = (1.0 - shrinkage) * empirical_covariance
+    shrunk.flat[:: n_features + 1] += shrinkage * mu
+    return shrunk, shrinkage
+
+
+def constant_correlation_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, float]:
+    """Legacy shrinkage estimator using a constant-correlation target.
 
     Returns ``(shrunk_cov, shrinkage)`` where ``shrinkage`` in ``[0, 1]``
     is the estimated optimal shrinkage intensity (0 = pure sample
     covariance, 1 = pure target). ``(sample_cov, 0.0)`` is returned
     unchanged if fewer than 2 assets are given, or if all sample
     variances are negligible (``< 1e-12``). Matches
-    optimization.py::ledoit_wolf_shrinkage exactly, including its O(p^2)
-    double loops for the asymptotic-variance terms.
+    ``analysis_v2.optimization.py::ledoit_wolf_shrinkage`` exactly, including
+    its O(p^2) loops. It is not the scaled-identity estimator conventionally
+    exposed under the unqualified Ledoit-Wolf name.
     """
     n, p = returns.shape
     if p <= 1:

@@ -150,5 +150,5 @@ def t_sf(x: np.ndarray | float, *, df: float) -> np.ndarray | float:
 
 def t_cdf(x: np.ndarray | float, *, df: float) -> np.ndarray | float:
     """Student-t CDF: P(T <= x) for T ~ t(df)."""
-    sf = t_sf(x, df=df)
-    return 1.0 - sf if np.isscalar(sf) else 1.0 - np.asarray(sf)
+    result = 1.0 - np.asarray(t_sf(x, df=df), dtype=float)
+    return float(result) if np.isscalar(x) or np.ndim(x) == 0 else result

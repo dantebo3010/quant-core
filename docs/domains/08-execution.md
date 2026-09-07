@@ -1,12 +1,18 @@
 # Execution：`quant_core.execution`
 
+> 状态：领域候选清单，不是已承诺 API。纯成本算术、target-to-order projection 和 bar fill
+> simulation 是三个不同层次；详见[领域实现调研](../research/domain-implementation-survey.md#8-execution)。
+
 ## 定义
 
 执行模块计算从目标持仓到交易意图、理论成交和交易成本的纯数学结果。这里的 `execution` 是执行算法与市场微观结构计算，不是券商连接或订单服务。
 
 该名称与 LEAN、NautilusTrader 和 QSTrader 的 execution 层一致。
 
-## 能力
+## 候选能力（未准入）
+
+订单类型、side、bid/ask/OHLC、交易时段、partial fill、累计最低佣金、税和流动性状态会改变
+结果。以下简写签名尚未表达这些必要输入。
 
 ### 目标到交易
 

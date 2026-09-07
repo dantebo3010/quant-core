@@ -36,6 +36,20 @@ def test_atr_constant_series_is_zero(ohlc_factory):
     np.testing.assert_allclose(valid.to_numpy(), 0.0, atol=1e-12)
 
 
+def test_atr_exactly_one_window_uses_wilder_mean_seed():
+    high = pd.Series([2.0, 4.0, 5.0])
+    low = pd.Series([0.0, 1.0, 3.0])
+    close = pd.Series([1.0, 3.0, 4.0])
+    result = atr(high, low, close, window=3)
+    assert result.iloc[-1] == pytest.approx((2.0 + 3.0 + 2.0) / 3.0)
+
+
+def test_atr_rejects_non_positive_window():
+    values = pd.Series([1.0, 2.0])
+    with pytest.raises(ValueError):
+        atr(values, values, values, window=0)
+
+
 def test_atr_norm_bounded_0_1(ohlc_factory):
     df = ohlc_factory(60, seed=1)
     result = atr_norm(df["high"], df["low"], df["close"], window=14).dropna()

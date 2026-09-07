@@ -12,6 +12,8 @@ section 2.
 
 from __future__ import annotations
 
+from itertools import combinations
+
 import numpy as np
 import pandas as pd
 
@@ -64,7 +66,10 @@ def newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None = None) -> tup
     residuals = (valid - mean_ic).to_numpy()
     var_hat = float(np.mean(residuals**2))
     for lag in range(1, maxlags + 1):
-        cov_lag = float(np.mean(residuals[lag:] * residuals[:-lag]))
+        # Newey-West autocovariances use a common 1/n denominator. Using
+        # the mean of each shortened lag slice instead divides by n-lag and
+        # overweights longer lags.
+        cov_lag = float(np.sum(residuals[lag:] * residuals[:-lag]) / n)
         if np.isnan(cov_lag):
             continue
         weight = 1.0 - lag / (maxlags + 1)
@@ -80,23 +85,117 @@ def newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None = None) -> tup
     return float(t_stat), p_value
 
 
-def deflated_sharpe_ratio(
-    sample: np.ndarray | pd.Series, *, n_trials: int = 1
+def legacy_newey_west_tstat(
+    ic_series: pd.Series, *, maxlags: int | None = None
 ) -> tuple[float, float]:
-    """Deflated Sharpe Ratio (Bailey & de Prado, 2014).
+    """Reproduce the source's lag-dependent-denominator HAC statistic.
 
-    Corrects a Sharpe-like statistic (here, mean/std of any per-period
-    series -- an IC series or a return series) for the inflation caused
-    by having tried ``n_trials`` independent strategies/parameterizations
-    and reporting only the best one. Returns (z_score, p_value); z_score
-    is a deflated significance statistic, not an annualized ratio.
+    The historical implementation divided each lagged covariance by
+    ``n-lag`` instead of the common Newey-West denominator ``n``. Use
+    :func:`newey_west_tstat` for the standard estimator.
+    """
+    valid = ic_series.dropna()
+    n = len(valid)
+    if n < 2:
+        return 0.0, 1.0
+    if maxlags is None:
+        maxlags = int(np.ceil(n**0.25))
+    maxlags = min(maxlags, n - 1)
+    mean_ic = float(valid.mean())
+    residuals = (valid - mean_ic).to_numpy()
+    var_hat = float(np.mean(residuals**2))
+    for lag in range(1, maxlags + 1):
+        covariance = float(np.mean(residuals[lag:] * residuals[:-lag]))
+        var_hat += 2.0 * (1.0 - lag / (maxlags + 1)) * covariance
+    if var_hat <= 0:
+        return 0.0, 1.0
+    t_stat = mean_ic / np.sqrt(var_hat / n)
+    p_value = float(2.0 * (1.0 - t_cdf(abs(t_stat), df=n - 1)))
+    return float(t_stat), p_value
+
+
+def deflated_sharpe_ratio(
+    sample: np.ndarray | pd.Series,
+    *,
+    n_trials: int = 1,
+    sharpe_variance: float | None = None,
+) -> tuple[float, float]:
+    """Deflated Sharpe Ratio of Bailey and Lopez de Prado (2014).
+
+    The observed, unannualized Sharpe ratio is compared with the expected
+    maximum Sharpe ratio from ``n_trials`` and standardized using the sample
+    skewness and kurtosis. Returns ``(z_score, probability)`` where
+    ``probability`` is the one-sided probability that the observed Sharpe
+    exceeds the selection-adjusted benchmark.
 
     Parameters
     ----------
     n_trials : int
         Number of independent trials the reported statistic was selected
-        from. 1 (default) skips the multiple-testing correction and
-        reduces to a plain z-test that the mean is nonzero.
+        from. Must be positive.
+    sharpe_variance : float | None
+        Variance across the Sharpe ratios considered in the search. When
+        omitted, the sampling variance estimated from ``sample`` is used.
+        Supplying the empirical variance across trials is preferred.
+
+    Notes
+    -----
+    This implements equations (4) and (5) from Bailey and Lopez de Prado,
+    including the non-normality correction. It deliberately differs from
+    :func:`legacy_deflated_sharpe_significance`, which is retained only to
+    reproduce the source repository's simplified historical statistic.
+    """
+    values = np.asarray(sample, dtype=float)
+    values = values[np.isfinite(values)]
+    n = len(values)
+    if n < 3:
+        raise ValueError("deflated_sharpe_ratio: sample must contain at least 3 finite values")
+    if n_trials < 1:
+        raise ValueError("deflated_sharpe_ratio: n_trials must be positive")
+
+    mean_val = float(np.mean(values))
+    std_val = float(np.std(values, ddof=1))
+    if std_val <= 0 or not np.isfinite(std_val):
+        return 0.0, 0.5
+
+    sr = mean_val / std_val
+    centered = values - mean_val
+    population_std = float(np.std(values, ddof=0))
+    skewness = float(np.mean((centered / population_std) ** 3))
+    kurtosis = float(np.mean((centered / population_std) ** 4))
+    moment_adjustment = 1.0 - skewness * sr + ((kurtosis - 1.0) / 4.0) * sr**2
+    if moment_adjustment <= 0 or not np.isfinite(moment_adjustment):
+        raise ValueError("deflated_sharpe_ratio: non-positive Sharpe sampling variance")
+
+    sampling_variance = moment_adjustment / (n - 1)
+    if sharpe_variance is None:
+        sharpe_variance = sampling_variance
+    if sharpe_variance < 0 or not np.isfinite(sharpe_variance):
+        raise ValueError("deflated_sharpe_ratio: sharpe_variance must be finite and non-negative")
+
+    benchmark_sr = 0.0
+    if n_trials > 1:
+        euler_gamma = 0.5772156649015329
+        inv_n = 1.0 / n_trials
+        expected_max_standard_normal = (
+            (1.0 - euler_gamma) * float(normal_ppf(1.0 - inv_n))
+            + euler_gamma * float(normal_ppf(1.0 - inv_n * np.exp(-1.0)))
+        )
+        benchmark_sr = np.sqrt(sharpe_variance) * expected_max_standard_normal
+
+    z_score = (sr - benchmark_sr) * np.sqrt(n - 1) / np.sqrt(moment_adjustment)
+    probability = float(normal_cdf(z_score))
+    return float(z_score), probability
+
+
+def legacy_deflated_sharpe_significance(
+    sample: np.ndarray | pd.Series, *, n_trials: int = 1
+) -> tuple[float, float]:
+    """Reproduce the source repository's simplified Sharpe significance.
+
+    This is not the paper-defined Deflated Sharpe Ratio: it omits skewness
+    and kurtosis and returns a p-value rather than a DSR probability. It is
+    exposed under an explicit ``legacy_`` name solely for reproducibility.
     """
     values = np.asarray(sample, dtype=float)
     values = values[~np.isnan(values)]
@@ -110,7 +209,6 @@ def deflated_sharpe_ratio(
         return 0.0, 1.0
 
     sr = mean_val / std_val
-
     if n_trials <= 1:
         z = sr * np.sqrt(n)
         p = float(2.0 * (1.0 - normal_cdf(abs(z))))
@@ -130,78 +228,152 @@ def deflated_sharpe_ratio(
 
 
 def probability_of_backtest_overfitting(
+    performance: pd.DataFrame,
+    *,
+    n_partitions: int = 8,
+    metric: str = "sharpe",
+) -> dict:
+    """Estimate PBO using Combinatorially Symmetric Cross-Validation.
+
+    This follows Bailey, Borwein, Lopez de Prado, and Zhu (2015). Rows are
+    ordered observations and columns are alternative strategies or parameter
+    configurations. The observations are split into an even number of equal
+    contiguous partitions. For every half-partition combination, the best
+    in-sample strategy is ranked out of sample. PBO is the fraction of rank
+    logits that are non-positive.
+
+    Parameters
+    ----------
+    performance : pd.DataFrame
+        Finite per-period performance, shape ``(observations, strategies)``.
+    n_partitions : int
+        Even number of equal contiguous partitions. The observation count
+        must be divisible by this value.
+    metric : {"sharpe", "mean"}
+        Statistic used to select and rank strategies in every split.
+
+    Returns
+    -------
+    dict
+        ``pbo`` in [0, 1], rank ``logits``, ``rank_percentiles``, selected
+        strategy positions, in/out-of-sample selected scores, and the number
+        of CSCV combinations.
+    """
+    if not isinstance(performance, pd.DataFrame):
+        raise TypeError("probability_of_backtest_overfitting: performance must be a DataFrame")
+    n_observations, n_strategies = performance.shape
+    if n_strategies < 2:
+        raise ValueError("probability_of_backtest_overfitting: need at least 2 strategies")
+    if n_partitions < 2 or n_partitions % 2 != 0:
+        raise ValueError("probability_of_backtest_overfitting: n_partitions must be even and >= 2")
+    if n_observations < n_partitions or n_observations % n_partitions != 0:
+        raise ValueError(
+            "probability_of_backtest_overfitting: observations must be divisible by n_partitions"
+        )
+    if metric not in {"sharpe", "mean"}:
+        raise ValueError("probability_of_backtest_overfitting: metric must be 'sharpe' or 'mean'")
+
+    values = performance.to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("probability_of_backtest_overfitting: performance must contain only finite values")
+
+    partitions = np.split(np.arange(n_observations), n_partitions)
+
+    def _scores(rows: np.ndarray) -> np.ndarray:
+        subset = values[rows]
+        means = subset.mean(axis=0)
+        if metric == "mean":
+            return means
+        stds = subset.std(axis=0, ddof=1)
+        return np.divide(
+            means,
+            stds,
+            out=np.where(means > 0, np.inf, np.where(means < 0, -np.inf, 0.0)),
+            where=stds > 0,
+        )
+
+    logits: list[float] = []
+    rank_percentiles: list[float] = []
+    selected: list[int] = []
+    selected_is_scores: list[float] = []
+    selected_oos_scores: list[float] = []
+    all_partitions = set(range(n_partitions))
+    for train_parts in combinations(range(n_partitions), n_partitions // 2):
+        test_parts = sorted(all_partitions.difference(train_parts))
+        train_rows = np.concatenate([partitions[i] for i in train_parts])
+        test_rows = np.concatenate([partitions[i] for i in test_parts])
+        is_scores = _scores(train_rows)
+        oos_scores = _scores(test_rows)
+        chosen = int(np.argmax(is_scores))
+        rank = float(pd.Series(oos_scores).rank(method="average").iloc[chosen])
+        omega = rank / (n_strategies + 1.0)
+        rank_percentiles.append(omega)
+        logits.append(float(np.log(omega / (1.0 - omega))))
+        selected.append(chosen)
+        selected_is_scores.append(float(is_scores[chosen]))
+        selected_oos_scores.append(float(oos_scores[chosen]))
+
+    logits_array = np.asarray(logits)
+
+    return {
+        "pbo": float(np.mean(logits_array <= 0.0)),
+        "logits": logits_array,
+        "rank_percentiles": np.asarray(rank_percentiles),
+        "selected_strategy_positions": np.asarray(selected, dtype=int),
+        "selected_is_scores": np.asarray(selected_is_scores),
+        "selected_oos_scores": np.asarray(selected_oos_scores),
+        "n_combinations": len(logits),
+        "n_partitions": n_partitions,
+    }
+
+
+def split_bootstrap_overfit_probability(
     ic_series: pd.Series,
     *,
     oos_ratio: float = 0.3,
     n_bootstrap: int = 2000,
     rng: np.random.Generator,
 ) -> dict:
-    """Probability of Backtest Overfitting (Lopez de Prado & Lewis, 2019),
-    bootstrap variant.
+    """Legacy single-series split/bootstrap heuristic formerly named PBO.
 
-    Splits ``ic_series`` into an in-sample prefix and out-of-sample
-    suffix, then bootstraps each half independently to estimate how often
-    a bootstrap draw looks better in-sample but worse out-of-sample than
-    the real split -- the overfitting signature.
-
-    Parameters
-    ----------
-    ic_series : pd.Series
-        Already-computed IC series (e.g. from
-        :func:`quant_core.evaluation.ic.cross_sectional_ic`). Unlike the
-        source, this does not compute IC internally from factor/return
-        panels -- IC computation is quant_core.evaluation.ic's job, not
-        this function's.
-    rng : numpy.random.Generator
-        No default -- see docs/api-design.md section 6.
-
-    Returns
-    -------
-    dict
-        ``pbo`` in [0, 1] (lower = less likely overfit) plus supporting
-        evidence (`real_is_ic`, `real_oos_ic`, `oos_ic_drop`, counts).
-        Returns ``{"pbo": 0.5, "error": ...}`` when there is not enough
-        data to split meaningfully -- 0.5 signals "uninformative", not
-        "definitely overfit".
+    This statistic is retained for reproducibility but is not CSCV and must
+    not be interpreted as the paper-defined Probability of Backtest
+    Overfitting.
     """
     valid = ic_series.dropna()
     n = len(valid)
     if n < 30:
-        return {"pbo": 0.5, "error": f"too few IC values: {n}, need >= 30"}
+        return {"probability": 0.5, "error": f"too few values: {n}, need >= 30"}
 
     split_idx = int(n * (1 - oos_ratio))
     is_vals = valid.iloc[:split_idx].to_numpy()
     oos_vals = valid.iloc[split_idx:].to_numpy()
     if len(is_vals) < 10 or len(oos_vals) < 5:
         return {
-            "pbo": 0.5,
+            "probability": 0.5,
             "error": f"split too small: IS={len(is_vals)}, OOS={len(oos_vals)}",
         }
 
-    real_is_ic = float(np.mean(is_vals))
-    real_oos_ic = float(np.mean(oos_vals))
-
-    n_is, n_oos = len(is_vals), len(oos_vals)
+    real_is_value = float(np.mean(is_vals))
+    real_oos_value = float(np.mean(oos_vals))
     overfit_count = 0
     for _ in range(n_bootstrap):
-        boot_is = float(np.mean(rng.choice(is_vals, size=n_is, replace=True)))
-        boot_oos = float(np.mean(rng.choice(oos_vals, size=n_oos, replace=True)))
-        if boot_is >= real_is_ic and boot_oos < real_oos_ic:
+        boot_is = float(np.mean(rng.choice(is_vals, size=len(is_vals), replace=True)))
+        boot_oos = float(np.mean(rng.choice(oos_vals, size=len(oos_vals), replace=True)))
+        if boot_is >= real_is_value and boot_oos < real_oos_value:
             overfit_count += 1
 
-    pbo = overfit_count / n_bootstrap
-    ic_drop = real_is_ic - real_oos_ic
-
+    value_drop = real_is_value - real_oos_value
     return {
-        "pbo": float(pbo),
-        "real_is_ic": real_is_ic,
-        "real_oos_ic": real_oos_ic,
-        "oos_ic_drop": ic_drop,
-        "oos_ic_decay": float(ic_drop / max(abs(real_is_ic), 1e-10)),
+        "probability": float(overfit_count / n_bootstrap),
+        "real_is_value": real_is_value,
+        "real_oos_value": real_oos_value,
+        "oos_value_drop": value_drop,
+        "oos_value_decay": float(value_drop / max(abs(real_is_value), 1e-10)),
         "n_bootstrap": n_bootstrap,
         "n_overfit": overfit_count,
-        "n_is_periods": n_is,
-        "n_oos_periods": n_oos,
+        "n_is_periods": len(is_vals),
+        "n_oos_periods": len(oos_vals),
     }
 
 
@@ -222,27 +394,16 @@ def benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
         ``rejected`` (bool array, same order as input, True = significant
         after correction), ``adjusted_p_values``, ``n_significant``.
 
-    Notes
-    -----
-    ``adjusted_p_values`` intentionally matches the source formula
-    ``p_(i) * n / i`` applied elementwise, **not** the textbook BH-adjusted
-    p-value (``running minimum of p_(k) * n / k for k >= i``, which
-    guarantees the adjusted values are non-decreasing in sorted order).
-    The source (both
-    ``analysis_v2/evaluation/robustness/bootstrap.py::benjamini_hochberg_correction``
-    and its differential-test counterpart) does not apply that
-    monotonicity step, so this port doesn't either -- per
-    docs/migration/plan.md's extraction discipline, a numerical
-    improvement over the source is a decision to make explicitly during
-    migration, not something to slip in silently while porting.
-    ``rejected`` is unaffected by this (it's derived from the BH
-    threshold step, which does apply the correct max-k rule) -- only the
-    *reported* adjusted p-value for a rejected-but-not-largest-rejected
-    hypothesis can come out non-monotone, i.e. a lower-ranked p-value
-    can show a numerically larger "adjusted" value than one ranked above
-    it, which is misleading if read as your usual FDR-controlled p-value.
+    Adjusted p-values use the required reverse cumulative minimum and are
+    therefore non-decreasing in sorted raw-p order. Use
+    :func:`legacy_benjamini_hochberg` only to reproduce the old source's
+    non-standard elementwise adjustment.
     """
     p_arr = np.asarray(p_values, dtype=float)
+    if not 0 < alpha <= 1:
+        raise ValueError("benjamini_hochberg: alpha must be in (0, 1]")
+    if p_arr.ndim != 1 or not np.isfinite(p_arr).all() or ((p_arr < 0) | (p_arr > 1)).any():
+        raise ValueError("benjamini_hochberg: p_values must be a finite one-dimensional array in [0, 1]")
     n = len(p_arr)
     if n == 0:
         return {"adjusted_p_values": np.array([]), "rejected": np.array([], dtype=bool), "n_significant": 0}
@@ -259,10 +420,33 @@ def benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
     rejected = np.zeros(n, dtype=bool)
     rejected[sorted_idx] = rejected_sorted
 
+    raw_adjusted = sorted_p * n / np.arange(1, n + 1)
+    adjusted_sorted = np.minimum.accumulate(raw_adjusted[::-1])[::-1].clip(0.0, 1.0)
     adjusted = np.empty(n, dtype=float)
-    for i, orig_idx in enumerate(sorted_idx):
-        adjusted[orig_idx] = min(1.0, sorted_p[i] * n / (i + 1))
+    adjusted[sorted_idx] = adjusted_sorted
 
+    return {
+        "adjusted_p_values": adjusted,
+        "rejected": rejected,
+        "n_significant": int(rejected.sum()),
+    }
+
+
+def legacy_benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
+    """Reproduce the source's non-monotone BH adjusted p-values."""
+    p_arr = np.asarray(p_values, dtype=float)
+    n = len(p_arr)
+    if n == 0:
+        return {"adjusted_p_values": np.array([]), "rejected": np.array([], dtype=bool), "n_significant": 0}
+    sorted_idx = np.argsort(p_arr)
+    sorted_p = p_arr[sorted_idx]
+    rejected_sorted = sorted_p <= np.arange(1, n + 1) / n * alpha
+    if rejected_sorted.any():
+        rejected_sorted[: np.where(rejected_sorted)[0].max() + 1] = True
+    rejected = np.zeros(n, dtype=bool)
+    rejected[sorted_idx] = rejected_sorted
+    adjusted = np.empty(n, dtype=float)
+    adjusted[sorted_idx] = np.minimum(1.0, sorted_p * n / np.arange(1, n + 1))
     return {
         "adjusted_p_values": adjusted,
         "rejected": rejected,

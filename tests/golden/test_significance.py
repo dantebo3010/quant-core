@@ -53,8 +53,8 @@ def test_golden_deflated_sharpe():
 
 
 def test_golden_pbo():
-    ic_series = pd.Series(np.random.default_rng(504).normal(0.02, 0.05, size=80))
-    result = probability_of_backtest_overfitting(ic_series, n_bootstrap=200, rng=np.random.default_rng(1))
+    performance = pd.DataFrame(np.random.default_rng(504).normal(0.02, 0.05, size=(80, 6)))
+    result = probability_of_backtest_overfitting(performance, n_partitions=8)
     assert_golden("evaluation.pbo", {"seed": 504}, result["pbo"], rtol=1e-6, atol=1e-6)
 
 

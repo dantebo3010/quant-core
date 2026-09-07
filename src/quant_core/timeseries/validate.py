@@ -141,7 +141,7 @@ def date_range_mask(dates: pd.Series, *, min_date: pd.Timestamp, max_date: pd.Ti
     logic exactly (union of its two separate future/ancient checks).
     """
     require_series(dates, "dates")
-    parsed = pd.to_datetime(dates, errors="coerce")
+    parsed = pd.to_datetime(dates, errors="coerce", format="mixed")
     return (parsed < min_date) | (parsed > max_date)
 
 

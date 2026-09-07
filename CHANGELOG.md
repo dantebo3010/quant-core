@@ -2,12 +2,46 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Correctness and release-readiness remediation
+
+- Fast-forwarded the nine post-merge batches that had remained only on the
+  feature branch, bringing `timeseries`, `risk`, `portfolio`, `execution`, and
+  the extended factor/evaluation functions onto `main`.
+- Added the previously missing tracked golden corpus and narrowed the root
+  `/data/` ignore rule so `tests/golden/data/` is included in the package
+  validation workflow.
+- Fixed Wilder ATR seeding when input length is exactly one window, one-point
+  drawdown recovery detection, deterministic tie-breaking in
+  `quantile_bucket`, and the ambiguous insufficient-sample contract in
+  `neutralize` (`on_insufficient="nan"|"passthrough"|"raise"`).
+- `benjamini_hochberg` now applies the standard reverse cumulative minimum;
+  the migrated non-monotone adjustment remains available as
+  `legacy_benjamini_hochberg`.
+- `deflated_sharpe_ratio` now includes the paper-defined skewness, kurtosis,
+  and selection-benchmark terms. The old approximation is available as
+  `legacy_deflated_sharpe_significance`.
+- `probability_of_backtest_overfitting` now implements CSCV over a matrix of
+  strategy paths. The former single-series bootstrap heuristic is available
+  as `split_bootstrap_overfit_probability`.
+- Corrected Newey-West lag normalization and preserved the migrated result as
+  `legacy_newey_west_tstat`.
+- Corrected OLS alpha/beta covariance normalization and preserved the migrated
+  mixed-ddof result as `legacy_alpha_beta`; Treynor now uses the corrected beta,
+  while `legacy_treynor_ratio` preserves historical source output.
+- `ledoit_wolf_shrinkage` now matches scikit-learn's scaled-identity estimator.
+  The migrated constant-correlation estimator is available as
+  `constant_correlation_shrinkage`.
+- Corrected signed downside capture, aligned package metadata with
+  `quant_core.__version__`, and added reproducible build/type/oracle tooling.
+- Added independent SciPy, statsmodels, and scikit-learn differential tests for
+  the corrected statistical and covariance estimators.
+
 ### Batch 5 — Technical indicators (`quant_core.indicators`)
 
 Migrated from `analysis_v2/analysis_v2/indicators/indicators.py` per
 [docs/migration/inventory.md](docs/migration/inventory.md) B5 and
 [docs/migration/technical-spec.md](docs/migration/technical-spec.md) section 5.
-54 functions across `moving.py`, `oscillator.py`, `trend.py`, `volatility.py`,
+46 public functions across `moving.py`, `oscillator.py`, `trend.py`, `volatility.py`,
 `channel.py`, `volume.py`, `candle.py`. 23 of them verified byte-for-byte
 identical to the source implementation via differential tests
 (`tests/differential/indicators/test_vs_analysis_v2.py`, requires

@@ -2,7 +2,8 @@
 
 ## 结论
 
-原来的八个名称混合了通用软件术语、数据基础设施术语和量化领域术语。新的公共模块使用量化项目中可比较的概念：
+原来的八个名称混合了通用软件术语、数据基础设施术语和量化领域术语。当前先用下列名称组织
+候选领域；名称不代表对应模块或 API 已经通过准入：
 
 | 原名称 | 建议名称 | 判断 |
 |---|---|---|
@@ -15,7 +16,7 @@
 | `accounting` | `accounting` | 准确表达入账和 PnL 公式；`ledger` 容易暗示持久化日志 |
 | `simulation` | `backtest` | 明确是历史量化回测，避免与蒙特卡洛、市场仿真混淆 |
 
-最终公共模块是：
+当前候选领域是：
 
 ```text
 timeseries
@@ -59,6 +60,9 @@ data        数据源、路由和缓存
 `quant-core` 应延续前四个概念，但把应用级 `backtesting` 进一步拆成可复用的 `risk / portfolio / execution / accounting / backtest`。`analysis_v2.data` 的数据源和缓存不能迁入 core；只有纯内存时间变换归入 `timeseries`。
 
 ## 开源项目对照
+
+本表只比较术语，不据此推出职责相同。实际实现差异见
+[领域实现调研](research/domain-implementation-survey.md)。
 
 | 项目 | 可见模块/术语 | 对本项目的启示 |
 |---|---|---|

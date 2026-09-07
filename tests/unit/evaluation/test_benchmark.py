@@ -28,21 +28,13 @@ def _return_series(n, *, seed=7, scale=0.01):
     return pd.Series(rng.normal(0.0005, scale, size=n), index=dates)
 
 
-def test_alpha_beta_perfect_tracking_gives_matching_beta_and_zero_alpha():
-    # beta uses np.cov's ddof=1 numerator over np.var's ddof=0 denominator
-    # (matches risk_benchmark.py::calculate_alpha_beta exactly), so
-    # identical series give beta = n/(n-1), not exactly 1.0.
+def test_alpha_beta_perfect_tracking_gives_unit_beta_and_zero_alpha():
     dates = pd.bdate_range("2024-01-02", periods=60)
     bench = pd.Series(_rng().normal(0.0, 0.01, size=60), index=dates)
     strat = bench.copy()
     alpha, beta = alpha_beta(strat, bench, periods_per_year=252, min_observations=10)
-    assert beta == pytest.approx(60 / 59)
-    # beta != 1 exactly (see above), so alpha_daily = mean(x_excess)*(1-beta)
-    # is not exactly zero either -- assert against the same formula instead.
-    daily_rf = 0.03 / 252
-    x_excess = bench.to_numpy() - daily_rf
-    alpha_daily = float(np.mean(x_excess) * (1.0 - beta))
-    assert alpha == pytest.approx((1.0 + alpha_daily) ** 252 - 1.0)
+    assert beta == pytest.approx(1.0)
+    assert alpha == pytest.approx(0.0, abs=1e-12)
 
 
 def test_alpha_beta_scaled_strategy_gives_matching_beta():
@@ -50,13 +42,20 @@ def test_alpha_beta_scaled_strategy_gives_matching_beta():
     bench = pd.Series(_rng().normal(0.0, 0.01, size=60), index=dates)
     strat = 2.0 * bench
     _alpha, beta = alpha_beta(strat, bench, periods_per_year=252, min_observations=10)
-    assert beta == pytest.approx(2.0 * 60 / 59)
+    assert beta == pytest.approx(2.0)
 
 
 def test_alpha_beta_below_min_observations_is_zero():
     strat = _return_series(5)
     bench = _return_series(5, seed=8)
     assert alpha_beta(strat, bench, periods_per_year=252, min_observations=10) == (0.0, 0.0)
+
+
+def test_capture_ratios_preserve_downside_protection_sign():
+    strategy = pd.Series([0.02, 0.01, -0.01])
+    benchmark = pd.Series([-0.02, -0.01, 0.03])
+    _up_capture, down_capture = capture_ratios(strategy, benchmark)
+    assert down_capture == pytest.approx(-1.0)
 
 
 def test_alpha_beta_exactly_zero_variance_benchmark_gives_zero_beta():
@@ -130,7 +129,7 @@ def test_treynor_ratio_matches_hand_formula():
     strat = bench.copy()
     result = treynor_ratio(strat, bench, periods_per_year=252, min_observations=10, risk_free=0.03)
     annual_return = float((1.0 + strat).prod() ** (252 / 60) - 1.0)
-    beta = 60 / 59  # np.cov ddof=1 over np.var ddof=0 for identical series
+    beta = 1.0
     assert result == pytest.approx((annual_return - 0.03) / beta)
 
 

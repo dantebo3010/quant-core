@@ -1,12 +1,18 @@
 # Portfolio：`quant_core.portfolio`
 
+> 状态：领域候选清单，不是已承诺 API。实际优化器按问题族定义变量、目标、约束和求解诊断，
+> 不存在天然通用的 `constraints=None`；详见[领域实现调研](../research/domain-implementation-survey.md#7-portfolio)。
+
 ## 定义
 
 把预期收益、风险估计、资产分数和显式约束转换为目标权重或目标持仓。模块只做组合构建数学，不持有“当前组合”，也不决定某个策略是否获准交易。
 
 `portfolio` 是 LEAN、NautilusTrader、vectorbt 和 PyPortfolioOpt 中都可比较的标准名称。
 
-## 能力
+## 候选能力（未准入）
+
+每个优化函数必须先限定 long/short、现金、预算、交易可行性、成本、约束的凸性和 solver
+状态政策。连续权重与离散股数/手数分配应分开准入。
 
 ### 直接分配
 

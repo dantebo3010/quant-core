@@ -4,15 +4,19 @@ build-backend = "hatchling.build"
 
 [project]
 name = "quant-core"
-version = "0.0.0"
+version = "0.1.0.dev0"
 description = "Stateless quantitative computing components"
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26", "pandas>=2.1"]
+dependencies = ["numpy>=1.26,<2.5", "pandas>=2.1"]
 
 [project.optional-dependencies]
 solver = ["cvxpy>=1.4"]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
-oracle = ["scipy>=1.11", "statsmodels>=0.14"]
+dev = ["build>=1.2", "hatchling>=1.25", "pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+oracle = [
+    "scikit-learn>=1.3",
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/quant_core"]

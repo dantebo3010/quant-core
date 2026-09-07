@@ -6,14 +6,30 @@ import pandas as pd
 from quant_core.factors.neutralize import neutralize
 
 
-def test_neutralize_single_industry_passes_through_unchanged():
-    # only one industry present -> nothing to regress against, so the
-    # source behavior (and this port) is to pass the row through as-is
-    # rather than blank it out.
+def test_neutralize_single_industry_is_nan_by_default():
     panel = pd.DataFrame({f"S{i}": [float(i)] for i in range(15)})
     industry = pd.Series({f"S{i}": "tech" for i in range(15)})
     result = neutralize(panel, industry=industry, min_group_size=10)
+    assert result.loc[0].isna().all()
+
+
+def test_neutralize_can_explicitly_pass_through_insufficient_rows():
+    panel = pd.DataFrame({f"S{i}": [float(i)] for i in range(5)})
+    industry = pd.Series({f"S{i}": "tech" for i in range(5)})
+    result = neutralize(
+        panel,
+        industry=industry,
+        min_group_size=10,
+        on_insufficient="passthrough",
+    )
     np.testing.assert_allclose(result.loc[0].to_numpy(), panel.loc[0].to_numpy())
+
+
+def test_neutralize_can_raise_on_insufficient_rows():
+    panel = pd.DataFrame({"A": [1.0], "B": [2.0]})
+    industry = pd.Series({"A": "tech", "B": "finance"})
+    with np.testing.assert_raises(ValueError):
+        neutralize(panel, industry=industry, min_group_size=10, on_insufficient="raise")
 
 
 def test_neutralize_below_min_group_size_is_nan():

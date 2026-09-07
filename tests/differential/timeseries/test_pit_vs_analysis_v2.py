@@ -8,6 +8,8 @@ expectation. See docs/migration/inventory.md section 3, B9.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -104,7 +106,9 @@ def test_mask_before_disclosure_matches_source_with_nat_disclosures(pit_panel, s
 def test_survivorship_summary_matches_source_identification(pit_panel, seed):
     df = _random_long_panel(seed, drop_frac=0.25)
     got = survivorship_summary(df["date"], df["stock_id"], medium_risk_threshold=0.05, high_risk_threshold=0.10)
-    want = pit_panel.check_survivorship_bias(df)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        want = pit_panel.check_survivorship_bias(df)
 
     assert got["n_total_symbols"] == want["n_total_stocks"]
     assert got["n_active_symbols"] == want["n_active_stocks"]
@@ -122,7 +126,9 @@ def test_survivorship_summary_matches_source_last_return_capture(pit_panel, seed
     got = survivorship_summary(
         df["date"], df["stock_id"], returns=df["pchg"], medium_risk_threshold=0.05, high_risk_threshold=0.10
     )
-    want = pit_panel.check_survivorship_bias(df)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        want = pit_panel.check_survivorship_bias(df)
 
     assert got["last_return_captured"] == want["last_returns_included"]
     assert got["pct_last_returns_captured"] == pytest.approx(want["pct_last_returns_captured"])

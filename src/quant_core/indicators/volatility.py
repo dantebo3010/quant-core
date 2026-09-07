@@ -27,11 +27,13 @@ def atr(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int = 14) 
     First valid value is a simple mean of the first ``window`` true ranges;
     subsequent values follow Wilder's ``alpha = 1/window`` recursion.
     """
+    if window <= 0:
+        raise ValueError("atr: window must be positive")
     tr = true_range(high, low, close)
     alpha = 1.0 / window
     tr_mod = tr.copy()
     tr_mod.iloc[: window - 1] = np.nan
-    if len(tr) > window:
+    if len(tr) >= window:
         tr_mod.iloc[window - 1] = tr.iloc[:window].mean()
     atr_val = tr_mod.ewm(alpha=alpha, adjust=False, min_periods=1).mean()
     atr_val.iloc[: window - 1] = np.nan

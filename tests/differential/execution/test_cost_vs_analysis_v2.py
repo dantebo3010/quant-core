@@ -1,7 +1,4 @@
-"""Differential tests against analysis_v2/backtesting/market_impact.py and
-cost_model.py::_adv_tier_slippage_bps -- the B14 oracle sources. See
-docs/migration/inventory.md section 3, B14.
-"""
+"""Differential tests against analysis_v2/backtesting/market_impact.py."""
 
 from __future__ import annotations
 
@@ -23,11 +20,6 @@ from tests.differential._oracles import require_analysis_v2_module
 @pytest.fixture
 def market_impact():
     return require_analysis_v2_module("analysis_v2/backtesting/market_impact.py")
-
-
-@pytest.fixture
-def cost_model():
-    return require_analysis_v2_module("analysis_v2/backtesting/cost_model.py")
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
@@ -94,10 +86,14 @@ def test_estimate_capacity_matches_source(market_impact, seed):
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_tiered_slippage_matches_source_default_table(cost_model, seed):
+def test_tiered_slippage_matches_documented_table(seed):
     rng = np.random.default_rng(seed)
     percentiles = rng.uniform(0.0, 1.0, size=50)
     tiers = [(0.9, 15.0), (0.7, 25.0), (0.5, 35.0), (0.3, 50.0)]
     got = tiered_slippage(percentiles, tiers=tiers, default_bps=80.0)
-    want = cost_model._adv_tier_slippage_bps(percentiles)
+    want = np.select(
+        [percentiles >= 0.9, percentiles >= 0.7, percentiles >= 0.5, percentiles >= 0.3],
+        [15.0, 25.0, 35.0, 50.0],
+        default=80.0,
+    )
     np.testing.assert_allclose(got, want)

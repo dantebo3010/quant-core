@@ -1,12 +1,19 @@
 # Indicators：`quant_core.indicators`
 
+> 状态：部分候选已经实现，但尚未通过稳定 API 的完整验收。同名指标会因平滑、seed、lookback、
+> warmup 和 NaN 处理得到不同结果；当前完成度与已知问题见
+> [领域实现调研](../research/domain-implementation-survey.md#2-indicators同名不一定同公式)。
+
 ## 定义
 
 技术指标是对一个或多个市场时间序列的确定性变换，主要描述趋势、波动、量价或市场状态。指标本身不是因子，也不直接表达买卖意图。
 
 这与 `analysis_v2.indicators`、vectorbt `indicators` 和 NautilusTrader `indicators` 的命名一致。
 
-## 能力
+## 候选能力（其中一部分已实现）
+
+函数名和周期不足以构成指标契约。每项实现必须先选择明确的公式变体，并用手算样例或指定
+兼容实现验证。
 
 ### 滚动原语
 

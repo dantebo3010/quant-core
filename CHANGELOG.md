@@ -2,7 +2,7 @@
 
 ## 0.1.0.dev0 (unreleased)
 
-### Batch 17 (started) — `project_psd`: promote an existing private helper
+### Batch 17 (started) — `project_psd`: promote and reconnect a duplicate
 
 One new public function: `quant_core.risk.covariance.project_psd`. Not
 new code -- it was `_project_psd`, private to that module since Batch 6,
@@ -16,12 +16,13 @@ with quant-core before this. This is the first B17 (risk/portfolio)
 function and follows docs/roadmap.md's priority list item "PSD 修正"
 from factor-portfolio-engine.
 
-Differentially verified against both FPE copies on 5 random seeds each
-(`tests/differential/risk/test_covariance_vs_factor_portfolio_engine.py`,
-requires `FACTOR_PORTFOLIO_ENGINE_PATH`) plus a test confirming the two
-FPE copies already agreed with each other exactly. `1e-12`'s default is
-kept (not made a required no-default parameter like most other
-constants in this package): it is a numerical-stability epsilon against
+Differentially verified against both FPE copies on 5 random seeds each,
+plus a test confirming the two FPE copies already agreed with each
+other exactly, in a test file that existed only long enough to prove
+this (see below -- it was removed in the same batch, once reconnection
+deleted both copies it compared against). `1e-12`'s default is kept
+(not made a required no-default parameter like most other constants in
+this package): it is a numerical-stability epsilon against
 floating-point noise on an already-PSD-in-theory matrix, not a
 regulatory or business convention -- see the function's own docstring
 and docs/versioning.md section 7's distinction between the two.
@@ -35,11 +36,31 @@ it. `scripts/check_catalog.py`'s `SOURCE_REPO_ENV` gained a
 `factor-portfolio-engine` entry (checked against
 `FACTOR_PORTFOLIO_ENGINE_PATH`) alongside `analysis_v2`.
 
-Not yet reconnected in factor-portfolio-engine (both `_nearest_psd`
-copies still exist there) -- `consumers: []` in catalog.yaml reflects
-this honestly; that reconnection is the next step, not bundled into this
-commit so the core-side change and its own tests can be reviewed and
-merged independently of touching a second repository.
+Reconnected in factor-portfolio-engine: both `_nearest_psd` copies now
+import `project_psd` instead (that repo's own commit on
+`claude/quant-core-algorithms-kp0l8y`, pinned by commit SHA and relocked
+with `uv lock`). Its full 206-test suite passes before and after.
+`docs/migration/catalog.yaml`'s entry for `project_psd` lists
+`factor-portfolio-engine` under `consumers` and `status: adopted`,
+independently confirmed by `scripts/check_catalog.py --require
+consumers` grepping that repo's source rather than trusting the catalog
+edit -- the second entry in the catalog with a non-empty `consumers`
+after short-alpha-admission's in Batch 16.
+
+**A gotcha worth naming for future reconnections**: the reconnection
+commit deleted the very two functions
+`tests/differential/risk/test_covariance_vs_factor_portfolio_engine.py`
+diffed `project_psd` against, since there was no third, independent
+oracle for this particular algorithm (unlike every analysis_v2-sourced
+function, where the source repo stays untouched and keeps serving as
+the oracle after a consumer reconnects). Ran that differential suite
+first (11/11 passing, all exact matches), recorded the result here and
+in the golden anchor, then deleted the test file rather than leave
+behind tests that could only ever skip or fail from that point forward.
+When a function's *only* oracle lives in the same repo being
+reconnected, the differential test's lifetime is bounded by the
+reconnection itself -- the golden anchor is what has to carry the
+regression guard afterward, not a lingering differential file.
 
 ### Batch 16 (started) — First real consumer: short-alpha-admission
 

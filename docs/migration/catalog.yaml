@@ -1446,10 +1446,13 @@
   - factor-portfolio-engine/src/fpe/packs/strategy_budget_v1/model.py::_nearest_psd
   - factor-portfolio-engine/src/fpe/packs/stock_target_v1/solver.py::_nearest_psd
   oracle: factor-portfolio-engine
-  oracle_tests:
-  - tests/differential/risk/test_covariance_vs_factor_portfolio_engine.py
-  consumers: []
-  status: migrated
-  note: Was private _project_psd inside this module since Batch 6 (used only by ewma_covariance); promoted
-    to public API in Batch 17 once the identical formula was found duplicated twice, independently, inside
-    factor-portfolio-engine itself. Not yet reconnected there -- consumers is [] until that lands.
+  oracle_tests: []
+  consumers:
+  - factor-portfolio-engine
+  status: adopted
+  note: Differentially verified against factor-portfolio-engine's two independent _nearest_psd copies
+    (5 random seeds each) before reconnection; that test file was removed once reconnection deleted both
+    copies it compared against (there is nothing left to diff -- FPE now calls this function directly).
+    The golden anchor (tests/golden/data/risk/project_psd.json) is the permanent regression guard; the
+    differential run itself is recorded in CHANGELOG.md Batch 17 instead of kept as a test that could
+    only ever skip.

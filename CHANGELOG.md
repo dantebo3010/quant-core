@@ -2,6 +2,96 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 15 — Close out B0-B14 as a dependable product (infra, no new API)
+
+No new public functions. This batch turns the already-migrated B0–B14
+surface (149 public functions) into something a business repo can actually
+depend on, per docs/migration/plan.md's "把已经完成的能力变成唯一实现" framing.
+
+**CI was not actually protecting anything.** The `differential` job never
+set `ANALYSIS_V2_PATH`, so all ~245 tests in `tests/differential` skipped on
+every run, and `continue-on-error: true` meant a real failure would not have
+blocked a merge either way. Fixed:
+- Renamed to `full-oracle`; it now checks out `analysis_v2` via the
+  `ANALYSIS_V2_CHECKOUT_TOKEN` repo secret (a PAT/App token with read access
+  to that private sibling repo) and runs `tests/differential` against it for
+  real. Without the secret (forks, external PRs) the job still runs and
+  passes on an all-skip result, so it never blocks unrelated contributions.
+  With the secret, `continue-on-error` is gone and a step explicitly fails
+  the job if anything still skips — see the job's own comment in
+  `.github/workflows/ci.yml`.
+- `tests/differential/_oracles.py::require_analysis_v2_module` could not
+  actually load a target file that used a relative import within its own
+  package (e.g. `analysis_v2/backtesting/metrics.py`'s
+  `from ..backtesting.types import ...`), because a relative import needs
+  `__package__` to resolve, which needs the ancestor packages present in
+  `sys.modules` -- but executing those ancestors' real `__init__.py` to get
+  them there is exactly what this function exists to avoid (it drags in the
+  full production dependency chain). Fixed by registering bare stub package
+  objects for the ancestor chain (real `__path__`, no executed `__init__.py`)
+  before loading the target file, and removing them again afterward so they
+  cannot leak into a later `require_analysis_v2()` call that needs the real
+  package.
+- The `oracle` extra was missing five packages (`python-dotenv`, `pydantic`,
+  `duckdb`, `pyarrow`, `scikit-learn`) that several `analysis_v2` oracle
+  modules pull in as import-time side effects even when the leaf function
+  under test has no such dependency itself. Without them, differential
+  coverage silently degraded to skips with no CI signal. Combined with the
+  loader fix above, `ANALYSIS_V2_PATH=<checkout> pytest tests/differential`
+  now reports **0 skipped** (previously 75 in an unconfigured environment,
+  1 after just installing the five packages) -- verified locally against a
+  real `analysis_v2` checkout as part of this batch.
+- `pyproject.toml`'s `pythonpath = ["."]` never worked (the package lives
+  under `src/`) -- CI's `pip install -e .` masked this. Fixed to
+  `pythonpath = ["src"]`; `pytest` now works bare, with no editable install,
+  which is what a batch claiming "this is a dependable product" requires.
+- `tests/unit/timeseries/test_validate.py` had a pre-existing
+  `ruff check` failure (`== False` instead of `not ...`, rule E712) that
+  meant the `core` CI job's lint step was red on every push to `main` before
+  this batch. Fixed; unrelated to the test's own assertions.
+
+**New: `docs/migration/catalog.yaml`**, a machine-readable, one-entry-per-
+function record (source file, batch, oracle, oracle test file, consumers,
+status) for all 149 public functions, generated from CHANGELOG.md's own
+per-batch text cross-checked against every `tests/differential/**` file's
+actual `from quant_core.X import (...)` list function-by-function (not just
+against the batch's prose, which turned out to overstate coverage in a few
+places -- see below). Enforced by `scripts/check_catalog.py` in CI (the
+`core` job's "migration catalog is in sync with the public API" step, and
+`full-oracle`'s check-B step once the oracle is checked out): every public
+function must have exactly one entry, every entry's `source` path must
+exist in the origin repo (when checked out), and no stale entries for
+renamed/removed functions. This is the mechanism `docs/roadmap.md` now
+points to as the authority on per-function status, replacing
+`docs/migration/inventory.md` (which stops at B6 and was never updated for
+B7-B14) as the thing that can drift.
+
+**Catalog construction surfaced three real, previously undocumented
+coverage gaps** (recorded as `oracle: none` with a `note` in catalog.yaml,
+not fixed by adding new tests in this batch, since that's separate work):
+- `quant_core.factors.neutralize.neutralize`: CHANGELOG's Batch 1 text
+  claims this "ports `ind_neutralize` unchanged," but no differential test
+  anywhere actually imports or exercises it. The claim is unverified.
+- `quant_core.factors.group_ops.group_vector_neut`: no differential test
+  covers it, despite living in the same module and batch as five sibling
+  functions that are all covered.
+- A three-way source-path error in `quant_core.evaluation.significance`'s
+  catalog entries was caught by `check_catalog.py --require source` itself
+  against a real `analysis_v2` checkout during construction (a placeholder
+  path for `probability_of_backtest_overfitting` pointed at a nonexistent
+  `evaluation/robustness/pbo.py`; the real file is
+  `evaluation/statistics/robustness/pbo.py`) -- corrected by reading the
+  actual differential test fixtures' `require_analysis_v2_module(...)`
+  arguments rather than reconstructing paths from memory.
+
+**Confirmed, not changed: zero real consumers.** `docs/migration/plan.md`
+section 9 describes `investment-platform/templates/account-skeleton` as a
+planned first adopter; as of this batch that directory and any quant-core
+dependency do not exist in that repository (checked directly). Every
+`consumers` field in catalog.yaml is `[]`. This is the actual starting
+condition for Batch 16 (large-scale reconnection to real consumers), not
+something to be corrected by rewriting the catalog to match the plan.
+
 ### Batch 5 — Technical indicators (`quant_core.indicators`)
 
 Migrated from `analysis_v2/analysis_v2/indicators/indicators.py` per

@@ -1,0 +1,1440 @@
+# Machine-readable migration catalog. One entry per public function in
+# quant_core. Generated once from CHANGELOG.md's per-batch "Migrated
+# from" sections cross-checked against tests/differential/**'s actual
+# import lists (docs/migration/plan.md section 5, B15). Kept in sync by
+# scripts/check_catalog.py, run in CI (see .github/workflows/ci.yml).
+#
+# Fields:
+#   api          fully-qualified quant_core function name
+#   batch        migration batch id (see CHANGELOG.md)
+#   source       source file(s) in the origin repo this was migrated from;
+#                [] means new code with no single-file source (e.g. exceptions.py)
+#   oracle       'analysis_v2' | 'scipy' | 'analysis_v2+scipy' | 'none'
+#   oracle_tests differential test file(s) that actually exercise this function;
+#                [] is honest when oracle is 'none' -- not every ported function
+#                has a second independent implementation to check against
+#   consumers    business repos that import this function instead of a local
+#                copy today; [] for everything as of B15 (see B16)
+#   status       migrated | adopted | needs_triage
+#   note         optional: why oracle is 'none', or a known semantic divergence
+- api: quant_core.evaluation.benchmark.alpha_beta
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.information_ratio
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.capture_ratios
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.treynor_ratio
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.rolling_beta
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.relative_drawdown
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.ulcer_index
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.recovery_time
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.tail_ratio
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.benchmark.downside_deviation
+  batch: B12
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
+  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
+  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.ic.cross_sectional_ic
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.ic.ic_mean
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.ic.ic_std
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.ic.ic_ir
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.ic.ic_positive_ratio
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no differential oracle
+- api: quant_core.evaluation.ic.ic_decay
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.ic.ic_summary
+  batch: B3
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  - analysis_v2/analysis_v2/core/_ic_kernels.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no differential oracle (aggregation wrapper)
+- api: quant_core.evaluation.performance.simple_returns
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: trivial derived transform, no differential oracle
+- api: quant_core.evaluation.performance.log_returns
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: trivial derived transform, no differential oracle
+- api: quant_core.evaluation.performance.cumulative_nav
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: trivial derived transform, no differential oracle
+- api: quant_core.evaluation.performance.annualized_return
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.annualized_volatility
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.sharpe_ratio
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.sortino_ratio
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.drawdown_series
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: new -- not a direct port, see CHANGELOG Batch 2
+- api: quant_core.evaluation.performance.max_drawdown
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.calmar_ratio
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.win_rate
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.performance.max_consecutive_losses
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no differential oracle
+- api: quant_core.evaluation.performance.turnover
+  batch: B2
+  source:
+  - analysis_v2/analysis_v2/core/metrics.py
+  - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
+  - analysis_v2/analysis_v2/backtesting/metrics.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.resampling.block_bootstrap_mean
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no differential oracle
+- api: quant_core.evaluation.resampling.block_bootstrap_ic_test
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py::block_bootstrap_ic_test
+  - analysis_v2/analysis_v2/evaluation/robustness/bootstrap.py::block_bootstrap_ic_test
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.significance.ic_significance
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py::ic_significance
+  oracle: analysis_v2+scipy
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.significance.newey_west_tstat
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py::ic_newey_west_tstat
+  oracle: analysis_v2+scipy
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.significance.deflated_sharpe_ratio
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/evaluation/statistics/significance/dsr.py::compute_dsr
+  oracle: analysis_v2+scipy
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.significance.probability_of_backtest_overfitting
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/evaluation/statistics/robustness/pbo.py::compute_pbo
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no differential oracle; see CHANGELOG Batch 4
+- api: quant_core.evaluation.significance.benjamini_hochberg
+  batch: B3-cont+B4
+  source:
+  - analysis_v2/analysis_v2/evaluation/robustness/bootstrap.py::benjamini_hochberg_correction
+  oracle: analysis_v2+scipy
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.similarity.effective_dimension
+  batch: B11
+  source:
+  - analysis_v2/analysis_v2/evaluation/robustness/redundancy.py
+  - analysis_v2/analysis_v2/core/factor_correlation.py
+  - analysis_v2/analysis_v2/evaluation/statistics/ic/factor_correlation.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.similarity.effective_number_of_bets
+  batch: B11
+  source:
+  - analysis_v2/analysis_v2/evaluation/robustness/redundancy.py
+  - analysis_v2/analysis_v2/core/factor_correlation.py
+  - analysis_v2/analysis_v2/evaluation/statistics/ic/factor_correlation.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.similarity.redundant_pairs
+  batch: B11
+  source:
+  - analysis_v2/analysis_v2/evaluation/robustness/redundancy.py
+  - analysis_v2/analysis_v2/core/factor_correlation.py
+  - analysis_v2/analysis_v2/evaluation/statistics/ic/factor_correlation.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.similarity.greedy_correlation_dedup
+  batch: B11
+  source:
+  - analysis_v2/analysis_v2/evaluation/robustness/redundancy.py
+  - analysis_v2/analysis_v2/core/factor_correlation.py
+  - analysis_v2/analysis_v2/evaluation/statistics/ic/factor_correlation.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.splitting.walk_forward_split
+  batch: B13
+  source:
+  - analysis_v2/analysis_v2/backtesting/walk_forward.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_splitting_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.evaluation.splitting.purged_kfold_split
+  batch: B13
+  source:
+  - analysis_v2/analysis_v2/backtesting/walk_forward.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_splitting_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.execution.cost.participation_impact
+  batch: B14
+  source:
+  - analysis_v2/analysis_v2/backtesting/market_impact.py
+  - analysis_v2/analysis_v2/backtesting/cost_model.py::_adv_tier_slippage_bps
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/execution/test_cost_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.execution.cost.participation_impact_series
+  batch: B14
+  source:
+  - analysis_v2/analysis_v2/backtesting/market_impact.py
+  - analysis_v2/analysis_v2/backtesting/cost_model.py::_adv_tier_slippage_bps
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/execution/test_cost_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.execution.cost.almgren_chriss_impact
+  batch: B14
+  source:
+  - analysis_v2/analysis_v2/backtesting/market_impact.py
+  - analysis_v2/analysis_v2/backtesting/cost_model.py::_adv_tier_slippage_bps
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/execution/test_cost_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.execution.cost.turnover_cost
+  batch: B14
+  source:
+  - analysis_v2/analysis_v2/backtesting/market_impact.py
+  - analysis_v2/analysis_v2/backtesting/cost_model.py::_adv_tier_slippage_bps
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/execution/test_cost_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.execution.cost.tiered_slippage
+  batch: B14
+  source:
+  - analysis_v2/analysis_v2/backtesting/market_impact.py
+  - analysis_v2/analysis_v2/backtesting/cost_model.py::_adv_tier_slippage_bps
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/execution/test_cost_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.execution.cost.estimate_capacity
+  batch: B14
+  source:
+  - analysis_v2/analysis_v2/backtesting/market_impact.py
+  - analysis_v2/analysis_v2/backtesting/cost_model.py::_adv_tier_slippage_bps
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/execution/test_cost_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.cross_section.cross_rank
+  batch: B1
+  source:
+  - analysis_v2/analysis_v2/factors/cross_section_ops.py
+  - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
+  - analysis_v2/analysis_v2/core/preprocess.py
+  - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.cross_section.cross_zscore
+  batch: B1
+  source:
+  - analysis_v2/analysis_v2/factors/cross_section_ops.py
+  - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
+  - analysis_v2/analysis_v2/core/preprocess.py
+  - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.cross_section.winsorize
+  batch: B1
+  source:
+  - analysis_v2/analysis_v2/factors/cross_section_ops.py
+  - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
+  - analysis_v2/analysis_v2/core/preprocess.py
+  - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.cross_section.demean
+  batch: B1
+  source:
+  - analysis_v2/analysis_v2/factors/cross_section_ops.py
+  - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
+  - analysis_v2/analysis_v2/core/preprocess.py
+  - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform
+- api: quant_core.factors.cross_section.quantile_bucket
+  batch: B1
+  source:
+  - analysis_v2/analysis_v2/factors/cross_section_ops.py
+  - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
+  - analysis_v2/analysis_v2/core/preprocess.py
+  - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform
+- api: quant_core.factors.group_ops.vector_neut
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.group_ops.group_neutralize
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.group_ops.group_mean
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.group_ops.group_vector_neut
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: no differential oracle
+- api: quant_core.factors.group_ops.group_rank
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.group_ops.group_zscore
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.neutralize.neutralize
+  batch: B1
+  source:
+  - analysis_v2/analysis_v2/factors/cross_section_ops.py::ind_neutralize
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: CHANGELOG Batch 1 claims this ports ind_neutralize unchanged, but no differential test actually
+    exercises it (confirmed by grep across tests/differential/** during B15 catalog construction) -- treat
+    the claim as unverified until a differential test is added
+- api: quant_core.factors.transforms.ts_skewness
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.ts_kurtosis
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.ts_ir
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.ts_backfill
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.ts_regression
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.normalize
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.pasteurize
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.bucket
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.days_from_last_change
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.last_diff_value
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.factors.transforms.humpdecay
+  batch: B8
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.candle.body_ratio
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.candle.upper_shadow_ratio
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.candle.lower_shadow_ratio
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.candle.close_location_value
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.candle.high_low_ratio
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.candle.close_open_ratio
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.highest
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.lowest
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.hhv
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.llv
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.boll
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.boll_width
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.percentile_rank
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.distance_to_high
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.distance_to_low
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.channel.breakout_strength
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.moving.ma
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.moving.sma
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.moving.ema
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.moving.wma
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.moving.kama
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.oscillator.macd
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.oscillator.rsi
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.oscillator.kdj
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.oscillator.wr
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.oscillator.cci
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.bias
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.roc
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.momentum
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.sar
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.adx
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.dmi
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.trend.ma_multi_align
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ref
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_diff
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_sum
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_std
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_slope
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_rank
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_count
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_all
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.ts_any
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.bars_since
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.bars_since_count
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.ts_ops.cross
+  batch: B7
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volatility.true_range
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volatility.atr
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volatility.atr_norm
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: known discrepancy from source (no sqrt(252) re-annualization); see CHANGELOG Batch 5
+- api: quant_core.indicators.volatility.parkinson_volatility
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
+- api: quant_core.indicators.volatility.garman_klass_volatility
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
+- api: quant_core.indicators.volatility.rogers_satchell_volatility
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
+- api: quant_core.indicators.volume.obv
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volume.vwma
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volume.mfi
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volume.cmf
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volume.force_index
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volume.vol_ratio
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.indicators.volume.vol_ratio_cross
+  batch: B5
+  source:
+  - analysis_v2/analysis_v2/indicators/indicators.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+- api: quant_core.portfolio.weights.equal_weight
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: trivial derived transform, no differential oracle
+- api: quant_core.portfolio.weights.inverse_volatility_weights
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.contribution.risk_contribution
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_decomp.py::decompose_risk
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_contribution_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.covariance.ewma_covariance
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.covariance.newey_west_adjust
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.covariance.eigenfactor_adjust
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.covariance.effective_sample_size
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.covariance.estimate_factor_cov
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.risk.covariance.ledoit_wolf_shrinkage
+  batch: B6
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.pit.trading_days_since_first_seen
+  batch: B9
+  source:
+  - analysis_v2/analysis_v2/ml/platform/data/pit_panel.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_pit_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.pit.mask_before_disclosure
+  batch: B9
+  source:
+  - analysis_v2/analysis_v2/ml/platform/data/pit_panel.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_pit_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.pit.survivorship_summary
+  batch: B9
+  source:
+  - analysis_v2/analysis_v2/ml/platform/data/pit_panel.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_pit_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.validate_ohlc
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.null_key_mask
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.duplicate_key_mask
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.null_ratio
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.date_range_mask
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.unit_sanity_mask
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+- api: quant_core.timeseries.validate.field_discrepancy
+  batch: B10
+  source:
+  - analysis_v2/analysis_v2/core/store/quality_gate.py
+  - analysis_v2/analysis_v2/data_quality/comparator.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  consumers: []
+  status: migrated

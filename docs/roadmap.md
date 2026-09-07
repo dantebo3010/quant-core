@@ -2,6 +2,18 @@
 
 路线图按组件价值推进，不建设平台基础设施。
 
+**状态（B15 收口后）**：Phase 1（`timeseries`/`indicators`/`factors`/`evaluation`）与
+Phase 2 的确定型部分（`risk`/`portfolio` 的协方差、风险贡献、等权/逆波动权重）已完成，
+对应 B0–B14 共 15 个批次，见 [CHANGELOG.md](../CHANGELOG.md)。Phase 2 的求解器部分
+（min-variance/mean-variance/risk-parity 权重函数本身）、Phase 3、Phase 4 与 `signals`
+均未开始。**逐函数状态不再以本文件或 [迁移清单](migration/inventory.md) 的旧批次表为准
+——inventory.md 停留在 B6，晚于它完成的 B7–B14 从未回填——权威来源是机器可读的
+[`migration/catalog.yaml`](migration/catalog.yaml)（每个公开函数一条：来源文件、批次、
+oracle、消费者、状态），由 `scripts/check_catalog.py` 在 CI 中强制与实际代码同步，不会
+再产生这种漂移。当前没有任何业务仓库依赖 quant-core（见 catalog.yaml 里全部为空的
+`consumers` 字段）；下一步（B16）是把已完成的能力大规模回接到至少一个真实消费者，而不是
+继续扩张 API，见 [迁移技术方案](migration/plan.md) 与 CHANGELOG 的 B15 记录。
+
 ## Phase 0：真实消费者与契约证据
 
 - 为候选函数记录至少两个真实调用场景；
@@ -52,9 +64,13 @@
 
 ## 批次与逐函数清单
 
-Phase 1—2 的具体内容已按函数级别落到[迁移清单](migration/inventory.md)：六个批次、
-来源文件、重复份数、差分 oracle 与参数化雷。提取手法、批次与风险见[迁移技术方案](migration/plan.md)，实施顺序以技术方案第 6 节为准
-（B0 → B5 → B7 → B1 → B8 → B2 → B3 → B4 → B11 → B6 → B9 → B10）。
+Phase 1—2 已完成的部分，逐函数状态见 [`migration/catalog.yaml`](migration/catalog.yaml)
+（149 条，每条记录来源文件、批次号、oracle、消费者、状态）。[迁移清单](migration/inventory.md)
+只覆盖到 B6，作为最初的扫描记录保留，不再更新——B7 之后的批次只记录在
+[CHANGELOG.md](../CHANGELOG.md) 和 catalog.yaml 里。提取手法与批次划分原则见
+[迁移技术方案](migration/plan.md)；15 个批次的实际完成顺序是
+B0 → B5 → B1 → B2 → B3 → B3续+B4 → B7 → B8 → B12 → B13 → B11 → B6 → B14 → B9 → B10
+（见 CHANGELOG.md 各批次条目的先后）。
 
 ## Phase 5：选择性提取旧能力
 

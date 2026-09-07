@@ -227,8 +227,9 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
-  consumers: []
-  status: migrated
+  consumers:
+  - short-alpha-admission
+  status: adopted
   note: trivial derived transform, no differential oracle
 - api: quant_core.evaluation.performance.annualized_return
   batch: B2
@@ -282,8 +283,9 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
-  consumers: []
-  status: migrated
+  consumers:
+  - short-alpha-admission
+  status: adopted
   note: new -- not a direct port, see CHANGELOG Batch 2
 - api: quant_core.evaluation.performance.max_drawdown
   batch: B2

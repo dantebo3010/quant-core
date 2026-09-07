@@ -2,6 +2,38 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 16 (started) — First real consumer: short-alpha-admission
+
+No new public functions. `short-alpha-admission`'s `review/overlap.py`
+duplicated a returns-to-NAV-to-drawdown calculation
+(`_drawdown`: `nav = (1+values.fillna(0)).cumprod(); nav/nav.cummax()-1`)
+that is exactly `cumulative_nav` composed with `drawdown_series.series`
+(Batch 2). Pinned `quant-core @ git+https://github.com/yuping322/quant-core.git@d343350`
+(this repo's Batch 15 commit) in that repo's `pyproject.toml` (no tagged
+release exists yet -- tag push is outside this session's write access, so
+pin by commit until one exists) and replaced `_drawdown`'s body with the
+two-call composition.
+Output verified unchanged against that repo's own
+`test_drawdown_correlation_is_rebuilt_on_common_active_days` (which
+hand-computes the same formula) and its full
+manifest/output-hash/review-schema/overlap suite (89 tests, before and
+after). `docs/migration/catalog.yaml`'s entries for `cumulative_nav` and
+`drawdown_series` now list `short-alpha-admission` under `consumers` and
+`status: adopted`; `scripts/check_catalog.py --require consumers`
+independently confirms this by grepping that repo's source for the
+import, not by trusting the catalog edit.
+
+`overlap.py`'s other duplicated-looking helper, `_pair_corr` (a
+length/constant-guarded Pearson correlation), was deliberately **not**
+touched: quant-core has no counterpart today, and creating one now would
+mean admitting a new public function on the strength of a single
+consumer, one short of the two Batch 15's own catalog discipline and
+ADR-0004 require. Left local; revisit once a second real caller exists.
+
+This is the first entry in `docs/migration/catalog.yaml` where
+`consumers` is not `[]` — see Batch 15's note that it started at zero
+for all 149 functions.
+
 ### Batch 15 — Close out B0-B14 as a dependable product (infra, no new API)
 
 No new public functions. This batch turns the already-migrated B0–B14

@@ -2291,7 +2291,6 @@
     bootstrap. analysis_v2's own permutation test (anti_overfit.py::_placebo_permutation) is embedded in a
     specific factor-panel workflow, not extractable as a standalone function, so this is a from-the-textbook
     implementation checked against scipy.stats.permutation_test instead.
-
 # Batch 18: signals, market_rules, accounting, backtest. All four modules
 # are Tier 2 under ADR-0004/ADR-0006 (semantic conventions with no single
 # correct answer) and are admitted here WITHOUT the two-real-consumer
@@ -3193,3 +3192,15 @@
     zero-handling convention). periods_per_year has no default -- the source hardcoded shift(4) (quarterly) without
     saying so. One documented divergence: exact-zero denominator comparison, not the source''s abs(x) <= 1e-12
     near-zero threshold (safe_divide) -- real financial data essentially never lands in that gap.'
+- api: quant_core.evaluation.forward.forward_returns
+  batch: B30
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - evaluation.forward_returns
+  consumers: []
+  status: migrated
+  note: New Tier 1 calculation with explicit decision-to-entry shift and holding period. Hand-computed Series,
+    DataFrame, invalid-horizon, and frozen-value coverage live in tests/unit/evaluation/test_forward.py and
+    tests/golden/test_forward.py.

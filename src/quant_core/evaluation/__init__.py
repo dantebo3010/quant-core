@@ -19,6 +19,7 @@ from quant_core.evaluation.benchmark import (
     treynor_ratio,
     ulcer_index,
 )
+from quant_core.evaluation.forward import forward_returns
 from quant_core.evaluation.ic import (
     cross_sectional_ic,
     ic_decay,
@@ -83,6 +84,7 @@ __all__ = [
     "drawdown_series",
     "effective_dimension",
     "effective_number_of_bets",
+    "forward_returns",
     "greedy_correlation_dedup",
     "ic_decay",
     "ic_ir",

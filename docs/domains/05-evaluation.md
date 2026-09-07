@@ -18,7 +18,7 @@
 ### 标签和收益
 
 ```python
-forward_returns(prices, periods, *, entry_shift=1)
+forward_returns(prices, periods, *, entry_shift=1)  # 已实现
 excess_returns(returns, benchmark)
 compound_returns(returns)
 drawdown_series(returns)

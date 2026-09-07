@@ -38,7 +38,8 @@ and immutable result objects (no I/O, no hidden state -- see
   combination contract.
 - **`evaluation`** -- IC family, benchmark-relative statistics, drawdown and
   performance ratios, significance tests (deflated Sharpe, PBO, permutation),
-  and walk-forward/purged-K-fold splitting.
+  walk-forward/purged-K-fold splitting, and explicit forward-return labels
+  with configurable decision-to-entry shift and holding period.
 - **`risk`** -- EWMA/Newey-West/eigenfactor covariance estimation,
   Ledoit-Wolf shrinkage, exposure, and risk contribution.
 - **`portfolio`** -- expected returns (historical/EWMA/Black-Litterman),

@@ -13,6 +13,7 @@ from quant_core.risk.covariance import (
     ewma_covariance,
     ledoit_wolf_shrinkage,
     newey_west_adjust,
+    project_psd,
 )
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "ewma_covariance",
     "ledoit_wolf_shrinkage",
     "newey_west_adjust",
+    "project_psd",
     "risk_contribution",
 ]

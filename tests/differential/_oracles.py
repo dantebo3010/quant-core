@@ -40,59 +40,105 @@ def require_analysis_v2():
         pytest.skip(f"could not import analysis_v2 from {path!r}")
 
 
-def require_analysis_v2_module(relative_path: str):
-    """Load a single analysis_v2 source file directly via its file path,
-    bypassing ``analysis_v2/__init__.py`` and intermediate package
+def require_module_from_env(env_var: str, relative_path: str):
+    """Load a single source file directly via its file path from a repo
+    checkout named by ``env_var``, bypassing that repo's own package
     ``__init__.py`` files entirely.
 
-    Several analysis_v2 subpackages (e.g. ``factors/__init__.py``) pull in
-    a long chain of production dependencies (pydantic, duckdb, ...) purely
-    as import-time side effects, even though the specific module under
-    test (e.g. ``factors/cross_section_ops.py``) has none of its own. Using
-    ``importlib.import_module("analysis_v2.factors.cross_section_ops")``
-    would drag in that whole chain just to reach one leaf file. Loading the
-    file directly avoids it, and is the only way several oracle modules in
-    this migration are reachable without installing analysis_v2's full
+    Several source repos' subpackages (e.g. analysis_v2's
+    ``factors/__init__.py``) pull in a long chain of production
+    dependencies (pydantic, duckdb, ...) purely as import-time side
+    effects, even though the specific module under test (e.g.
+    ``factors/cross_section_ops.py``) has none of its own. Using
+    ``importlib.import_module(...)`` on the dotted path would drag in that
+    whole chain just to reach one leaf file. Loading the file directly
+    avoids it, and is the only way several oracle modules in this
+    migration are reachable without installing the source repo's full
     production dependency set.
+
+    Some target files use *relative* imports within their own package
+    (e.g. analysis_v2's ``backtesting/metrics.py`` has
+    ``from ..backtesting.types import ...``). A relative import needs
+    ``__package__`` to resolve, which in turn needs the ancestor packages
+    to already be present in ``sys.modules``. This function registers bare
+    stub package objects for those ancestors -- with a real ``__path__``
+    so that any submodule they resolve to still loads for real from disk
+    -- without ever executing the ancestors' actual ``__init__.py``, which
+    is where the heavy dependency chain lives. The stubs are removed again
+    once this function returns, so they cannot leak into a later call that
+    needs the real package.
 
     Parameters
     ----------
+    env_var : str
+        Environment variable naming a local checkout of the source repo,
+        e.g. ``"ANALYSIS_V2_PATH"`` or ``"FACTOR_PORTFOLIO_ENGINE_PATH"``.
     relative_path : str
-        Path relative to the analysis_v2 repository root, e.g.
-        ``"analysis_v2/factors/cross_section_ops.py"``.
+        Path relative to that repo's root, e.g.
+        ``"analysis_v2/factors/cross_section_ops.py"`` or
+        ``"src/fpe/packs/stock_target_v1/solver.py"``.
     """
-    path = os.environ.get("ANALYSIS_V2_PATH")
+    path = os.environ.get(env_var)
     if not path:
-        pytest.skip("ANALYSIS_V2_PATH not set; skipping differential test against analysis_v2")
+        pytest.skip(f"{env_var} not set; skipping differential test against {relative_path}")
     import importlib.util
+    import sys as _sys
+    import types as _types
     from pathlib import Path
 
-    file_path = Path(path) / relative_path
+    root = Path(path)
+    file_path = root / relative_path
     if not file_path.exists():
         pytest.skip(f"oracle file not found: {file_path}")
-
-    import sys as _sys
 
     if path not in _sys.path:
         _sys.path.insert(0, path)
 
-    module_name = f"_oracle_{file_path.stem}"
-    spec = importlib.util.spec_from_file_location(module_name, file_path)
-    if spec is None or spec.loader is None:
-        pytest.skip(f"could not load oracle module from {file_path}")
-    module = importlib.util.module_from_spec(spec)
-    # Register in sys.modules before exec: some source files use dataclasses
-    # with string type annotations, which the dataclasses module resolves
-    # via sys.modules[cls.__module__] -- without this the lookup raises
-    # AttributeError on None instead of a clean ImportError/skip.
-    _sys.modules[module_name] = module
+    package_parts = list(Path(relative_path).parts[:-1])
+    added_stub_names: list[str] = []
+    dotted: list[str] = []
+    for part in package_parts:
+        dotted.append(part)
+        pkg_name = ".".join(dotted)
+        if pkg_name in _sys.modules:
+            continue
+        stub = _types.ModuleType(pkg_name)
+        stub.__path__ = [str(root.joinpath(*dotted))]
+        _sys.modules[pkg_name] = stub
+        added_stub_names.append(pkg_name)
+
+    module_name = ".".join([*package_parts, file_path.stem]) if package_parts else file_path.stem
     try:
-        spec.loader.exec_module(module)
-    except ImportError as exc:
-        pytest.skip(f"oracle module {file_path} has unmet dependencies: {exc}")
+        spec = importlib.util.spec_from_file_location(module_name, file_path)
+        if spec is None or spec.loader is None:
+            pytest.skip(f"could not load oracle module from {file_path}")
+        module = importlib.util.module_from_spec(spec)
+        # Register in sys.modules before exec: some source files use dataclasses
+        # with string type annotations, which the dataclasses module resolves
+        # via sys.modules[cls.__module__] -- without this the lookup raises
+        # AttributeError on None instead of a clean ImportError/skip.
+        _sys.modules[module_name] = module
+        try:
+            spec.loader.exec_module(module)
+        except ImportError as exc:
+            pytest.skip(f"oracle module {file_path} has unmet dependencies: {exc}")
+        finally:
+            _sys.modules.pop(module_name, None)
+        return module
     finally:
-        _sys.modules.pop(module_name, None)
-    return module
+        for pkg_name in added_stub_names:
+            _sys.modules.pop(pkg_name, None)
+
+
+def require_analysis_v2_module(relative_path: str):
+    """``require_module_from_env("ANALYSIS_V2_PATH", relative_path)``.
+
+    ``relative_path`` is relative to the analysis_v2 repository root, e.g.
+    ``"analysis_v2/factors/cross_section_ops.py"``. See
+    :func:`require_module_from_env` for why this loads the file directly
+    rather than importing the dotted module path.
+    """
+    return require_module_from_env("ANALYSIS_V2_PATH", relative_path)
 
 
 def require_analysis_v2_dotted(dotted_path: str):

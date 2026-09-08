@@ -140,8 +140,11 @@ def capture_ratios(
 
     Down-capture preserves the sign of strategy returns. A strategy that
     gains while the benchmark falls therefore has negative down-capture,
-    which correctly represents downside protection. Matches
-    risk_benchmark.py::calculate_capture_ratios.
+    which correctly represents downside protection. Up-capture matches
+    ``risk_benchmark.py::calculate_capture_ratios`` exactly; down-capture
+    is a deliberate correction of that source's ``abs()``-on-both-sides
+    formula (see :func:`legacy_capture_ratios` for the original, retained
+    for historical result reproduction).
     """
     require_series(strategy_returns, "strategy_returns")
     require_series(benchmark_returns, "benchmark_returns")
@@ -156,6 +159,38 @@ def capture_ratios(
     bench_down_sum = bench[down_mask].sum()
     if abs(bench_down_sum) > 1e-10:
         down_capture = float(strat[down_mask].sum() / bench_down_sum)
+    else:
+        down_capture = 0.0
+    return up_capture, down_capture
+
+
+def legacy_capture_ratios(
+    strategy_returns: pd.Series,
+    benchmark_returns: pd.Series,
+) -> tuple[float, float]:
+    """Reproduce the source's down-capture formula exactly.
+
+    The source takes ``abs()`` of both the numerator and denominator sums
+    on down days, which discards the sign of the strategy's own returns:
+    a strategy that *gains* on days the benchmark falls gets a positive
+    (rather than the correct negative) down-capture, silently reading as
+    downside participation instead of downside protection. This function
+    is retained for historical result reproduction only -- see
+    :func:`capture_ratios` for the corrected, sign-preserving formula.
+    """
+    require_series(strategy_returns, "strategy_returns")
+    require_series(benchmark_returns, "benchmark_returns")
+    common = strategy_returns.dropna().align(benchmark_returns.dropna(), join="inner")
+    if len(common[0]) < 2:
+        return 0.0, 0.0
+    strat, bench = common[0], common[1]
+    up_mask = bench > 0
+    down_mask = bench < 0
+    up_sum = bench[up_mask].sum()
+    up_capture = float(strat[up_mask].sum() / up_sum) if up_sum != 0 else 0.0
+    bench_down_abs_sum = abs(bench[down_mask]).sum()
+    if bench_down_abs_sum > 1e-10:
+        down_capture = float(abs(strat[down_mask]).sum() / bench_down_abs_sum)
     else:
         down_capture = 0.0
     return up_capture, down_capture

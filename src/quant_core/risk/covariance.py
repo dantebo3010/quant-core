@@ -31,9 +31,23 @@ def _ewma_weights(n: int, halflife: float) -> np.ndarray:
     return w / w.sum()
 
 
-def _project_psd(matrix: np.ndarray, *, floor: float = 1e-12) -> np.ndarray:
+def project_psd(matrix: np.ndarray, *, floor: float = 1e-12) -> np.ndarray:
     """Project a near-symmetric matrix onto the PSD cone by clipping
     eigenvalues to at least ``floor`` and reconstructing.
+
+    ``floor`` defaults to ``1e-12``: this is a numerical-stability epsilon
+    against negative eigenvalues from floating-point noise on an
+    already-PSD-in-theory matrix, not a market or business convention, so
+    (unlike most other no-default parameters in this package -- see
+    docs/versioning.md section 7) a default is appropriate here.
+
+    Was ``_project_psd``, private to this module and used only inside
+    :func:`ewma_covariance`, until Batch 17 promoted it: the identical
+    eigenvalue-clip formula was independently duplicated twice in
+    factor-portfolio-engine (``packs/strategy_budget_v1/model.py`` and
+    ``packs/stock_target_v1/solver.py``, both as a private ``_nearest_psd``)
+    with no shared source between them or with this module before the
+    duplication was noticed.
     """
     sym = (matrix + matrix.T) / 2
     eigvals, eigvecs = np.linalg.eigh(sym)
@@ -129,7 +143,7 @@ def newey_west_adjust(
         Gamma = (Xt * w_lag[:, None]).T @ Xtl
         Sigma += bartlett * (Gamma + Gamma.T)
 
-    Sigma = _project_psd(Sigma)
+    Sigma = project_psd(Sigma)
     return pd.DataFrame(Sigma, index=cov.index, columns=cov.columns)
 
 

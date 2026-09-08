@@ -10,10 +10,10 @@ import pandas as pd
 import pytest
 
 from quant_core.evaluation.benchmark import (
-    capture_ratios,
     downside_deviation,
     information_ratio,
     legacy_alpha_beta,
+    legacy_capture_ratios,
     legacy_treynor_ratio,
     recovery_time,
     relative_drawdown,
@@ -77,9 +77,9 @@ def test_information_ratio_matches_source(risk_benchmark, seed):
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_capture_ratios_matches_source(risk_benchmark, seed):
+def test_legacy_capture_ratios_matches_source(risk_benchmark, seed):
     strat, bench = _strat_bench(seed)
-    got = capture_ratios(strat, bench)
+    got = legacy_capture_ratios(strat, bench)
     want = risk_benchmark.calculate_capture_ratios(strat, bench)
     np.testing.assert_allclose(got, want)
 

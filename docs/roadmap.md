@@ -2,6 +2,19 @@
 
 路线图按组件价值推进，不建设平台基础设施。
 
+**状态（B17 进行中）**：Phase 1（`timeseries`/`indicators`/`factors`/`evaluation`）与
+Phase 2 的确定型部分（`risk`/`portfolio` 的协方差、风险贡献、`project_psd`、等权/逆波动
+权重）已完成，对应 B0–B17（进行中）共 16 个以上批次，见 [CHANGELOG.md](../CHANGELOG.md)。
+Phase 2 的求解器部分（min-variance/mean-variance/risk-parity 权重函数本身）、Phase 3、
+Phase 4 与 `signals` 均未开始。**逐函数状态不再以本文件或
+[迁移清单](migration/inventory.md) 的旧批次表为准**——inventory.md 停留在 B6，晚于它完成
+的 B7–B17 从未回填——权威来源是机器可读的 [`migration/catalog.yaml`](migration/catalog.yaml)
+（每个公开函数一条：来源文件、批次、oracle、消费者、状态），由 `scripts/check_catalog.py`
+在 CI 中强制与实际代码同步，不会再产生这种漂移。已有两个真实业务仓库依赖
+quant-core——`short-alpha-admission`（B16，`cumulative_nav`/`drawdown_series`）与
+`factor-portfolio-engine`（B17，`project_psd`）——均由 `check_catalog.py --require
+consumers` 独立核实（grep 下游仓库源码，而非只信任 catalog.yaml 的记录）。
+
 领域函数清单已被实现调研证明包含多项未决口径；各 Phase 只排序已通过 Phase 0 的能力，
 不得按文档中的候选签名直接批量实现。见
 [领域实现调研](research/domain-implementation-survey.md)。
@@ -57,9 +70,13 @@
 
 ## 批次与逐函数清单
 
-Phase 1—2 的具体内容已按函数级别落到[迁移清单](migration/inventory.md)：六个批次、
-来源文件、重复份数、差分 oracle 与参数化雷。提取手法、批次与风险见[迁移技术方案](migration/plan.md)，实施顺序以技术方案第 6 节为准
-（B0 → B5 → B7 → B1 → B8 → B2 → B3 → B4 → B11 → B6 → B9 → B10）。
+Phase 1—2 已完成的部分，逐函数状态见 [`migration/catalog.yaml`](migration/catalog.yaml)
+（每条记录来源文件、批次号、oracle、消费者、状态，条目数随批次增长，以文件实际内容为准）。
+[迁移清单](migration/inventory.md) 只覆盖到 B6，作为最初的扫描记录保留，不再更新——B7 之后
+的批次只记录在 [CHANGELOG.md](../CHANGELOG.md) 和 catalog.yaml 里。提取手法与批次划分原则见
+[迁移技术方案](migration/plan.md)；B0–B15 的完成顺序是
+B0 → B5 → B1 → B2 → B3 → B3续+B4 → B7 → B8 → B12 → B13 → B11 → B6 → B14 → B9 → B10
+（见 CHANGELOG.md 各批次条目的先后）；B16 起转入大规模回接与增量提取，不再是一次性批次序列。
 
 ## Phase 5：选择性提取旧能力
 

@@ -11,6 +11,7 @@ from quant_core.risk.covariance import (
     ewma_covariance,
     ledoit_wolf_shrinkage,
     newey_west_adjust,
+    project_psd,
 )
 
 
@@ -60,3 +61,24 @@ def test_effective_sample_size_between_2_and_n(seed):
     halflife = float(rng.uniform(1.0, 300.0))
     ess = effective_sample_size(n, halflife=halflife)
     assert 2 <= ess <= n
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_project_psd_output_always_psd_and_symmetric(seed):
+    rng = np.random.default_rng(seed)
+    k = int(rng.integers(2, 8))
+    a = rng.normal(0.0, 1.0, size=(k, k))  # arbitrary, not symmetric, not PSD
+    out = project_psd(a)
+    np.testing.assert_allclose(out, out.T, atol=1e-10)
+    eigvals = np.linalg.eigvalsh(out)
+    assert (eigvals >= 1e-12 - 1e-10).all()
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_project_psd_is_idempotent(seed):
+    rng = np.random.default_rng(seed)
+    k = int(rng.integers(2, 6))
+    a = rng.normal(0.0, 1.0, size=(k, k))
+    once = project_psd(a)
+    twice = project_psd(once)
+    np.testing.assert_allclose(once, twice, atol=1e-9)

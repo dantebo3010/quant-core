@@ -86,8 +86,8 @@ def test_date_range_mask_hand_computed():
 def test_date_range_mask_unparseable_not_flagged():
     dates = pd.Series(["not-a-date", "2020-01-01"])
     result = date_range_mask(dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01"))
-    assert result.iloc[0] == False
-    assert result.iloc[1] == False
+    assert not result.iloc[0]
+    assert not result.iloc[1]
 
 
 def test_unit_sanity_mask_hand_computed():

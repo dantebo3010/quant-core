@@ -1,7 +1,15 @@
 # Time Series：`quant_core.timeseries`
 
-> 状态：领域候选清单，不是已承诺 API。PIT、as-of、bar 重采样和价格调整的真实实现存在
-> 多套不兼容口径；详见[领域实现调研](../research/domain-implementation-survey.md#1-time-series)。
+> 状态：领域候选清单，不是已承诺 API（PIT、as-of、bar 重采样和价格调整的真实实现存在
+> 多套不兼容口径；详见[领域实现调研](../research/domain-implementation-survey.md#1-time-series)）。
+> 但 `pit.py`/`validate.py`（更早批次）与 B19 新增的 `calendar.shift_sessions`
+> （对应下方候选签名 `shift_by_sessions`，改为显式 `periods=`/`sessions=` 关键字，越界
+> 直接抛错而非静默 clamp）、`universe.dynamic_universe_mask`/`adjust_for_splits`/
+> `adjust_for_dividends`/`delisting_return`（PIT 动态成分股 mask、拆分/分红后复权、
+> 退市收益的显式无默认假设）已实际实现并有 catalog.yaml 条目——见该批次在 CHANGELOG.md
+> Batch 19 的记录，权威以 [`migration/catalog.yaml`](../migration/catalog.yaml) 为准。
+> 下方"候选能力"其余签名（`align_index`/`asof_join`/`resample_bars`/`adjust_prices`
+> 泛化版/`validate_ohlc`/`to_wide`/`to_long`）仍未准入。
 
 ## 定义
 

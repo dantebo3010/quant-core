@@ -1,7 +1,15 @@
 # Signals：`quant_core.signals`
 
-> 状态：领域候选清单，不是已承诺 API。dense 状态数组、独立 entry/exit 数组和稀疏事件流
+> 状态：B18 已实现全部候选函数（见 [`migration/catalog.yaml`](../migration/catalog.yaml)），
+> 但这是在 ADR-0004 的两消费者证据**未齐备**时的显式例外准入（用户 2026-09-08 拍板），不是
+> 门槛被取消——`hold_signal`/`debounce_signal`/`combine_signals` 的冲突处理、tie-break、反手
+> 优先级等选择都标注在各自函数文档字符串里，视为待真实消费者验证的开放问题，见
+> CHANGELOG.md Batch 18 条目——B19 未改动这些规则，用户明确要求"按已完成的版本继续"。
+> dense 状态数组、独立 entry/exit 数组和稀疏事件流
 > 是不同契约；详见[领域实现调研](../research/domain-implementation-survey.md#4-signals)。
+> B19 新增 `signals.alpha`（`AlphaOutput` 契约 + `combine_alpha_outputs`，LEAN
+> Algorithm Framework 风格的置信度加权组合），同一例外准入下的 Tier 2 函数，见
+> CHANGELOG.md Batch 19 条目。
 
 ## 定义
 

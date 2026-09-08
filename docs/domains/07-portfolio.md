@@ -3,7 +3,14 @@
 > 状态：B6/B17 已实现"优化"与"约束与诊断"两节列出的全部函数（`score_weights` 除外，
 > 见该小节标注）；实际签名按问题族显式列出关键字参数（`weight_bounds`、`group_membership`
 > + `group_bounds`、`previous_weights` + `turnover_limit`），**不是**下方 `constraints=None`
-> 的通用占位形式——这一点在实现时被证明是对的，保留下方原始候选签名供历史对照。权威以
+> 的通用占位形式——这一点在实现时被证明是对的，保留下方原始候选签名供历史对照。B19 补上了
+> `score_weights`（拆成 `scoring.rank_weights`/`zscore_weights`/`softmax_weights` 三个明确
+> 命名的口径，不是单一含糊公式——用户对此有明确要求），并新增 `expected_returns`（历史均值/
+> EWMA/Black-Litterman 后验）、`hrp.hierarchical_risk_parity_weights`（已与 scipy 差分验证）、
+> `scaling.volatility_target_weights`（波动率目标缩放），以及给四个 `optimization` 求解函数
+> 加上 `exposure_matrix`/`exposure_bounds`（连续因子暴露约束）、`max_weights`（流动性/ADV
+> 上限）、`turnover_penalty`（`mean_variance_weights` 独有，成本感知的目标函数软惩罚项，
+> 见 CHANGELOG.md Batch 19 条目）。权威以
 > [`migration/catalog.yaml`](../migration/catalog.yaml) 为准；详见[领域实现调研](../research/domain-implementation-survey.md#7-portfolio)。
 
 ## 定义
@@ -21,8 +28,8 @@
 
 ```python
 equal_weights(assets)                        # -> portfolio.weights.equal_weight（已实现，B6）
-score_weights(scores, *, long_only=True)      # 未实现：score->weight 映射（比例？排名？softmax？）
-                                               # 本身带业务口径色彩，未纳入 B17
+score_weights(scores, *, long_only=True)      # -> portfolio.scoring.{rank_weights,zscore_weights,softmax_weights}
+                                               # （已实现，B19——三个明确命名的口径，不是单一函数）
 inverse_volatility_weights(volatility)        # -> portfolio.weights.inverse_volatility_weights（已实现，B6）
 risk_budget_weights(covariance, budgets=None) # -> portfolio.optimization.risk_budget_weights（已实现，B17）
 ```

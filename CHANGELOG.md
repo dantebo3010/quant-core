@@ -2,6 +2,96 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 17 (continued) — solver-based portfolio optimizers
+
+Three new public functions in a new module, `quant_core.portfolio.optimization`:
+`minimum_variance_weights`, `mean_variance_weights`, `risk_budget_weights`.
+These are exactly the three allocations `portfolio/weights.py`'s module
+docstring named as deliberately deferred out of Batch 6 ("Solver-based
+allocations ... are deliberately not ported in this batch"), and the
+first item on docs/roadmap.md's B17 priority list.
+
+`minimum_variance_weights` and `mean_variance_weights` are long-only
+convex QPs solved via the optional `solver` extra (cvxpy, already
+declared in `pyproject.toml` but unused until now); without that extra
+they raise `NumericalError` naming it, never silently falling back to
+equal weights (docs/migration/technical-spec.md section 2's explicit
+rule). cvxpy is imported lazily inside each function body so importing
+`quant_core` itself still never touches it -- the dependency-leak probe
+stays clean. `risk_budget_weights` (equal risk contribution when
+`budgets=None`) needs no such dependency: it solves Spinu's convex
+reformulation by cyclical coordinate descent (Roncalli & Weisang 2012;
+Griveau-Billiotte 2013), where each coordinate update is the positive
+root of a univariate quadratic.
+
+`risk_aversion` (mean-variance) has no default, unlike the source's
+`risk_aversion: float = 1.0` -- a risk-preference choice is exactly the
+kind of business-semantic constant docs/versioning.md section 7 says must
+never default silently.
+
+**No differential test against analysis_v2**, unlike most prior batches --
+and this is itself the notable finding. Building the oracle comparison
+surfaced that `analysis_v2/backtesting/optimization.py`'s SLSQP solver
+silently under-converges on realistic daily-return covariance scales:
+`risk_parity_optimization` returned `converged=True` after a single
+iteration with per-asset risk contributions still ~20% apart (not
+actually at parity), and `mean_variance_optimization` landed on a
+materially suboptimal corner relative to this batch's cvxpy solution on
+identical inputs -- both reported success while visibly failing their own
+optimality condition. An oracle that reports false confidence is worse
+than no oracle, so none is used here; `oracle: none` in catalog.yaml notes
+why for each function. Correctness instead rests on closed-form analytic
+checks (diagonal-covariance minimum-variance equals inverse-variance
+weighting exactly; the unconstrained mean-variance Lagrangian solution;
+equal/custom-budget risk contributions independently re-verified via the
+existing, separately-tested `risk.contribution.risk_contribution`) in
+`tests/unit/portfolio/test_optimization.py` and
+`tests/property/portfolio/test_optimization_properties.py`, plus golden
+anchors in `tests/golden/test_portfolio.py`.
+
+Added a `run solver-dependent portfolio tests` step to the `full-oracle`
+CI job (with `solver` added to its pip install) so `minimum_variance_weights`/
+`mean_variance_weights` actually get exercised somewhere in CI --
+`tests/unit`, `tests/property` and `tests/golden`'s cvxpy-gated tests
+`importorskip("cvxpy")`, and the `core` job deliberately never installs
+it (that job's whole purpose is proving the zero-dependency path works).
+
+Added the three functions to `docs/migration/catalog.yaml` (161 entries);
+`scripts/check_catalog.py --require source consumers` clean.
+
+### CI: fix workflow being silently rejected at schedule time since B15
+
+All three of quant-core's own CI runs on `main` and this branch had shown
+`conclusion: "failure"` with **zero jobs created and zero billed compute
+time** since Batch 15 -- not a test failure, GitHub rejecting the entire
+workflow file before scheduling anything. `check-jsonschema
+--builtin-schema vendor.github-workflows` found the file fully
+schema-valid, so this was not a YAML/schema problem.
+
+Root-caused by bisection on a disposable branch: a step-level `if:` that
+references an **unconfigured** secret name directly
+(`if: ${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN != '' }}`) makes GitHub
+reject the whole workflow file at schedule time when that secret does not
+exist as a repo secret -- confirmed by removing just that condition
+(real scheduling resumed immediately) and by reproducing the identical
+zero-job signature on a trivial single-step repro. Fixed by computing the
+same boolean into `$GITHUB_OUTPUT` from a separate step's `run:` block
+(referencing `secrets.*` inside `run:` is unaffected) and gating
+subsequent steps on `steps.<id>.outputs.value == 'true'` instead of the
+secret directly. The `full-oracle` job's "checkout analysis_v2 oracle"
+step now uses this pattern.
+
+This meant **no CI had genuinely executed on GitHub since Batch 15** --
+every batch's verification during that period was real but entirely
+local (`pytest`, `ruff`, `mypy`, `check_catalog.py` run directly, never
+through the Actions pipeline). The code itself was never wrong; only the
+CI plumbing was silently broken. Confirmed via the GitHub Actions API
+that `main`'s post-merge run now genuinely schedules and passes both
+jobs. The same `if:`-references-a-secret-directly pattern was independently
+found to affect factor-portfolio-engine's and short-alpha-admission's CI
+(a plain `run:`-step variant, not tied to `actions/checkout` specifically)
+and fixed there the same way.
+
 ### Merge: reconcile B17 with main's independent correctness remediation
 
 `main` received a substantial, independently-developed "Correctness and

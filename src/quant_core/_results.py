@@ -75,3 +75,32 @@ class RegressionResult:
     params: object
     r_squared: float
     n_obs: int
+
+
+@dataclass(frozen=True)
+class OptimizationResult:
+    """Solved portfolio weights plus solver diagnostics.
+
+    Attributes
+    ----------
+    weights : np.ndarray
+        Solved weights, summing to 1 up to solver tolerance.
+    objective_value : float
+        The optimizer's objective at ``weights`` (portfolio variance for
+        minimum-variance and risk-budget weights; the mean-variance
+        utility ``w'mu - 0.5*risk_aversion*w'Sigma*w`` for mean-variance
+        weights).
+    converged : bool
+        Whether the solver reported a clean optimum, as opposed to an
+        inaccurate/degraded one.
+    iterations : int
+        Solver iteration count for iterative methods (risk-budget's
+        cyclical coordinate descent); 0 for cvxpy-backed solvers, which do
+        not expose a uniform iteration count across backends -- use
+        ``converged`` instead.
+    """
+
+    weights: object
+    objective_value: float
+    converged: bool
+    iterations: int

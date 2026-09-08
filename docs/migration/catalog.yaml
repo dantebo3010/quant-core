@@ -1562,3 +1562,43 @@
   note: 'This is what the earlier ledoit_wolf_shrinkage catalog entry actually was: analysis_v2''s constant-correlation-target
     shrinkage estimator (O(p^2) loops, matches optimization.py::ledoit_wolf_shrinkage exactly). ledoit_wolf_shrinkage
     itself now matches the textbook/sklearn scaled-identity estimator, not this function.'
+- api: quant_core.portfolio.optimization.minimum_variance_weights
+  batch: B17
+  source:
+  - analysis_v2/analysis_v2/backtesting/optimization.py::_mvo_solve
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: Long-only min-variance QP solved via cvxpy (the 'solver' extra), not a byte-for-byte port. analysis_v2's
+    SLSQP-based _mvo_solve (called with mu=0) was tested as a candidate oracle and found to silently
+    under-converge on realistic daily-return covariance scales (reports converged=True after 1 iteration
+    with weights still at the x0 guess) -- not independently trustworthy. Verified instead against the
+    closed-form analytic minimum-variance solution in tests/unit and tests/property.
+- api: quant_core.portfolio.optimization.mean_variance_weights
+  batch: B17
+  source:
+  - analysis_v2/analysis_v2/backtesting/optimization.py::mean_variance_optimization
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: Long-only mean-variance QP solved via cvxpy (the 'solver' extra). analysis_v2's mean_variance_optimization
+    (SLSQP) was tested as a candidate oracle and found to land on a materially suboptimal corner relative
+    to the cvxpy solution on the same covariance/expected-returns inputs, despite reporting convergence --
+    see minimum_variance_weights's note and optimization.py's module docstring for the full finding. risk_aversion
+    has no default (docs/versioning.md section 7), unlike the source's risk_aversion=1.0.
+- api: quant_core.portfolio.optimization.risk_budget_weights
+  batch: B17
+  source:
+  - analysis_v2/analysis_v2/backtesting/optimization.py::risk_parity_optimization
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: Long-only risk-budget/risk-parity weights via Spinu's convex reformulation, solved by cyclical coordinate
+    descent -- no external solver dependency, unlike minimum_variance_weights/mean_variance_weights. analysis_v2's
+    risk_parity_optimization (SLSQP) was tested as a candidate oracle and found to report converged=True
+    with per-asset risk contributions still ~20% apart, i.e. not actually at risk parity -- not independently
+    trustworthy. Verified instead by checking realized risk contributions (via risk.contribution.risk_contribution)
+    match the requested budgets, in tests/property.

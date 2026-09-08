@@ -37,12 +37,28 @@ jobs:
   # docs/migration/catalog.yaml's `oracle:` field is the source of truth for
   # which functions this actually exercises; see check_catalog.py's
   # full-oracle-only assertion.
+  #
+  # IMPORTANT: every `if:` below that gates on the secret's presence reads
+  # `steps.has_oracle_token.outputs.value`, never `secrets.ANALYSIS_V2_CHECKOUT_TOKEN`
+  # directly. Referencing an unconfigured secret name straight inside a
+  # step-level `if:` was empirically found (2026-09-08) to make GitHub
+  # reject the *entire workflow file* at schedule time -- zero jobs created,
+  # no logs, no billed time, `conclusion: failure` within the same second as
+  # `created_at`. Isolated by bisection on a throwaway branch: a trivial
+  # second job succeeded; adding back only the `if: ${{ secrets.X != '' }}`
+  # cross-repo-checkout step reproduced the instant failure; replacing that
+  # `if:` with a condition on a prior step's `$GITHUB_OUTPUT` (computed from
+  # the same secret reference, which is fine inside `run:`) fixed it. Do not
+  # revert to a direct `secrets.*` reference in any `if:` in this job.
   full-oracle:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: check for oracle token
+        id: oracle_token
+        run: echo "value=${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
       - name: checkout analysis_v2 oracle
-        if: ${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN != '' }}
+        if: steps.oracle_token.outputs.value == 'true'
         uses: actions/checkout@v4
         with:
           repository: yuping322/analysis_v2
@@ -66,7 +82,7 @@ jobs:
             exit 1
           fi
       - name: migration catalog source paths are real (check B)
-        if: ${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN != '' }}
+        if: steps.oracle_token.outputs.value == 'true'
         env:
           ANALYSIS_V2_PATH: ${{ github.workspace }}/oracle-analysis_v2
         run: python scripts/check_catalog.py --require source

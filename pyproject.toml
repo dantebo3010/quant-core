@@ -11,7 +11,7 @@ dependencies = ["numpy>=1.26,<2.5", "pandas>=2.1"]
 
 [project.optional-dependencies]
 solver = ["cvxpy>=1.4"]
-dev = ["build>=1.2", "hatchling>=1.25", "pytest>=8", "ruff>=0.6", "mypy>=1.11", "pyyaml>=6"]
+dev = ["build>=1.2", "hatchling>=1.25", "pytest>=8", "ruff>=0.6,<0.17", "mypy>=1.11", "pyyaml>=6"]
 # Everything analysis_v2's own package __init__ chain drags in at import
 # time, purely so tests/differential can load its modules as oracles.
 # quant_core's own runtime code must never import any of these -- enforced

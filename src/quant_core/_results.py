@@ -122,3 +122,49 @@ class FillResult:
 
     filled_quantity: float
     notional: float
+
+
+@dataclass(frozen=True)
+class BacktestResult:
+    """Output of a vectorized weights-and-returns backtest.
+
+    Attributes
+    ----------
+    gross_returns : pd.Series
+        Per-period portfolio return before costs.
+    net_returns : pd.Series
+        Per-period portfolio return after costs (equal to
+        ``gross_returns`` when no cost model was given).
+    nav : pd.Series
+        Cumulative net asset value from ``net_returns``
+        (:func:`quant_core.evaluation.performance.cumulative_nav`).
+    turnover : pd.Series
+        Per-period one-way turnover (``sum(|delta weight|) / 2``, the
+        same convention as
+        :func:`quant_core.evaluation.performance.turnover`).
+    """
+
+    gross_returns: object
+    net_returns: object
+    nav: object
+    turnover: object
+
+
+@dataclass(frozen=True)
+class ReconciliationResult:
+    """Result of comparing a vectorized and an event-driven backtest path.
+
+    Attributes
+    ----------
+    matches : bool
+        Whether every compared point is within ``tolerance``.
+    max_abs_diff : float
+        The largest absolute difference found (``0.0`` if the compared
+        series are empty).
+    n_compared : int
+        Number of points compared.
+    """
+
+    matches: bool
+    max_abs_diff: float
+    n_compared: int

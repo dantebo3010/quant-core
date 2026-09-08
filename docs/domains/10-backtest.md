@@ -1,6 +1,11 @@
 # Backtest：`quant_core.backtest`
 
-> 状态：领域候选清单，不是已承诺 API。`lag=1` 不能替代 decision/order/fill/valuation 的
+> 状态：B18 已实现 `backtest_weights`/`rebalance_backtest`/`fold_events`/`compare_paths`/
+> `reconcile_vectorized_and_event_results`（见 [`migration/catalog.yaml`](../migration/catalog.yaml)），
+> 在 ADR-0004 两消费者证据**未齐备**时的显式例外准入下（用户 2026-09-08 拍板）。
+> `fold_events`/`compare_paths`/`reconcile_vectorized_and_event_results` 本身是确定型组合子，
+> 无业务口径；`backtest_weights`/`rebalance_backtest` 的 `lag=1` 默认与换手口径选择见
+> CHANGELOG.md Batch 18 条目。`lag=1` 仍不能替代 decision/order/fill/valuation 的
 > 完整时间线，向量化与事件回测也只在限定条件下等价；详见[领域实现调研](../research/domain-implementation-survey.md#10-backtest)。
 
 ## 定义

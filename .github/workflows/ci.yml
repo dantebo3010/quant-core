@@ -64,6 +64,20 @@ jobs:
           repository: yuping322/analysis_v2
           token: ${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN }}
           path: oracle-analysis_v2
+      # Batch 18 added a market_rules differential test against
+      # short-alpha-admission (see tests/differential/market_rules/); same
+      # private-repo-checkout pattern and same "read a step output, never
+      # secrets.* directly in an `if:`" rule as the analysis_v2 step above.
+      - name: check for short-alpha-admission oracle token
+        id: saa_oracle_token
+        run: echo "value=${{ secrets.SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+      - name: checkout short-alpha-admission oracle
+        if: steps.saa_oracle_token.outputs.value == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: yuping322/short-alpha-admission
+          token: ${{ secrets.SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN }}
+          path: oracle-short-alpha-admission
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -71,14 +85,23 @@ jobs:
       - name: run differential tests
         env:
           ANALYSIS_V2_CHECKOUT_TOKEN: ${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN }}
+          SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN: ${{ secrets.SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN }}
         run: |
           set -euo pipefail
           if [ -n "${ANALYSIS_V2_CHECKOUT_TOKEN:-}" ]; then
             export ANALYSIS_V2_PATH="$GITHUB_WORKSPACE/oracle-analysis_v2"
           fi
+          if [ -n "${SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN:-}" ]; then
+            export SHORT_ALPHA_ADMISSION_PATH="$GITHUB_WORKSPACE/oracle-short-alpha-admission"
+          fi
           pytest tests/differential -v -rs | tee /tmp/diff.log
-          if [ -n "${ANALYSIS_V2_CHECKOUT_TOKEN:-}" ] && grep -q "^SKIPPED" /tmp/diff.log; then
-            echo "::error::ANALYSIS_V2_CHECKOUT_TOKEN is set but tests/differential still skipped some tests -- see the log above"
+          # Only enforced when EVERY known oracle token is configured: a
+          # partial set (e.g. only ANALYSIS_V2_CHECKOUT_TOKEN) will always
+          # show some tests skipped for the oracle that isn't configured,
+          # which is expected, not a failure.
+          if [ -n "${ANALYSIS_V2_CHECKOUT_TOKEN:-}" ] && [ -n "${SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN:-}" ] \
+             && grep -q "^SKIPPED" /tmp/diff.log; then
+            echo "::error::all oracle tokens are set but tests/differential still skipped some tests -- see the log above"
             exit 1
           fi
       # minimum_variance_weights / mean_variance_weights are gated behind

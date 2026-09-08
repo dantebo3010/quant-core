@@ -2,19 +2,27 @@
 
 路线图按组件价值推进，不建设平台基础设施。
 
-**状态（B17 进行中）**：Phase 1（`timeseries`/`indicators`/`factors`/`evaluation`）与
-Phase 2（`risk` 的协方差、风险贡献、`project_psd`、VaR/CVaR、factor exposure、tracking
-error、stress/scenario；`portfolio` 的等权/逆波动权重与全部求解器函数
-`minimum_variance_weights`/`mean_variance_weights`/`maximum_sharpe_weights`/
-`tracking_error_weights`/`risk_budget_weights`，含 group exposure/turnover 约束与
-`validate_weights` 诊断）已完成，对应 B0–B17（进行中）共 17 个以上批次，见
-[CHANGELOG.md](../CHANGELOG.md)。求解器部分未与 analysis_v2 做差分测试——其 SLSQP 求解器在
-真实日收益协方差量级上被证实会静默不收敛（见 CHANGELOG Batch 17 条目），改用解析解与
-`risk_contribution` 独立复核正确性。Phase 3 里 `execution` 的目标到交易算术
-（`target_quantities`/`trade_deltas`/`round_lots`/`filter_minimum_notional`）与参考成交
-（`fill_at_price`/`participation_fill`，范围收窄见 `docs/domains/08-execution.md`）也已完成；
-`accounting` 完全未开始。Phase 4 与 `signals` 均未开始。`evaluation` 新增
-`permutation_test_mean`（置换检验）。**逐函数状态不再以本文件或
+**状态（B18 完成）**：11 个候选模块目录全部建立并有公开函数（`timeseries`/`indicators`/
+`factors`/`evaluation`/`risk`/`portfolio`/`execution`/`signals`/`accounting`/`market_rules`/
+`backtest`），对应 B0–B18 共 18 个以上批次，见 [CHANGELOG.md](../CHANGELOG.md)。**重要限定**：
+`signals`、`accounting`、`market_rules`、`backtest` 四个模块是在 ADR-0004/ADR-0006 通常要求的
+"两个真实消费者"证据**没有齐备**的情况下建的——用户在 2026-09-08 明确要求跳过这道门槛
+（"我自己拍板写出来"），这是记录在案的显式例外，不是准入规则被悄悄放弃；每个模块自己的
+`__init__.py` 文档字符串和 CHANGELOG Batch 18 条目都重复了这一点，任何一个函数被真实消费者
+使用后行为不匹配，都应该被视为预期中的、需要回来修的开放问题，而不是回归。
+
+Phase 1/2 完成情况见前一版说明（`risk`/`portfolio` 的全部函数、`evaluation` 的
+`permutation_test_mean`）。Phase 3 的 `execution` 目标到交易与参考成交函数已完成；`accounting`
+现已实现（平均成本记账法，非 FIFO；float 而非 Decimal——两者都是本次显式拍板的选择，非默认
+值，见 `accounting/types.py` 模块文档字符串）。`market_rules`（ADR-0005）已实现，`is_buyable`/
+`is_sellable` 与 `short-alpha-admission::_exit_tradable` 做了差分验证；ADR-0005 原本要求的
+第三方 oracle `jk2bt` 经核实是一个公开但完全空的仓库，无法比对。Phase 4 的 `backtest` 组合层
+（`backtest_weights`/`rebalance_backtest`/`fold_events`/`compare_paths`/
+`reconcile_vectorized_and_event_results`）已实现。`signals` 的确定型算子
+（`cross_above`/`cross_below`/`threshold_signal`/`top_k_signal`/`long_short_quantiles`）与
+语义算子（`hold_signal`/`debounce_signal`/`combine_signals`）均已实现——后三者的冲突/边界策略
+（反手、entry/exit 优先级、tie-break）是本次显式拍板的选择，同样标注为待真实消费者验证的
+开放问题。**逐函数状态不再以本文件或
 [迁移清单](migration/inventory.md) 的旧批次表为准**——inventory.md 停留在 B6，晚于它完成
 的 B7–B17 从未回填——权威来源是机器可读的 [`migration/catalog.yaml`](migration/catalog.yaml)
 （每个公开函数一条：来源文件、批次、oracle、消费者、状态），由 `scripts/check_catalog.py`

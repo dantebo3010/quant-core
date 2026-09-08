@@ -1,7 +1,12 @@
 # Accounting：`quant_core.accounting`
 
-> 状态：领域候选清单，不是已承诺 API。平均成本/FIFO、netting/hedging、多币种、合约规格、
-> 公司行动阶段和精度策略尚未选择；详见[领域实现调研](../research/domain-implementation-survey.md#9-accounting)。
+> 状态：B18 已实现 `apply_fill`/`apply_dividend`/`apply_split`/`realized_pnl`/`unrealized_pnl`/
+> `mark_to_market`/`portfolio_equity`（见 [`migration/catalog.yaml`](../migration/catalog.yaml)），
+> 在 ADR-0004 两消费者证据**未齐备**时的显式例外准入下（用户 2026-09-08 拍板）。已选定：
+> **平均成本法**（非 FIFO）、**float**（非 Decimal/定点）、**有符号 quantity** 表示多空方向——
+> 均是本文档原先列为待定的口径，具体理由见 `accounting/types.py` 模块文档字符串，标注为待真实
+> 消费者验证的开放问题，见 CHANGELOG.md Batch 18 条目。netting/hedging、多币种、合约规格仍未
+> 涉及；详见[领域实现调研](../research/domain-implementation-survey.md#9-accounting)。
 
 ## 定义
 

@@ -2,6 +2,122 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 18 — signals, market_rules, accounting, backtest: all 11 candidate module directories now have public functions
+
+Before this batch, 4 of the 11 module directories docs/architecture.md's
+candidate map names (`signals`, `accounting`, `market_rules`, `backtest`)
+had no source at all -- not an oversight, but ADR-0004/ADR-0006's
+explicit Tier 2 gate: semantic conventions (no single mathematically
+correct answer) need two real business consumers before admission, and
+none of these four had any.
+
+**This batch is an explicit, user-directed exception to that gate, not a
+change to it.** Asked directly whether to (a) wait for real consumers,
+(b) pick conventions unilaterally, or (c) narrow scope, the user chose
+"我自己拍板写出来" (pick the conventions myself) for `accounting`/
+`backtest`, and separately asked to attempt adding `jk2bt` repository
+access for `market_rules`'s three-way oracle comparison. ADR-0004/0006
+remain the default policy for any *future* semantic addition; this batch
+does not revise them. Every provisional choice below is called out in its
+own function's docstring (searchable for "provisional" / "explicit
+exception" / "user-directed"), specifically so a real consumer showing up
+later reads as "go verify this," not as silent, unquestioned truth.
+
+**`quant_core.signals`** (new): `cross_above`/`cross_below` (thin wrappers
+over the already-Tier-1 `indicators.ts_ops.cross`, no new convention),
+`threshold_signal` (nan_policy has only `propagate`/`raise`, not this
+package's usual `omit`, since dropping rows would break index alignment
+for a same-shape transform), `top_k_signal` (`ties="first"` default,
+*not* this package's usual `"average"`, because average-rank ties can't
+guarantee exactly k members are selected -- see the function's own
+rationale), `long_short_quantiles`, `hold_signal` (the genuinely
+undetermined one: no exit/no periods holds forever, reentry-while-held is
+a no-op, exit beats a simultaneous entry -- three separate provisional
+calls), `debounce_signal`, `combine_signals` (`"vote"`/`"mean"`, equal
+default weights).
+
+**`quant_core.market_rules`** (new): `is_buyable`/`is_sellable`/
+`tradable_mask` (`tradability.py` -- takes a limit *price* as a bar field,
+never infers one from a percentage, per ADR-0005's own explicit
+exclusion; verified against `short-alpha-admission/execution/
+accounting.py::_exit_tradable` exactly, both hand-picked and 250
+randomized cases, all passing -- see
+`tests/differential/market_rules/test_tradability_vs_short_alpha_admission.py`).
+ADR-0005 names three oracle implementations
+(`analysis_v2`, `short-alpha-admission`, `jk2bt`); `analysis_v2/
+indicators/price_limit.py` takes a percentage rather than a limit price,
+so it is not a comparable oracle for this function's input shape
+regardless of consumer evidence; `jk2bt` was checked directly (cloned,
+not assumed) and found to be a public but **completely empty** GitHub
+repository -- no commits at all. Two of three real oracles compared, one
+confirmed unavailable, documented in `tradability.py`'s module docstring
+rather than silently worked around. Also new: `settlement_date`/
+`sellable_quantity` (T+N calendar arithmetic over a caller-supplied
+session calendar), `meets_minimum`, `in_session`/`session_of`.
+`round_to_lot` is a re-export of `execution.sizing.round_lots` (same
+rounding math, different semantic name per docs/domains/11-market-rules.md's
+own note that the two "实现可共享").
+
+**`quant_core.accounting`** (new): `apply_fill`/`apply_dividend`/
+`apply_split`/`realized_pnl` (`ledger.py`, pure state transitions) and
+`unrealized_pnl`/`mark_to_market`/`portfolio_equity` (`valuation.py`,
+read-only queries). Three real choices among several docs/domains/09-
+accounting.md explicitly left open, documented in `accounting/types.py`'s
+module docstring: **average-cost costing** (not FIFO -- simpler, one
+running average per position, no per-lot queue; FIFO remains a
+legitimate alternative this module doesn't provide), **plain `float`**
+(matching every other numeric type in this package; no `Decimal`
+anywhere in quant_core), and **signed `quantity`** for position direction
+(positive = long, negative = short, no separate side field). `apply_fill`
+handles opening, adding, reducing, exact-closing, and flipping a position
+through zero, realizing P&L on whatever portion of an opposite-direction
+existing position a fill closes. `AccountState.positions` is a
+`MappingProxyType` so accidental in-place mutation raises immediately.
+Conservation identities (cash delta matches old-to-new cash exactly; a
+split conserves `quantity * avg_cost` and, separately, `quantity * price`
+at any price) verified as properties, not just examples.
+
+**`quant_core.backtest`** (new): `fold_events` (a generic left-fold with
+zero financial semantics -- pure combinator, no provisional choice to
+make) and `compare_paths`/`reconcile_vectorized_and_event_results`
+(alignment/comparison utilities, also convention-free). `backtest_weights`
+(shifts weights by `lag` periods, default `1`, before applying to
+returns -- no look-ahead by default; turnover uses the same one-way
+`sum(|delta|)/2` convention as `evaluation.performance.turnover`,
+*including* that function's choice to treat the first period's turnover
+as undefined (0), not a diff from an assumed all-cash start) and
+`rebalance_backtest` (resamples sparse `target_weights` to `frequency`,
+forward-fills, delegates to `backtest_weights` with `lag=0` since the
+forward-fill already encodes "currently held").
+
+**CI**: `full-oracle` job now also checks out `short-alpha-admission` as
+an oracle (gated on a new `SHORT_ALPHA_ADMISSION_CHECKOUT_TOKEN` repo
+secret, same secret-name-never-in-an-`if:`-directly pattern as the
+existing `analysis_v2` checkout) so the new market_rules differential
+test can run for real in CI; the "fail if any oracle test still skipped"
+check now only fires when *every* known oracle token is present, so a
+repo with only `ANALYSIS_V2_CHECKOUT_TOKEN` configured doesn't spuriously
+fail over the (expected, not-yet-configured) short-alpha-admission gap.
+
+Added 28 new public functions to `docs/migration/catalog.yaml` (205
+entries total; `check_catalog.py --require source consumers` clean).
+1257 unit/property/golden tests (was 1084), 304 differential tests (was
+288, +16 for the new market_rules oracle comparison), all green, 0
+skipped with all four oracle repos (`analysis_v2`, `factor-portfolio-engine`,
+`short-alpha-admission`, and now `jk2bt`'s absence confirmed rather than
+assumed) available. `ruff`/`mypy` clean across all 62 source files.
+
+**What this batch does not do**: it does not add real consumers for any
+of these four modules (none exist yet -- that is the whole point of the
+exception being explicit), it does not implement FIFO costing or
+Decimal-precision accounting as alternatives, and it does not attempt
+the broader strategy-infrastructure scope (point-in-time universes,
+an Alpha/Insight output contract, expected-returns estimators,
+cost-aware/long-short portfolio optimization, attribution) raised in the
+same conversation as a follow-on question -- that is new, unscoped work
+requiring its own prioritization discussion, not something this batch
+silently absorbed.
+
 ### Batch 17 (continued) — remaining Tier 1 candidates across risk, portfolio, execution, evaluation
 
 Closes out essentially every remaining Tier 1 (ADR-0006: deterministic,

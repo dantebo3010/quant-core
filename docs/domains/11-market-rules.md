@@ -1,7 +1,14 @@
 # Market Rules：`quant_core.market_rules`
 
-> 状态：Proposed。归属依据见 [ADR-0005](../decisions/0005-market-rules-module.md)，
-> 迁入仍受 [ADR-0004](../decisions/0004-consumer-driven-admission.md) 的消费者门槛约束。
+> 状态：B18 已实现 `is_buyable`/`is_sellable`/`tradable_mask`/`settlement_date`/
+> `sellable_quantity`/`round_to_lot`/`meets_minimum`/`in_session`/`session_of`（见
+> [`migration/catalog.yaml`](../migration/catalog.yaml)）。ADR-0005 原本要求先满足
+> [ADR-0004](../decisions/0004-consumer-driven-admission.md) 的两消费者门槛，本次是用户
+> 2026-09-08 明确要求的显式例外准入，不是门槛被取消。`is_buyable`/`is_sellable` 已与
+> `short-alpha-admission::_exit_tradable` 做差分验证（analysis_v2 的 `price_limit.py` 输入
+> 是百分比而非限价，按 ADR-0005 本身的要求不适合作为该函数的 oracle）；ADR-0005 提到的第三方
+> `jk2bt` 经核实是一个公开但完全空的仓库，无法比对，见 `market_rules/tradability.py` 模块
+> 文档字符串与 CHANGELOG.md Batch 18 条目。
 
 ## 定义
 

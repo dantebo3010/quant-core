@@ -1,5 +1,5 @@
-"""quant_core.risk: covariance estimation and risk decomposition.
-See docs/migration/inventory.md section 3, B6.
+"""quant_core.risk: covariance estimation, risk decomposition, and exposure.
+See docs/migration/inventory.md section 3, B6 and B17.
 """
 
 from __future__ import annotations
@@ -15,6 +15,14 @@ from quant_core.risk.covariance import (
     newey_west_adjust,
     project_psd,
 )
+from quant_core.risk.exposure import (
+    factor_exposure,
+    historical_cvar,
+    historical_var,
+    scenario_returns,
+    stress_pnl,
+    tracking_error,
+)
 
 __all__ = [
     "constant_correlation_shrinkage",
@@ -22,8 +30,14 @@ __all__ = [
     "eigenfactor_adjust",
     "estimate_factor_cov",
     "ewma_covariance",
+    "factor_exposure",
+    "historical_cvar",
+    "historical_var",
     "ledoit_wolf_shrinkage",
     "newey_west_adjust",
     "project_psd",
     "risk_contribution",
+    "scenario_returns",
+    "stress_pnl",
+    "tracking_error",
 ]

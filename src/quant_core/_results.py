@@ -104,3 +104,21 @@ class OptimizationResult:
     objective_value: float
     converged: bool
     iterations: int
+
+
+@dataclass(frozen=True)
+class FillResult:
+    """A single reference fill: quantity filled and its notional value.
+
+    Attributes
+    ----------
+    filled_quantity : float
+        Signed quantity actually filled (positive = buy, negative =
+        sell) -- may be smaller in magnitude than requested if liquidity
+        was limited.
+    notional : float
+        ``filled_quantity * price`` -- signed, same convention.
+    """
+
+    filled_quantity: float
+    notional: float

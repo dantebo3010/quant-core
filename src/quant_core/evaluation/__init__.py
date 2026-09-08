@@ -43,7 +43,11 @@ from quant_core.evaluation.performance import (
     turnover,
     win_rate,
 )
-from quant_core.evaluation.resampling import block_bootstrap_ic_test, block_bootstrap_mean
+from quant_core.evaluation.resampling import (
+    block_bootstrap_ic_test,
+    block_bootstrap_mean,
+    permutation_test_mean,
+)
 from quant_core.evaluation.significance import (
     benjamini_hochberg,
     deflated_sharpe_ratio,
@@ -70,6 +74,7 @@ __all__ = [
     "benjamini_hochberg",
     "block_bootstrap_ic_test",
     "block_bootstrap_mean",
+    "permutation_test_mean",
     "calmar_ratio",
     "capture_ratios",
     "cross_sectional_ic",

@@ -12,6 +12,13 @@ from quant_core.execution.cost import (
     tiered_slippage,
     turnover_cost,
 )
+from quant_core.execution.fills import fill_at_price, participation_fill
+from quant_core.execution.sizing import (
+    filter_minimum_notional,
+    round_lots,
+    target_quantities,
+    trade_deltas,
+)
 from tests.golden._harness import assert_golden
 
 RTOL = 1e-9
@@ -74,3 +81,41 @@ def test_golden_estimate_capacity():
         rtol=RTOL,
         atol=ATOL,
     )
+
+
+def test_golden_target_quantities_and_trade_deltas():
+    rng = np.random.default_rng(802)
+    weights = rng.dirichlet(np.ones(6))
+    prices = rng.uniform(5.0, 200.0, size=6)
+    current = rng.normal(size=6) * 50
+    target = target_quantities(weights, 100_000.0, prices)
+    delta = trade_deltas(current, target)
+    flat = [float(x) for x in target] + [float(x) for x in delta]
+    assert_golden("execution.target_quantities_trade_deltas", {"seed": [802]}, flat, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_round_lots():
+    rng = np.random.default_rng(803)
+    quantities = rng.normal(size=8) * 500
+    lot_sizes = rng.uniform(1.0, 50.0, size=8)
+    results = []
+    for method in ("toward_zero", "nearest", "away_from_zero"):
+        results.extend(float(x) for x in round_lots(quantities, lot_sizes, method=method))
+    assert_golden("execution.round_lots", {"seed": [803]}, results, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_filter_minimum_notional():
+    rng = np.random.default_rng(804)
+    trades = rng.normal(size=8) * 50
+    prices = rng.uniform(1.0, 100.0, size=8)
+    result = filter_minimum_notional(trades, prices, minimum=20.0)
+    assert_golden(
+        "execution.filter_minimum_notional", {"seed": [804]}, [float(x) for x in result], rtol=RTOL, atol=ATOL
+    )
+
+
+def test_golden_fill_at_price_and_participation_fill():
+    fill = fill_at_price(37.5, 12.25, available_quantity=20.0)
+    participation = participation_fill(-500.0, bar_volume=4000.0, participation_rate=0.05)
+    flat = [fill.filled_quantity, fill.notional, participation]
+    assert_golden("execution.fill_at_price_participation_fill", {}, flat, rtol=RTOL, atol=ATOL)

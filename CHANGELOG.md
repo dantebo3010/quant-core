@@ -2,7 +2,99 @@
 
 ## 0.1.0.dev0 (unreleased)
 
-### Batch 17 (continued) — solver-based portfolio optimizers
+### Batch 17 (continued) — remaining Tier 1 candidates across risk, portfolio, execution, evaluation
+
+Closes out essentially every remaining Tier 1 (ADR-0006: deterministic,
+independent-oracle-verifiable, no consumer needed) candidate named in
+docs/domains/06-risk.md, 07-portfolio.md and 08-execution.md, plus one
+from evaluation. 16 new public functions, all with unit + property tests
+and (where a genuine independent oracle exists) golden anchors and
+differential tests. `docs/domains/06/07/08-*.md` updated in place to
+mark each candidate signature as implemented (or explain why not).
+
+**`quant_core.risk.exposure`** (new module): `historical_var`,
+`historical_cvar` (empirical VaR/CVaR as a positive loss magnitude;
+`level` keeps a default of `0.95` since it's a statistical-convention
+default like alpha=0.05, not a business one -- see docstrings),
+`factor_exposure` (`weights @ exposures`), `tracking_error` (ex-ante,
+risk-model tracking error from a covariance matrix -- distinct from
+`evaluation.benchmark.information_ratio`'s ex-post realized-return-series
+tracking error; same name, different question, both kept), `stress_pnl`
+and `scenario_returns` (linear scenario/factor-shock projection).
+VaR/CVaR verified by Monte Carlo convergence to the closed-form analytic
+VaR/CVaR of a known normal distribution (scipy.stats.norm) -- no repo has
+these as standalone functions to diff against.
+
+**`quant_core.portfolio.optimization`**: two new solvers,
+`maximum_sharpe_weights` (the Cornuejols & Tutuncu 2007 SOCP change-of-
+variables reformulation of the non-convex Sharpe-ratio objective; `objective_value`
+reports the realized Sharpe, not the SOCP's own y-space objective) and
+`tracking_error_weights` (mean-variance applied to the active weight
+`w - benchmark_weights`). Both are new code (analysis_v2 has neither).
+`minimum_variance_weights`, `mean_variance_weights`, and the two new
+solvers all gained matching optional keyword-pairs: `group_membership`/
+`group_bounds` (per-group exposure bounds) and `previous_weights`/
+`turnover_limit` (one-way turnover cap, same `sum(|delta|)/2` convention
+as `evaluation.performance.turnover`) -- each pair required together, a
+shared private `_extra_constraints` helper builds the cvxpy constraints
+for all four. `risk_budget_weights` does not gain these: its coordinate-
+descent solver has no general extra-linear-constraint mechanism the way
+a QP solver does.
+
+**`quant_core.portfolio.diagnostics`** (new module): `validate_weights`,
+the "约束残差" (constraint residual) diagnostic docs/domains/07-portfolio.md
+calls for -- works on any weights vector, not just this package's own
+solver output, since it's a standalone post-hoc check (budget residual,
+bounds violation, per-group violation, turnover violation, `is_feasible`).
+
+**`quant_core.execution.sizing`** (new module): the "目标到交易" family
+docs/domains/08-execution.md named but B14 didn't implement --
+`target_quantities`, `trade_deltas`, `round_lots` (three explicit
+methods; `"toward_zero"` is the default because it can never cause a
+trade larger than the unrounded target, unlike `"nearest"`), and
+`filter_minimum_notional` (`minimum` has no default -- the algorithm is
+Tier 1, the threshold is a broker/exchange convention, per ADR-0006's
+formula-vs-value split).
+
+**`quant_core.execution.fills`** (new module): `fill_at_price` and
+`participation_fill`, a deliberately narrowed reading of
+docs/domains/08-execution.md's own reference signatures. That doc's
+preamble warns order type, side, bid/ask/OHLC, and partial-fill semantics
+are all unresolved -- rather than guess, both functions take plain signed
+floats (no `Order` object) and `participation_fill` takes `bar_volume`
+directly rather than an OHLCV bar, so it carries no "which price field"
+ambiguity at all. `fill_at_price` returns a new `FillResult` (filled
+quantity + notional); price does not affect the clamp itself but is
+validated and used to compute notional -- a real, non-decorative use of
+the parameter given the module's no-price-band-logic scope.
+
+**`quant_core.evaluation.resampling.permutation_test_mean`**: a sign-flip
+permutation test for a sample mean of zero -- the "置换检验" ADR-0006
+names alongside block bootstrap. analysis_v2 has one
+(`anti_overfit.py::_placebo_permutation`), but it's embedded in a
+specific cross-sectional-factor-panel workflow (per-date IC recomputation
+via `scipy.stats.spearmanr`), not extractable as a standalone function --
+this is a from-the-textbook implementation instead, differentially
+checked against `scipy.stats.permutation_test(permutation_type="samples")`
+directly (an exact-match check, not a convergence one, since both sample
+the same sign-flip space).
+
+**Not done, and deliberately not attempted this batch**: `score_weights`
+(docs/domains/07-portfolio.md's direct-allocation candidate) -- mapping
+scores to weights (proportional? rank-based? softmax?) has enough
+business-convention flavor that it didn't feel safe to pick one
+unilaterally; left open, noted in 07-portfolio.md. `market_rules`
+(ADR-0005) is unstarted: its own pre-conditions require a three-way
+differential comparison against `analysis_v2`, `short-alpha-admission`,
+and `jk2bt`, and `jk2bt` is not among the repositories this session has
+access to. `signals`, `accounting`, and `backtest` remain untouched --
+Tier 2 under ADR-0004/0006, gated on two real consumers each, not a
+gap to fill unilaterally.
+
+177 catalog.yaml entries (`check_catalog.py --require source consumers`
+clean); 1084 unit/property/golden tests (up from 915), 288 differential
+tests (up from 267), all passing, 0 skipped with all three oracle repos
+available.
 
 Three new public functions in a new module, `quant_core.portfolio.optimization`:
 `minimum_variance_weights`, `mean_variance_weights`, `risk_budget_weights`.

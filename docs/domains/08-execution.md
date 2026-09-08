@@ -1,7 +1,8 @@
 # Execution：`quant_core.execution`
 
-> 状态：领域候选清单，不是已承诺 API。纯成本算术、target-to-order projection 和 bar fill
-> simulation 是三个不同层次；详见[领域实现调研](../research/domain-implementation-survey.md#8-execution)。
+> 状态：三层均已实现——成本/冲击（B14，`execution.cost`）、目标到交易算术（B17，
+> `execution.sizing`）、参考成交（B17，`execution.fills`，见该小节标注的收窄范围）。权威以
+> [`migration/catalog.yaml`](../migration/catalog.yaml) 为准；详见[领域实现调研](../research/domain-implementation-survey.md#8-execution)。
 
 ## 定义
 
@@ -9,12 +10,13 @@
 
 该名称与 LEAN、NautilusTrader 和 QSTrader 的 execution 层一致。
 
-## 候选能力（未准入）
+## 候选能力（已实现，见 catalog.yaml；参考成交模型收窄了范围）
 
 订单类型、side、bid/ask/OHLC、交易时段、partial fill、累计最低佣金、税和流动性状态会改变
-结果。以下简写签名尚未表达这些必要输入。
+结果。目标到交易与成本/滑点两组是纯算术，已按下方签名原样实现；参考成交模型组因为这段
+歧义，实现时刻意收窄为不含 Order/OHLC 对象的纯信号量夹逼函数，见该小节说明。
 
-### 目标到交易
+### 目标到交易（已实现，`execution.sizing`）
 
 ```python
 target_quantities(weights, equity, prices, *, multipliers=None)
@@ -23,20 +25,25 @@ round_lots(quantities, lot_sizes, method="toward_zero")
 filter_minimum_notional(trades, prices, minimum)
 ```
 
-### 成本和滑点
+### 成本和滑点（已实现，`execution.cost`，B14）
 
 ```python
-fixed_commission(trades, fee)
-proportional_commission(trades, prices, rate)
-market_impact(trades, volume, volatility, coefficient)
-apply_slippage(reference_prices, trades, model)
+fixed_commission(trades, fee)                                    # -> execution.cost 未单独实现（过于trivial，
+                                                                   #    调用方可直接用 trades*fee）
+proportional_commission(trades, prices, rate)                     # 同上
+market_impact(trades, volume, volatility, coefficient)            # -> execution.cost.participation_impact /
+                                                                   #    almgren_chriss_impact
+apply_slippage(reference_prices, trades, model)                   # -> execution.cost.tiered_slippage
 ```
 
-### 参考成交模型
+### 参考成交模型（已实现，`execution.fills`，B17，范围收窄）
 
 ```python
-fill_at_price(order, price, *, available_quantity=None)
-participation_fill(order, bar, participation_rate)
+fill_at_price(quantity, price, *, available_quantity=None)   # signature narrowed: quantity 为带符号 float，
+                                                               # 不是 Order 对象；price 只用于算 notional，
+                                                               # 不做价格撮合逻辑
+participation_fill(quantity, bar_volume, *, participation_rate)  # 同样收窄：直接传 bar_volume，
+                                                                  # 不传 bar 对象，避免猜测用哪个 OHLC 字段
 ```
 
 这些函数返回显式 fill 值，不提交订单，也不等待市场事件。

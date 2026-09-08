@@ -46,6 +46,16 @@ Lagrangian solution; equal-budget risk contributions verified against the
 already-independently-tested :func:`quant_core.risk.contribution.risk_contribution`)
 in ``tests/unit`` and ``tests/property``. See CHANGELOG.md's Batch 17
 entry.
+
+``minimum_variance_weights``, ``mean_variance_weights``,
+``maximum_sharpe_weights`` and ``tracking_error_weights`` all accept the
+same optional ``group_membership``/``group_bounds`` (per-group exposure
+bounds) and ``previous_weights``/``turnover_limit`` (one-way turnover cap,
+``sum(|w - previous_weights|) / 2`` -- the same convention as
+:func:`quant_core.evaluation.performance.turnover`) keyword pairs, each
+member of a pair required together. ``risk_budget_weights`` does not: its
+cyclical-coordinate-descent solver has no general mechanism for extra
+linear constraints the way a QP solver does.
 """
 
 from __future__ import annotations
@@ -65,16 +75,67 @@ def _require_covariance(covariance: np.ndarray) -> np.ndarray:
     return sigma
 
 
+def _extra_constraints(
+    cp,
+    w,
+    scale,
+    n: int,
+    *,
+    group_membership: np.ndarray | None,
+    group_bounds: dict[object, tuple[float, float]] | None,
+    previous_weights: np.ndarray | None,
+    turnover_limit: float | None,
+) -> list:
+    """Build optional group-exposure and turnover cvxpy constraints shared
+    across the QP-based optimizers. ``w`` is the weight-like cvxpy
+    expression being constrained and ``scale`` is either the Python float
+    ``1.0`` (direct-weight solvers) or a cvxpy scalar Variable (the ``k``
+    normalizer in :func:`maximum_sharpe_weights`'s ``w = y / k``
+    reparametrization) -- ``scale`` keeps every bound linear (e.g.
+    ``lo * scale <= mask @ w``) instead of needing ``w`` already
+    normalized, which is not available before the solve.
+    """
+    constraints: list = []
+
+    if (group_membership is None) != (group_bounds is None):
+        raise ValueError("group_membership and group_bounds must be given together")
+    if group_membership is not None and group_bounds is not None:
+        membership = np.asarray(group_membership)
+        if membership.shape != (n,):
+            raise ValueError(f"group_membership shape {membership.shape} does not match ({n},)")
+        for group_id, (lo, hi) in group_bounds.items():
+            mask = (membership == group_id).astype(float)
+            if not mask.any():
+                raise ValueError(f"group_bounds has group {group_id!r} not present in group_membership")
+            constraints.append(mask @ w >= lo * scale)
+            constraints.append(mask @ w <= hi * scale)
+
+    if (previous_weights is None) != (turnover_limit is None):
+        raise ValueError("previous_weights and turnover_limit must be given together")
+    if previous_weights is not None and turnover_limit is not None:
+        prev = np.asarray(previous_weights, dtype=float)
+        if prev.shape != (n,):
+            raise ValueError(f"previous_weights shape {prev.shape} does not match ({n},)")
+        constraints.append(cp.sum(cp.abs(w - prev * scale)) <= 2.0 * turnover_limit * scale)
+
+    return constraints
+
+
 def minimum_variance_weights(
     covariance: np.ndarray,
     *,
     weight_bounds: tuple[float, float] = (0.0, 1.0),
+    group_membership: np.ndarray | None = None,
+    group_bounds: dict[object, tuple[float, float]] | None = None,
+    previous_weights: np.ndarray | None = None,
+    turnover_limit: float | None = None,
 ) -> OptimizationResult:
     """Long-only (by default) minimum-variance weights.
 
     Solves ``minimize w'Sigma*w subject to sum(w) = 1, weight_bounds[0] <=
     w <= weight_bounds[1]`` as a convex QP via cvxpy (the ``solver``
-    extra).
+    extra), plus optional group-exposure and turnover constraints -- see
+    the module docstring.
 
     Raises
     ------
@@ -95,10 +156,13 @@ def minimum_variance_weights(
 
     w = cp.Variable(n)
     risk = cp.quad_form(w, cp.psd_wrap(sigma))
-    problem = cp.Problem(
-        cp.Minimize(risk),
-        [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]],
+    constraints = [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]]
+    constraints += _extra_constraints(
+        cp, w, 1.0, n,
+        group_membership=group_membership, group_bounds=group_bounds,
+        previous_weights=previous_weights, turnover_limit=turnover_limit,
     )
+    problem = cp.Problem(cp.Minimize(risk), constraints)
     problem.solve()
     if problem.status not in ("optimal", "optimal_inaccurate") or w.value is None:
         raise InfeasibleError(f"minimum_variance_weights: solver status {problem.status!r}")
@@ -118,12 +182,17 @@ def mean_variance_weights(
     *,
     risk_aversion: float,
     weight_bounds: tuple[float, float] = (0.0, 1.0),
+    group_membership: np.ndarray | None = None,
+    group_bounds: dict[object, tuple[float, float]] | None = None,
+    previous_weights: np.ndarray | None = None,
+    turnover_limit: float | None = None,
 ) -> OptimizationResult:
     """Long-only (by default) mean-variance weights.
 
     Solves ``maximize w'mu - 0.5*risk_aversion*w'Sigma*w subject to
     sum(w) = 1, weight_bounds[0] <= w <= weight_bounds[1]`` as a convex QP
-    via cvxpy (the ``solver`` extra).
+    via cvxpy (the ``solver`` extra), plus optional group-exposure and
+    turnover constraints -- see the module docstring.
 
     ``risk_aversion`` has no default: it is a risk-preference choice, not
     a numerically-neutral constant (docs/versioning.md section 7) -- the
@@ -155,13 +224,181 @@ def mean_variance_weights(
     w = cp.Variable(n)
     risk = cp.quad_form(w, cp.psd_wrap(sigma))
     objective = cp.Maximize(w @ mu - 0.5 * risk_aversion * risk)
-    problem = cp.Problem(
-        objective,
-        [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]],
+    constraints = [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]]
+    constraints += _extra_constraints(
+        cp, w, 1.0, n,
+        group_membership=group_membership, group_bounds=group_bounds,
+        previous_weights=previous_weights, turnover_limit=turnover_limit,
     )
+    problem = cp.Problem(objective, constraints)
     problem.solve()
     if problem.status not in ("optimal", "optimal_inaccurate") or w.value is None:
         raise InfeasibleError(f"mean_variance_weights: solver status {problem.status!r}")
+
+    weights = np.asarray(w.value, dtype=float)
+    return OptimizationResult(
+        weights=weights,
+        objective_value=float(problem.value),
+        converged=problem.status == "optimal",
+        iterations=0,
+    )
+
+
+def maximum_sharpe_weights(
+    expected_returns: np.ndarray,
+    covariance: np.ndarray,
+    *,
+    risk_free: float = 0.0,
+    weight_bounds: tuple[float, float] = (0.0, 1.0),
+    group_membership: np.ndarray | None = None,
+    group_bounds: dict[object, tuple[float, float]] | None = None,
+    previous_weights: np.ndarray | None = None,
+    turnover_limit: float | None = None,
+) -> OptimizationResult:
+    """Long-only (by default) maximum-Sharpe-ratio (tangency) weights.
+
+    Solves ``maximize (w'mu - risk_free) / sqrt(w'Sigma*w) subject to
+    sum(w) = 1, weight_bounds[0] <= w <= weight_bounds[1]``. This ratio
+    objective is not itself convex, so it is solved via the standard
+    Cornuejols & Tutuncu (2007) change of variables: ``y = k*w`` for an
+    auxiliary scalar ``k > 0``, reformulating the problem as the convex
+    second-order-cone program ``maximize (mu - risk_free)'y subject to
+    y'Sigma*y <= 1, sum(y) = k, weight_bounds[0]*k <= y <= weight_bounds[1]*k``,
+    then recovering ``w = y / k``. ``risk_free`` defaults to ``0.0`` as a
+    numeraire (matching the same default already used by
+    :func:`quant_core.evaluation.performance.sharpe_ratio`), not a
+    business convention that regulation redefines.
+
+    ``objective_value`` reports the realized Sharpe ratio at the solved
+    weights (``(w'mu - risk_free) / sqrt(w'Sigma*w)``), not the SOCP's own
+    objective in ``y``-space, since the latter is not directly
+    interpretable to a caller.
+
+    Raises
+    ------
+    NumericalError
+        If the ``solver`` extra is not installed.
+    InfeasibleError
+        If the solver does not reach an optimal (or optimal_inaccurate)
+        status, or if ``w'Sigma*w`` is degenerately zero at the solution.
+    """
+    sigma = _require_covariance(covariance)
+    mu = np.asarray(expected_returns, dtype=float)
+    if mu.shape != (sigma.shape[0],):
+        raise ValueError(
+            f"expected_returns shape {mu.shape} does not match covariance {sigma.shape}"
+        )
+    n = sigma.shape[0]
+    try:
+        import cvxpy as cp
+    except ImportError as exc:
+        raise NumericalError(
+            f"maximum_sharpe_weights requires the 'solver' extra (cvxpy); {_SOLVER_HINT}"
+        ) from exc
+
+    y = cp.Variable(n)
+    k = cp.Variable(nonneg=True)
+    constraints = [
+        cp.quad_form(y, cp.psd_wrap(sigma)) <= 1,
+        cp.sum(y) == k,
+        y >= weight_bounds[0] * k,
+        y <= weight_bounds[1] * k,
+        k >= 1e-9,
+    ]
+    constraints += _extra_constraints(
+        cp, y, k, n,
+        group_membership=group_membership, group_bounds=group_bounds,
+        previous_weights=previous_weights, turnover_limit=turnover_limit,
+    )
+    problem = cp.Problem(cp.Maximize((mu - risk_free) @ y), constraints)
+    problem.solve()
+    if problem.status not in ("optimal", "optimal_inaccurate") or y.value is None or k.value is None:
+        raise InfeasibleError(f"maximum_sharpe_weights: solver status {problem.status!r}")
+
+    k_value = float(k.value)
+    if k_value <= 1e-8:
+        raise InfeasibleError("maximum_sharpe_weights: solver returned a degenerate k ~= 0")
+    weights = np.asarray(y.value, dtype=float) / k_value
+
+    port_return = float(weights @ mu)
+    port_vol = float(np.sqrt(max(weights @ sigma @ weights, 0.0)))
+    sharpe = (port_return - risk_free) / port_vol if port_vol > 1e-12 else 0.0
+    return OptimizationResult(
+        weights=weights,
+        objective_value=sharpe,
+        converged=problem.status == "optimal",
+        iterations=0,
+    )
+
+
+def tracking_error_weights(
+    expected_returns: np.ndarray,
+    covariance: np.ndarray,
+    benchmark_weights: np.ndarray,
+    *,
+    risk_aversion: float,
+    weight_bounds: tuple[float, float] = (0.0, 1.0),
+    group_membership: np.ndarray | None = None,
+    group_bounds: dict[object, tuple[float, float]] | None = None,
+    previous_weights: np.ndarray | None = None,
+    turnover_limit: float | None = None,
+) -> OptimizationResult:
+    """Long-only (by default) tracking-error-aware weights: mean-variance
+    optimization applied to the *active* weight ``w - benchmark_weights``
+    instead of ``w`` directly.
+
+    Solves ``maximize (w-b)'mu - 0.5*risk_aversion*(w-b)'Sigma*(w-b)
+    subject to sum(w) = 1, weight_bounds[0] <= w <= weight_bounds[1]``.
+    Because ``sum(benchmark_weights)`` is required to be ``1``, ``sum(w) =
+    1`` already implies ``sum(w - b) = 0`` -- the standard active-weight
+    constraint -- without needing a separate one.
+
+    ``risk_aversion`` has no default, for the same reason as
+    :func:`mean_variance_weights`'s.
+
+    Raises
+    ------
+    ValueError
+        If ``benchmark_weights`` does not sum to 1 (within ``1e-6``).
+    NumericalError
+        If the ``solver`` extra is not installed.
+    InfeasibleError
+        If the solver does not reach an optimal (or optimal_inaccurate)
+        status.
+    """
+    sigma = _require_covariance(covariance)
+    mu = np.asarray(expected_returns, dtype=float)
+    b = np.asarray(benchmark_weights, dtype=float)
+    if mu.shape != (sigma.shape[0],):
+        raise ValueError(
+            f"expected_returns shape {mu.shape} does not match covariance {sigma.shape}"
+        )
+    if b.shape != (sigma.shape[0],):
+        raise ValueError(f"benchmark_weights shape {b.shape} does not match covariance {sigma.shape}")
+    if not np.isclose(b.sum(), 1.0, atol=1e-6):
+        raise ValueError(f"benchmark_weights must sum to 1.0, got {b.sum()}")
+    n = sigma.shape[0]
+    try:
+        import cvxpy as cp
+    except ImportError as exc:
+        raise NumericalError(
+            f"tracking_error_weights requires the 'solver' extra (cvxpy); {_SOLVER_HINT}"
+        ) from exc
+
+    w = cp.Variable(n)
+    active = w - b
+    risk = cp.quad_form(active, cp.psd_wrap(sigma))
+    objective = cp.Maximize(active @ mu - 0.5 * risk_aversion * risk)
+    constraints = [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]]
+    constraints += _extra_constraints(
+        cp, w, 1.0, n,
+        group_membership=group_membership, group_bounds=group_bounds,
+        previous_weights=previous_weights, turnover_limit=turnover_limit,
+    )
+    problem = cp.Problem(objective, constraints)
+    problem.solve()
+    if problem.status not in ("optimal", "optimal_inaccurate") or w.value is None:
+        raise InfeasibleError(f"tracking_error_weights: solver status {problem.status!r}")
 
     weights = np.asarray(w.value, dtype=float)
     return OptimizationResult(

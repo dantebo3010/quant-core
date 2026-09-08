@@ -1,10 +1,20 @@
-"""Block bootstrap resampling for autocorrelated time series.
+"""Block bootstrap and permutation resampling tests.
 
 Ports analysis_v2/evaluation/robustness/bootstrap.py::block_bootstrap_ic_test
 and analysis_v2/core/ic_core.py::block_bootstrap_ic_test -- these turned out
 to be the same algorithm duplicated verbatim in two files (a same-name,
 two-file duplicate flagged in docs/migration/inventory.md B4), so this is
 one port, not a reconciliation of two.
+
+``permutation_test_mean`` is new: a generic sign-flip permutation test for
+whether a sample's mean differs from zero, the "置换检验" (permutation
+test) ADR-0006 tier-1 names alongside block bootstrap. analysis_v2 has a
+permutation test too (``anti_overfit.py::_placebo_permutation``), but it
+is embedded in a specific cross-sectional-factor-panel workflow (per-date
+IC recomputation with `scipy.stats.spearmanr`), not a standalone
+extractable function -- this is a from-the-textbook implementation
+instead, independently checked against ``scipy.stats.permutation_test``
+in the differential suite.
 """
 
 from __future__ import annotations
@@ -98,4 +108,66 @@ def block_bootstrap_ic_test(
         "bootstrap_p_value": bootstrap_p_value,
         "is_significant": p_value < 0.1,
         "n_periods": n,
+    }
+
+
+def permutation_test_mean(
+    values: np.ndarray,
+    *,
+    n_permutations: int,
+    rng: np.random.Generator,
+    alternative: str = "two-sided",
+) -> dict:
+    """Sign-flip permutation test for H0: the sample's mean is zero.
+
+    Under H0 (the data-generating process is symmetric about zero), each
+    observation's sign is exchangeable, so randomly flipping signs
+    ``n_permutations`` times and recomputing the mean each time builds an
+    exact, assumption-light null distribution for the observed mean --
+    unlike a t-test, this makes no normality assumption.
+
+    Parameters
+    ----------
+    rng : numpy.random.Generator
+        No default -- see docs/api-design.md section 6.
+    alternative : {"two-sided", "greater", "less"}
+        Matches scipy.stats's convention and default ("two-sided"), which
+        this function's differential test checks against directly.
+
+    NaN values are dropped before computing the observed mean and before
+    permuting (matching this package's other resampling functions'
+    treatment of missing data).
+    """
+    valid = np.asarray(values, dtype=float)
+    valid = valid[~np.isnan(valid)]
+    n = valid.size
+    if n == 0:
+        return {
+            "observed_mean": float("nan"),
+            "p_value": float("nan"),
+            "n_permutations": n_permutations,
+            "n_obs": 0,
+        }
+
+    observed = float(valid.mean())
+    signs = rng.choice(np.array([-1.0, 1.0]), size=(n_permutations, n))
+    permuted_means = (signs * valid).mean(axis=1)
+
+    if alternative == "two-sided":
+        p_value = float(np.mean(np.abs(permuted_means) >= abs(observed)))
+    elif alternative == "greater":
+        p_value = float(np.mean(permuted_means >= observed))
+    elif alternative == "less":
+        p_value = float(np.mean(permuted_means <= observed))
+    else:
+        raise ValueError(
+            f"permutation_test_mean: unknown alternative {alternative!r}, "
+            "expected 'two-sided', 'greater', or 'less'"
+        )
+
+    return {
+        "observed_mean": observed,
+        "p_value": p_value,
+        "n_permutations": n_permutations,
+        "n_obs": n,
     }

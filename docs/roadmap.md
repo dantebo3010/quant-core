@@ -3,12 +3,18 @@
 路线图按组件价值推进，不建设平台基础设施。
 
 **状态（B17 进行中）**：Phase 1（`timeseries`/`indicators`/`factors`/`evaluation`）与
-Phase 2（`risk`/`portfolio` 的协方差、风险贡献、`project_psd`、等权/逆波动权重，以及求解器部分
-`minimum_variance_weights`/`mean_variance_weights`/`risk_budget_weights`）已完成，对应
-B0–B17（进行中）共 16 个以上批次，见 [CHANGELOG.md](../CHANGELOG.md)。求解器部分未与
-analysis_v2 做差分测试——其 SLSQP 求解器在真实日收益协方差量级上被证实会静默不收敛（见
-CHANGELOG Batch 17 条目），改用解析解与 `risk_contribution` 独立复核正确性。Phase 3、
-Phase 4 与 `signals` 均未开始。**逐函数状态不再以本文件或
+Phase 2（`risk` 的协方差、风险贡献、`project_psd`、VaR/CVaR、factor exposure、tracking
+error、stress/scenario；`portfolio` 的等权/逆波动权重与全部求解器函数
+`minimum_variance_weights`/`mean_variance_weights`/`maximum_sharpe_weights`/
+`tracking_error_weights`/`risk_budget_weights`，含 group exposure/turnover 约束与
+`validate_weights` 诊断）已完成，对应 B0–B17（进行中）共 17 个以上批次，见
+[CHANGELOG.md](../CHANGELOG.md)。求解器部分未与 analysis_v2 做差分测试——其 SLSQP 求解器在
+真实日收益协方差量级上被证实会静默不收敛（见 CHANGELOG Batch 17 条目），改用解析解与
+`risk_contribution` 独立复核正确性。Phase 3 里 `execution` 的目标到交易算术
+（`target_quantities`/`trade_deltas`/`round_lots`/`filter_minimum_notional`）与参考成交
+（`fill_at_price`/`participation_fill`，范围收窄见 `docs/domains/08-execution.md`）也已完成；
+`accounting` 完全未开始。Phase 4 与 `signals` 均未开始。`evaluation` 新增
+`permutation_test_mean`（置换检验）。**逐函数状态不再以本文件或
 [迁移清单](migration/inventory.md) 的旧批次表为准**——inventory.md 停留在 B6，晚于它完成
 的 B7–B17 从未回填——权威来源是机器可读的 [`migration/catalog.yaml`](migration/catalog.yaml)
 （每个公开函数一条：来源文件、批次、oracle、消费者、状态），由 `scripts/check_catalog.py`

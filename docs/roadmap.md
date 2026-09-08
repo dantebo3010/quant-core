@@ -2,27 +2,33 @@
 
 路线图按组件价值推进，不建设平台基础设施。
 
-**状态（B15 收口后）**：Phase 1（`timeseries`/`indicators`/`factors`/`evaluation`）与
-Phase 2 的确定型部分（`risk`/`portfolio` 的协方差、风险贡献、等权/逆波动权重）已完成，
-对应 B0–B14 共 15 个批次，见 [CHANGELOG.md](../CHANGELOG.md)。Phase 2 的求解器部分
-（min-variance/mean-variance/risk-parity 权重函数本身）、Phase 3、Phase 4 与 `signals`
-均未开始。**逐函数状态不再以本文件或 [迁移清单](migration/inventory.md) 的旧批次表为准
-——inventory.md 停留在 B6，晚于它完成的 B7–B14 从未回填——权威来源是机器可读的
-[`migration/catalog.yaml`](migration/catalog.yaml)（每个公开函数一条：来源文件、批次、
-oracle、消费者、状态），由 `scripts/check_catalog.py` 在 CI 中强制与实际代码同步，不会
-再产生这种漂移。当前没有任何业务仓库依赖 quant-core（见 catalog.yaml 里全部为空的
-`consumers` 字段）；下一步（B16）是把已完成的能力大规模回接到至少一个真实消费者，而不是
-继续扩张 API，见 [迁移技术方案](migration/plan.md) 与 CHANGELOG 的 B15 记录。
+**状态（B17 进行中）**：Phase 1（`timeseries`/`indicators`/`factors`/`evaluation`）与
+Phase 2 的确定型部分（`risk`/`portfolio` 的协方差、风险贡献、`project_psd`、等权/逆波动
+权重）已完成，对应 B0–B17（进行中）共 16 个以上批次，见 [CHANGELOG.md](../CHANGELOG.md)。
+Phase 2 的求解器部分（min-variance/mean-variance/risk-parity 权重函数本身）、Phase 3、
+Phase 4 与 `signals` 均未开始。**逐函数状态不再以本文件或
+[迁移清单](migration/inventory.md) 的旧批次表为准**——inventory.md 停留在 B6，晚于它完成
+的 B7–B17 从未回填——权威来源是机器可读的 [`migration/catalog.yaml`](migration/catalog.yaml)
+（每个公开函数一条：来源文件、批次、oracle、消费者、状态），由 `scripts/check_catalog.py`
+在 CI 中强制与实际代码同步，不会再产生这种漂移。已有两个真实业务仓库依赖
+quant-core——`short-alpha-admission`（B16，`cumulative_nav`/`drawdown_series`）与
+`factor-portfolio-engine`（B17，`project_psd`）——均由 `check_catalog.py --require
+consumers` 独立核实（grep 下游仓库源码，而非只信任 catalog.yaml 的记录）。
 
-## Phase 0：真实消费者与契约证据
+领域函数清单已被实现调研证明包含多项未决口径；各 Phase 只排序已通过 Phase 0 的能力，
+不得按文档中的候选签名直接批量实现。见
+[领域实现调研](research/domain-implementation-survey.md)。
 
-- 为候选函数记录至少两个真实调用场景；
-- 对比两个调用方的输入、输出、时间、单位、缺失值和精度要求；
-- 只有语义真实一致、能够脱离业务配置独立测试的计算才进入核心；
-- 没有第二个真实消费者时，实现在业务仓库保留，不为未来复用预建公共 API。
+## Phase 0：正确性来源与契约证据
 
-退出条件：候选能力有两份可追溯的消费者证据、最小公共契约和独立预期结果。详细规则见
-[ADR-0004](decisions/0004-consumer-driven-admission.md)。后续 Phase 表示能力的实现顺序，不授权绕过本阶段。
+- 先按 ADR-0006 判断候选是确定型计算还是语义型计算；
+- 确定型计算必须有教科书、论文、成熟库或手算提供的独立预期结果；
+- 语义型计算必须记录至少两个真实调用场景，并比较输入、输出、时间、单位、缺失值和精度；
+- 没有第二个真实消费者的语义型计算留在业务仓库，不为未来复用预建公共 API。
+
+退出条件：确定型能力有独立 oracle；语义型能力另有两份可追溯的消费者证据和最小公共契约。
+详细规则见 [ADR-0004](decisions/0004-consumer-driven-admission.md) 与
+[ADR-0006](decisions/0006-admission-tiers.md)。后续 Phase 只表示已获准能力的实现顺序。
 
 ## Phase 1：基础数值工具
 
@@ -65,12 +71,12 @@ oracle、消费者、状态），由 `scripts/check_catalog.py` 在 CI 中强制
 ## 批次与逐函数清单
 
 Phase 1—2 已完成的部分，逐函数状态见 [`migration/catalog.yaml`](migration/catalog.yaml)
-（149 条，每条记录来源文件、批次号、oracle、消费者、状态）。[迁移清单](migration/inventory.md)
-只覆盖到 B6，作为最初的扫描记录保留，不再更新——B7 之后的批次只记录在
-[CHANGELOG.md](../CHANGELOG.md) 和 catalog.yaml 里。提取手法与批次划分原则见
-[迁移技术方案](migration/plan.md)；15 个批次的实际完成顺序是
+（每条记录来源文件、批次号、oracle、消费者、状态，条目数随批次增长，以文件实际内容为准）。
+[迁移清单](migration/inventory.md) 只覆盖到 B6，作为最初的扫描记录保留，不再更新——B7 之后
+的批次只记录在 [CHANGELOG.md](../CHANGELOG.md) 和 catalog.yaml 里。提取手法与批次划分原则见
+[迁移技术方案](migration/plan.md)；B0–B15 的完成顺序是
 B0 → B5 → B1 → B2 → B3 → B3续+B4 → B7 → B8 → B12 → B13 → B11 → B6 → B14 → B9 → B10
-（见 CHANGELOG.md 各批次条目的先后）。
+（见 CHANGELOG.md 各批次条目的先后）；B16 起转入大规模回接与增量提取，不再是一次性批次序列。
 
 ## Phase 5：选择性提取旧能力
 

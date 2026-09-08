@@ -2,6 +2,10 @@
 
 `quant-core` 不做另一套 Qlib、LEAN 或 NautilusTrader。它定位在这些平台可以共同调用的底层计算层。
 
+> 本页是来源索引，不是 API 或模块边界的证据。相同目录名在不同项目中可能表示纯函数、
+> 向量化仿真器或有状态交易引擎。逐项源码观察、版本和对当前候选的修正见
+> [领域实现调研](research/domain-implementation-survey.md)。
+
 ## NumPy / SciPy / pandas / statsmodels
 
 主要借鉴：
@@ -27,7 +31,7 @@
 - [Qlib package structure](https://github.com/microsoft/qlib/tree/main/qlib)
 - [Qlib Alpha handlers](https://github.com/microsoft/qlib/blob/main/qlib/contrib/data/handler.py)
 
-对应关系：
+初步定位（不能据此直接准入 API）：
 
 ```text
 Qlib time/data expressions  → quant_core.timeseries / indicators
@@ -45,7 +49,7 @@ Qlib workflow/recorder      → 不属于 quant-core
 - [LEAN Framework source](https://github.com/QuantConnect/Lean/tree/master/Algorithm.Framework)
 - [LEAN Indicators source](https://github.com/QuantConnect/Lean/tree/master/Indicators)
 
-对应关系：
+初步定位（LEAN 的 Framework 阶段不等于本项目的纯函数边界）：
 
 ```text
 Indicators              → quant_core.indicators
@@ -59,7 +63,10 @@ Algorithm runtime       → 不属于 quant-core
 
 ## NautilusTrader
 
-其源码直接区分 `indicators`、`analysis`、`portfolio`、`risk`、`execution` 和 `backtest`。这些名称说明风险、组合和执行是可比较的独立领域。EventBus、RuntimeNode、Cache、live/backtest infrastructure 明确不进入本项目。
+其源码和文档使用 `indicators`、`analysis`、`portfolio`、`risk`、`execution` 和 `backtest`
+等术语，但这些组件包含持仓状态、订单路由、RiskEngine、ExecutionEngine、Cache 和消息总线。
+它能证明术语存在，也能揭示需要外置的状态与基础设施，不能证明同名模块在本项目中应有相同
+职责。
 
 - [NautilusTrader Architecture](https://nautilustrader.io/docs/latest/concepts/architecture/)
 - [NautilusTrader crates](https://github.com/nautechsystems/nautilus_trader/tree/develop/crates)
@@ -68,8 +75,8 @@ Algorithm runtime       → 不属于 quant-core
 
 Zipline 的 Pipeline 直接使用 `factors`，并在 finance 下区分 execution、ledger、commission 和 slippage。`quant-core` 采用 `factors` 和 `execution`；但使用 `accounting` 而不是 `ledger`，因为核心不持久保存流水。
 
-- [Zipline Pipeline Factors](https://github.com/quantopian/zipline/tree/master/zipline/pipeline/factors)
-- [Zipline Finance](https://github.com/quantopian/zipline/tree/master/zipline/finance)
+- [Zipline Pipeline Factors](https://github.com/stefan-jansen/zipline-reloaded/tree/main/src/zipline/pipeline/factors)
+- [Zipline Finance](https://github.com/stefan-jansen/zipline-reloaded/tree/main/src/zipline/finance)
 
 ## vectorbt
 
@@ -79,7 +86,10 @@ vectorbt 分开组织 `indicators`、`signals`、`portfolio`、`returns` 和 `da
 
 ## PyPortfolioOpt / empyrical / Alphalens
 
-PyPortfolioOpt 把 `risk_models` 与 expected returns、objectives、efficient frontier 分开，支持 `risk` 从 `portfolio` 独立。empyrical 和 Alphalens 提供绩效/因子评价函数，是 `evaluation` 的函数级参考。
+PyPortfolioOpt 把 `risk_models` 与 expected returns、objectives、efficient frontier 分开，说明
+风险估计可作为优化输入独立讨论；但它默认对部分协方差年化并修复 PSD，`max_sharpe` 还会做
+变量替换，不能只借目录结构复制函数签名。empyrical 和 Alphalens 是绩效/因子评价的口径
+参考，不是默认值的权威来源。
 
 - [PyPortfolioOpt source](https://github.com/robertmartin8/PyPortfolioOpt/tree/main/pypfopt)
 - [empyrical source](https://github.com/quantopian/empyrical/tree/master/empyrical)

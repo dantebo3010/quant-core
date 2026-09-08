@@ -37,6 +37,11 @@ next_state = transition(previous_state, event, parameters)
 
 `types` 不再作为领域模块；共享类型按需放入内部 `_typing`、`_results`。`features` 被拆为量化语义更明确的 `indicators`、`factors`、`signals`。完整依据见[模块命名与边界](docs/naming.md)。
 
+以上是领域候选地图，不是已承诺 API。调研已经确认同名能力在主流实现和本地项目中存在多套
+不兼容口径；确定型计算必须有独立正确性 oracle，语义型计算还必须满足双消费者契约证据。详见
+[领域实现调研](docs/research/domain-implementation-survey.md)和
+[ADR-0004](docs/decisions/0004-consumer-driven-admission.md)。
+
 ## 不属于本项目
 
 ```text
@@ -59,6 +64,7 @@ CLI、API、UI 和报表      → 外部应用
 - [版本与数值语义](docs/versioning.md)
 - [实施路线图](docs/roadmap.md)
 - [开源项目对照](docs/references.md)
+- [领域实现调研：先观察，再设计 API](docs/research/domain-implementation-survey.md)
 - [迁移清单：从既有仓库到 quant-core](docs/migration/inventory.md)
 - [迁移技术方案](docs/migration/plan.md)
 - [详细技术方案：包结构、签名规范与实施](docs/migration/technical-spec.md)
@@ -67,4 +73,8 @@ CLI、API、UI 和报表      → 外部应用
 - [交易所规则作为独立模块](docs/decisions/0005-market-rules-module.md)
 - [按正确性来源分档的准入](docs/decisions/0006-admission-tiers.md)
 
-当前只建立架构和最小 Python 包骨架，尚未迁移旧项目代码。
+当前已迁入 `timeseries`、`indicators`、`factors`、`evaluation`、`risk`、`portfolio` 和
+`execution` 的确定型候选实现；`signals`、`accounting`、`backtest` 和 `market_rules` 仍需按语义
+准入规则逐项判断。完整验收状态见
+[领域实现调研与现状核对](docs/research/domain-implementation-survey.md)。在 golden、独立 oracle
+和已知数值边界闭环前，这些 API 不视为稳定版。

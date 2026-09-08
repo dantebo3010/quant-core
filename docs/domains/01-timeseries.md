@@ -1,12 +1,18 @@
 # Time Series：`quant_core.timeseries`
 
+> 状态：领域候选清单，不是已承诺 API。PIT、as-of、bar 重采样和价格调整的真实实现存在
+> 多套不兼容口径；详见[领域实现调研](../research/domain-implementation-survey.md#1-time-series)。
+
 ## 定义
 
 对调用者已加载到内存的时间序列和面板数据进行对齐、变换和校验。
 
 使用 `timeseries` 而不是 `data`，因为 Qlib、NautilusTrader 和 `analysis_v2` 中的 `data` 通常包含数据源、加载、缓存或 DataEngine；这些都不属于本项目。
 
-## 能力
+## 候选能力（未准入）
+
+以下签名只用于定位待研究的最小计算。实现前必须补齐排序、时区、session、桶边界、
+`known_at`/业务期间/修订优先级，以及公司行动和总回报口径。
 
 ```python
 align_index(*objects, join="inner")

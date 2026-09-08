@@ -17,7 +17,7 @@
 |---|---|
 | Example test | 手算小样本 |
 | Property test | 守恒、单调、置换和缩放性质 |
-| Differential test | 与 SciPy、statsmodels、CVXPY、TA-Lib 或旧实现比较 |
+| Differential test | 只在声明兼容目标后，与对应版本的 SciPy、statsmodels、CVXPY、TA-Lib 或旧实现比较 |
 | Regression test | 固定 bug 样本，防止复发 |
 | Benchmark | 大数组和长面板性能退化检测 |
 | Golden | 冻结输入输出，锚定数值口径，见[版本与数值语义](versioning.md) |
@@ -45,6 +45,9 @@
 5. 新实现是否比直接使用成熟库更有价值？
 
 任一答案不清楚，暂不迁入。
+
+外部项目用于发现契约维度和提供可选 oracle，不计作 ADR-0004 所要求的本地真实消费者。
+调研中已发现的实现差异见[领域实现调研](research/domain-implementation-survey.md)。
 
 “真实消费者”是已经在独立业务代码中调用或拥有等价实现、并能提供测试样例的调用方。
 notebook 示例、路线图条目和尚未落地的未来项目不计入。迁入规则及责任见

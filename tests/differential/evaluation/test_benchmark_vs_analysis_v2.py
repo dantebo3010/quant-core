@@ -10,15 +10,15 @@ import pandas as pd
 import pytest
 
 from quant_core.evaluation.benchmark import (
-    alpha_beta,
     capture_ratios,
     downside_deviation,
     information_ratio,
+    legacy_alpha_beta,
+    legacy_treynor_ratio,
     recovery_time,
     relative_drawdown,
     rolling_beta,
     tail_ratio,
-    treynor_ratio,
     ulcer_index,
 )
 from tests.differential._oracles import require_analysis_v2_dotted, require_analysis_v2_module
@@ -57,7 +57,13 @@ def _prices(seed=1, n=100):
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_alpha_beta_matches_source(risk_benchmark, seed):
     strat, bench = _strat_bench(seed)
-    got = alpha_beta(strat, bench, periods_per_year=252, min_observations=10, risk_free=0.03)
+    got = legacy_alpha_beta(
+        strat,
+        bench,
+        periods_per_year=252,
+        min_observations=10,
+        risk_free=0.03,
+    )
     want = risk_benchmark.calculate_alpha_beta(strat, bench, 252, 0.03)
     np.testing.assert_allclose(got, want)
 
@@ -81,7 +87,13 @@ def test_capture_ratios_matches_source(risk_benchmark, seed):
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_treynor_ratio_matches_source(risk_benchmark, seed):
     strat, bench = _strat_bench(seed)
-    got = treynor_ratio(strat, bench, periods_per_year=252, min_observations=10, risk_free=0.03)
+    got = legacy_treynor_ratio(
+        strat,
+        bench,
+        periods_per_year=252,
+        min_observations=10,
+        risk_free=0.03,
+    )
     want = risk_benchmark.calculate_treynor_ratio(strat, bench, 252, 0.03)
     assert got == pytest.approx(want)
 

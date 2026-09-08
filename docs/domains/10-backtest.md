@@ -1,12 +1,18 @@
 # Backtest：`quant_core.backtest`
 
+> 状态：领域候选清单，不是已承诺 API。`lag=1` 不能替代 decision/order/fill/valuation 的
+> 完整时间线，向量化与事件回测也只在限定条件下等价；详见[领域实现调研](../research/domain-implementation-survey.md#10-backtest)。
+
 ## 定义
 
 用历史输入按明确的时间顺序组合 `quant-core` 组件，产生可复算的参考回测结果。采用 `backtest` 而不是 `simulation`，因为前者直接表达量化语义，也与 Qlib、NautilusTrader 和常见研究工具一致。
 
 本模块是薄组合层，不是 Runtime 或研究平台。删除它不应影响其他算法模块。
 
-## 能力
+## 候选能力（未准入）
+
+回测 API 必须先定义信号可见时点、订单最早生效时点、成交价格、收益归属、现金、停牌、
+公司行动和成本扣除顺序。以下签名尚未达到该标准。
 
 ### 向量化参考函数
 
@@ -46,7 +52,7 @@ reconcile_vectorized_and_event_results(vectorized, event_driven, tolerance)
 
 ## 测试重点
 
-- 所有信息至少滞后一周期，防止 look-ahead；
+- observation、decision、order eligibility、fill 和 valuation 的时间线无 look-ahead；
 - 交易成本、现金和持仓守恒；
 - 向量化与事件折叠在简化条件下等价；
 - 改变未来数据不影响过去结果；

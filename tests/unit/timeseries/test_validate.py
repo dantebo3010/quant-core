@@ -115,7 +115,9 @@ def test_field_discrepancy_within_abs_tol():
 
 
 def test_field_discrepancy_within_rel_tol():
-    _abs_diff, _rel_diff, within = field_discrepancy(100.0, 101.0, abs_tol=0.0, rel_tol=0.02)
+    _abs_diff, _rel_diff, within = field_discrepancy(
+        100.0, 101.0, abs_tol=0.0, rel_tol=0.02
+    )
     assert within is True
 
 

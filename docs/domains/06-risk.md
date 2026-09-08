@@ -1,12 +1,18 @@
 # Risk：`quant_core.risk`
 
+> 状态：领域候选清单，不是已承诺 API。样本协方差、收缩估计与 `B F B' + D` 因子模型是
+> 不同契约，VaR/CVaR 也缺少损失符号和尾部口径；详见[领域实现调研](../research/domain-implementation-survey.md#6-risk)。
+
 ## 定义
 
 风险模块估计收益与持仓的风险、暴露和压力结果，为组合构建和评价提供输入。它只回答“风险是多少、来自哪里”，不负责决定业务是否接受这些风险。
 
 将 `risk` 从 `portfolio` 中独立出来，与 LEAN、NautilusTrader 的模块边界以及 PyPortfolioOpt 的 `risk_models` 命名一致。
 
-## 能力
+## 候选能力（未准入）
+
+风险结果需要保留资产顺序、频率/单位、估计窗口、PSD 处理和诊断。以下签名未表达这些信息，
+不能直接据此实现。
 
 ### 风险估计
 

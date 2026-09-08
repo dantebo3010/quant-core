@@ -48,7 +48,11 @@ quant-core 负责：输入 → 验证 → 计算 → 结果
 - 长期持有账户、市场或任务状态的对象；
 - 通过 `run()` 组织完整业务流程的 Framework。
 
-## 3. 模块结构
+## 3. 候选模块结构
+
+以下是讨论和路线图用的领域地图，不表示目录应一次性建立。每个公共函数仍须满足
+[消费者驱动准入](decisions/0004-consumer-driven-admission.md)，并参考
+[领域实现调研](research/domain-implementation-survey.md)补齐实际口径。
 
 ```text
 quant_core/

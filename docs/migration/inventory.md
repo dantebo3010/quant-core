@@ -245,10 +245,11 @@
 
 ## 7. 与账户骨架的关系
 
-`investment-platform/templates/account-skeleton` 当前是零依赖纯标准库实现，
-刻意不调用 core——因为 core 还没有可调用的东西。
+`investment-platform/templates/account-skeleton` 当前已调用 core 的确定型计算：动量、截面排名和
+绩效统计；数据可见性、目标、执行口径和账本仍留在账户侧。
 
-B1 与 B2 落地后，骨架按以下方式改造，作为 core 的**第一个真实调用方**：
+B1、B2 与 B5 落地后，骨架已按以下方式改造，成为 core 的**第一个示例调用方**。它证明调用
+边界可行，但不替代独立正确性 oracle，也不算语义型能力的第二个真实业务消费者：
 
 | 骨架现有位置 | 改为调用 |
 |---|---|

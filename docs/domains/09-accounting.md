@@ -1,12 +1,18 @@
 # Accounting：`quant_core.accounting`
 
+> 状态：领域候选清单，不是已承诺 API。平均成本/FIFO、netting/hedging、多币种、合约规格、
+> 公司行动阶段和精度策略尚未选择；详见[领域实现调研](../research/domain-implementation-survey.md#9-accounting)。
+
 ## 定义
 
 根据显式旧状态和金融事件计算新账户状态、持仓成本与损益。模块实现纯状态转移，不持有当前账户，不保存账本。
 
 保留 `accounting` 而不采用 `ledger`：Zipline 的 `ledger` 包含持续记录语义，而本项目只提供入账公式和不可变状态转换。
 
-## 能力
+## 候选能力（未准入）
+
+在上述会计政策确定前，不发布统一 `AccountState` 或事件转换 API。以下代码只展示需要研究的
+事件类别，不能视为函数契约。
 
 ```python
 new_state, entry = apply_fill(account, fill, fee)
@@ -18,22 +24,25 @@ unrealized_pnl(position, price)
 portfolio_equity(account, prices)
 ```
 
-状态可以使用 frozen dataclass：
+状态可能使用 frozen dataclass，但数值类型必须由消费者的精度需求决定：
 
 ```python
-from decimal import Decimal
+from typing import Generic, TypeVar
+
+AmountT = TypeVar("AmountT")
 
 @dataclass(frozen=True)
-class AccountState:
-    cash: Decimal
+class AccountState(Generic[AmountT]):
+    cash: AmountT
     positions: Mapping[str, Position]
 ```
 
 类只是值对象。每次转换完整返回新状态，事件顺序由调用方决定。
 
 `str` 键是调用方传入的、不解释语义的稳定标识；核心不负责证券代码标准化。现金、费用、
-成交金额和已实现损益使用 `Decimal`（或明确实现相同定点语义的类型）。价格或权重可以在
-研究计算中使用浮点数，但必须在进入权威账本前按调用方声明的币种精度量化。
+成交金额和已实现损益不能预先假定统一使用 `Decimal`。可选方案包括整数 minor units、
+定点值对象、`Decimal`，或明确误差界限的浮点内部计算；权威账本还需保留原始 fill 与
+rounding 规则，不能靠把浮点结果转回小数恢复精度。
 
 ## 会计恒等式
 

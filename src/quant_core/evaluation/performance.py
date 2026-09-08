@@ -180,7 +180,7 @@ def drawdown_series(nav: pd.Series) -> DrawdownResult:
     after_trough = nav.loc[trough_idx:]
     recovered = after_trough[after_trough >= peak_before_trough]
     recovery_periods: int | None = None
-    if len(recovered) > 1:
+    if len(recovered) >= 1:
         trough_pos = nav.index.get_loc(trough_idx)
         recovery_pos = nav.index.get_loc(recovered.index[0])
         recovery_periods = int(recovery_pos - trough_pos)

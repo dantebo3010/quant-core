@@ -26,9 +26,20 @@ def test_ic_significance_p_value_bounded_0_1(seed):
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_pbo_bounded_0_1_property(seed):
     rng = np.random.default_rng(seed)
-    ic_series = pd.Series(rng.normal(0.0, 0.05, size=80))
-    result = probability_of_backtest_overfitting(ic_series, n_bootstrap=100, rng=rng)
+    performance = pd.DataFrame(rng.normal(0.0, 0.05, size=(80, 6)))
+    result = probability_of_backtest_overfitting(performance, n_partitions=8)
     assert 0.0 <= result["pbo"] <= 1.0
+
+
+def test_pbo_is_invariant_to_strategy_column_permutation():
+    rng = np.random.default_rng(17)
+    performance = pd.DataFrame(rng.normal(size=(48, 5)))
+    original = probability_of_backtest_overfitting(performance, n_partitions=6)
+    permuted = probability_of_backtest_overfitting(
+        performance[[4, 1, 3, 0, 2]],
+        n_partitions=6,
+    )
+    assert permuted["pbo"] == pytest.approx(original["pbo"])
 
 
 def test_benjamini_hochberg_rejected_subset_of_below_alpha():
@@ -47,6 +58,13 @@ def test_benjamini_hochberg_more_conservative_alpha_rejects_no_more():
     loose = benjamini_hochberg(p, alpha=0.2)
     tight = benjamini_hochberg(p, alpha=0.05)
     assert tight["n_significant"] <= loose["n_significant"]
+
+
+def test_benjamini_hochberg_adjusted_values_monotone_in_raw_p_order():
+    rng = np.random.default_rng(81)
+    p = rng.uniform(0, 1, size=100)
+    adjusted = benjamini_hochberg(p)["adjusted_p_values"]
+    assert np.all(np.diff(adjusted[np.argsort(p)]) >= -1e-15)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

@@ -1,12 +1,19 @@
 # Factors：`quant_core.factors`
 
+> 状态：部分截面原语已经实现，但尚未通过稳定 API 的完整验收。本地项目对去极值、标准化、
+> 中性化和面板形状已有不同语义；当前完成度与已知问题见
+> [领域实现调研](../research/domain-implementation-survey.md#3-factors关键是在哪个截面算)。
+
 ## 定义
 
 因子是用于解释、预测或排序资产收益/风险的量化变量，通常具有明确的横截面、时序或风险暴露语义。
 
 `factor` 是股票量化研究的标准术语。Zipline 直接使用 `pipeline.factors`；`analysis_v2` 也把 `factors` 作为因子实现位置。Qlib 在 ML 数据集中称其为 `feature`，但预置集合仍命名为 Alpha158/Alpha360。
 
-## 能力
+## 候选能力（其中一部分已实现）
+
+候选函数必须先固定截面轴、universe、缺失值、tie、回归 design matrix 和秩亏行为。
+`quality_score` 等无唯一金融公式的便利函数不应在没有双消费者证据时进入 core。
 
 ### 因子构造原语
 

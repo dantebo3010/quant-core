@@ -1,12 +1,18 @@
 # Signals：`quant_core.signals`
 
+> 状态：领域候选清单，不是已承诺 API。dense 状态数组、独立 entry/exit 数组和稀疏事件流
+> 是不同契约；详见[领域实现调研](../research/domain-implementation-survey.md#4-signals)。
+
 ## 定义
 
 信号是从指标、因子或预测中得到的方向、入场、退出、持有或目标强度表达。它比因子更接近交易意图，但还不是订单。
 
 该命名与 `analysis_v2.signals`、vectorbt `signals` 和 LEAN Alpha/Insight 层的职责接近。
 
-## 能力
+## 候选能力（未准入）
+
+优先研究无状态的比较与交叉原语。持有、去抖、top-k 和信号组合必须先定义冲突、反手、
+tie、universe mask、持有期计数和缺失 bar 行为。
 
 ```python
 cross_above(left, right)

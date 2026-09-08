@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from quant_core.risk.contribution import risk_contribution
 from quant_core.risk.covariance import (
+    constant_correlation_shrinkage,
     effective_sample_size,
     eigenfactor_adjust,
     estimate_factor_cov,
@@ -16,6 +17,7 @@ from quant_core.risk.covariance import (
 )
 
 __all__ = [
+    "constant_correlation_shrinkage",
     "effective_sample_size",
     "eigenfactor_adjust",
     "estimate_factor_cov",

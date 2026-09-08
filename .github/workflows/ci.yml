@@ -70,4 +70,3 @@ jobs:
         env:
           ANALYSIS_V2_PATH: ${{ github.workspace }}/oracle-analysis_v2
         run: python scripts/check_catalog.py --require source
-# ci-debug-probe 1788831849

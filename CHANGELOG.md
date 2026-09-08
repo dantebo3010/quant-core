@@ -2,6 +2,55 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Merge: reconcile B17 with main's independent correctness remediation
+
+`main` received a substantial, independently-developed "Correctness and
+release-readiness remediation" (see that section below) while this
+branch's B15-B17 work was in flight -- both descended from the same
+commit but diverged. Merged main in; git auto-merged every source and
+test file cleanly (this branch's `project_psd` addition and their
+`ledoit_wolf_shrinkage`/`constant_correlation_shrinkage` split sit in
+different regions of the same file). Only prose files conflicted
+(CHANGELOG.md, docs/roadmap.md, pyproject.toml's dependency lists) and
+were resolved by keeping both sides' content.
+
+**Running the full suite after the merge caught one real gap the
+remediation left behind, not introduced by this merge**:
+`tests/differential/evaluation/test_benchmark_vs_analysis_v2.py::
+test_capture_ratios_matches_source` still asserted the new, corrected
+`capture_ratios` matched analysis_v2 exactly -- but the remediation
+deliberately changed `capture_ratios`'s down-capture formula to preserve
+sign (no longer matching the source's `abs()`-on-both-sides bug), while
+correctly repointing the *other* corrected functions' differential tests
+to their new `legacy_*` counterparts (e.g. `legacy_alpha_beta`,
+`legacy_treynor_ratio`) and evidently missing this one. Added
+`legacy_capture_ratios` (the exact source formula, for historical result
+reproduction, mirroring the existing `legacy_*` pattern) and repointed
+the test to it; 3/3 previously-failing seeds now pass.
+
+**Extended `docs/migration/catalog.yaml`** for the eight functions the
+remediation added or re-pointed to a new oracle, none of which had
+catalog entries yet (`scripts/check_catalog.py`'s check A caught all
+eight immediately): `legacy_alpha_beta`, `legacy_treynor_ratio`,
+`legacy_capture_ratios`, `legacy_benjamini_hochberg`,
+`legacy_deflated_sharpe_significance`, `legacy_newey_west_tstat`,
+`split_bootstrap_overfit_probability`, `constant_correlation_shrinkage`.
+Updated the catalog entries for the functions whose *oracle* changed
+underneath the same name (`alpha_beta`, `treynor_ratio`,
+`capture_ratios`, `newey_west_tstat`, `deflated_sharpe_ratio`,
+`benjamini_hochberg`, `probability_of_backtest_overfitting`,
+`ledoit_wolf_shrinkage`) to point at their new independent oracles
+(statsmodels, scipy, sklearn, or none) instead of the stale analysis_v2
+reference, and to cross-reference the `legacy_*`/renamed function that
+now carries the original analysis_v2-matching behavior. Extended the
+catalog's `oracle` field vocabulary (`statsmodels`, `sklearn`,
+`factor-portfolio-engine`) to match. Relocked `uv.lock` against the
+merged `pyproject.toml`'s dependency set. Full suite after all of this:
+1133 passed, 0 skipped, 0 failed with all three oracle repos
+(`analysis_v2`, `factor-portfolio-engine`, `short-alpha-admission`)
+available; `scripts/check_catalog.py --require source consumers` clean
+at 158 entries.
+
 ### Batch 17 (started) — `project_psd`: promote and reconnect a duplicate
 
 One new public function: `quant_core.risk.covariance.project_psd`. Not

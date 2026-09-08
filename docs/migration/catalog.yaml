@@ -9,7 +9,8 @@
 #   batch        migration batch id (see CHANGELOG.md)
 #   source       source file(s) in the origin repo this was migrated from;
 #                [] means new code with no single-file source (e.g. exceptions.py)
-#   oracle       'analysis_v2' | 'scipy' | 'analysis_v2+scipy' | 'none'
+#   oracle       'analysis_v2' | 'scipy' | 'statsmodels' | 'sklearn' |
+#                'factor-portfolio-engine' | 'analysis_v2+scipy' | 'none'
 #   oracle_tests differential test file(s) that actually exercise this function;
 #                [] is honest when oracle is 'none' -- not every ported function
 #                has a second independent implementation to check against
@@ -19,15 +20,15 @@
 #   note         optional: why oracle is 'none', or a known semantic divergence
 - api: quant_core.evaluation.benchmark.alpha_beta
   batch: B12
-  source:
-  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
-  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
-  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
-  oracle: analysis_v2
+  source: []
+  oracle: statsmodels
   oracle_tests:
-  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  - tests/differential/evaluation/test_benchmark_vs_statsmodels.py
   consumers: []
   status: migrated
+  note: Corrected OLS alpha/beta (consistent ddof throughout), independently verified against a statsmodels
+    OLS fit rather than analysis_v2. The original analysis_v2-matching mixed-ddof formula (beta inflated
+    by n/(n-1)) is preserved as legacy_alpha_beta.
 - api: quant_core.evaluation.benchmark.information_ratio
   batch: B12
   source:
@@ -45,22 +46,24 @@
   - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
   - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
   - analysis_v2/analysis_v2/backtesting/risk_volatility.py
-  oracle: analysis_v2
-  oracle_tests:
-  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  oracle: none
+  oracle_tests: []
   consumers: []
   status: migrated
+  note: Up-capture still matches analysis_v2's calculate_capture_ratios; down-capture was corrected to
+    preserve the strategy's own return sign (the source's abs()-on-both-sides formula silently reports
+    downside *participation* as downside *protection*). Verified by unit tests (hand-computed, sign-preservation,
+    no-up-days edge case), not a differential oracle, since it now deliberately disagrees with the source
+    on down_capture. The exact source formula is preserved as legacy_capture_ratios.
 - api: quant_core.evaluation.benchmark.treynor_ratio
   batch: B12
-  source:
-  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
-  - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
-  - analysis_v2/analysis_v2/backtesting/risk_volatility.py
-  oracle: analysis_v2
-  oracle_tests:
-  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  source: []
+  oracle: none
+  oracle_tests: []
   consumers: []
   status: migrated
+  note: Uses the corrected alpha_beta's beta; no direct differential oracle. The analysis_v2-matching
+    original is preserved as legacy_treynor_ratio.
 - api: quant_core.evaluation.benchmark.rolling_beta
   batch: B12
   source:
@@ -372,40 +375,50 @@
   status: migrated
 - api: quant_core.evaluation.significance.newey_west_tstat
   batch: B3-cont+B4
-  source:
-  - analysis_v2/analysis_v2/core/ic_core.py::ic_newey_west_tstat
-  oracle: analysis_v2+scipy
+  source: []
+  oracle: statsmodels
   oracle_tests:
-  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  - tests/differential/evaluation/test_significance_vs_independent_oracles.py
   consumers: []
   status: migrated
+  note: Corrected HAC t-stat (standard Newey-West denominator n, not the source's lag-dependent n-lag),
+    independently verified against statsmodels.stats.sandwich_covariance.cov_hac. The original is preserved
+    as legacy_newey_west_tstat.
 - api: quant_core.evaluation.significance.deflated_sharpe_ratio
   batch: B3-cont+B4
-  source:
-  - analysis_v2/analysis_v2/evaluation/statistics/significance/dsr.py::compute_dsr
-  oracle: analysis_v2+scipy
+  source: []
+  oracle: scipy
   oracle_tests:
-  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  - tests/differential/evaluation/test_significance_vs_independent_oracles.py
   consumers: []
   status: migrated
+  note: Now the paper-defined Deflated Sharpe Ratio (includes skewness/kurtosis and the expected-max-Sharpe
+    selection-benchmark term), independently verified against a scipy.stats moment-formula reimplementation
+    of the same paper. The source repository's simplified version (no skew/kurtosis, returns a p-value
+    not a DSR probability) is preserved as legacy_deflated_sharpe_significance.
 - api: quant_core.evaluation.significance.probability_of_backtest_overfitting
   batch: B3-cont+B4
-  source:
-  - analysis_v2/analysis_v2/evaluation/statistics/robustness/pbo.py::compute_pbo
+  source: []
   oracle: none
   oracle_tests: []
   consumers: []
   status: migrated
-  note: no differential oracle; see CHANGELOG Batch 4
+  note: Reimplemented as Combinatorially Symmetric Cross-Validation per Bailey, Borwein, Lopez de Prado
+    & Zhu (2015), not a port of any analysis_v2 function -- verified by unit/property/golden tests against
+    the paper's definition, no coded differential oracle. Takes a matrix of strategy paths, not analysis_v2's
+    raw factor/return panels. The former single-series bootstrap heuristic (analysis_v2's actual compute_pbo)
+    is preserved as split_bootstrap_overfit_probability.
 - api: quant_core.evaluation.significance.benjamini_hochberg
   batch: B3-cont+B4
-  source:
-  - analysis_v2/analysis_v2/evaluation/robustness/bootstrap.py::benjamini_hochberg_correction
-  oracle: analysis_v2+scipy
+  source: []
+  oracle: statsmodels
   oracle_tests:
-  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  - tests/differential/evaluation/test_significance_vs_independent_oracles.py
   consumers: []
   status: migrated
+  note: Corrected to the standard reverse-cumulative-minimum BH procedure, independently verified against
+    statsmodels.stats.multitest.multipletests. The source's non-monotone elementwise adjustment is preserved
+    as legacy_benjamini_hochberg.
 - api: quant_core.evaluation.similarity.effective_dimension
   batch: B11
   source:
@@ -1335,14 +1348,16 @@
   status: migrated
 - api: quant_core.risk.covariance.ledoit_wolf_shrinkage
   batch: B6
-  source:
-  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
-  - analysis_v2/analysis_v2/backtesting/optimization.py
-  oracle: analysis_v2
+  source: []
+  oracle: sklearn
   oracle_tests:
-  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  - tests/differential/risk/test_covariance_vs_sklearn.py
   consumers: []
   status: migrated
+  note: Renamed to match the textbook/sklearn Ledoit-Wolf estimator (shrinkage toward a scaled identity),
+    independently verified against sklearn.covariance.ledoit_wolf. What this name previously pointed to
+    -- analysis_v2's actual optimization.py::ledoit_wolf_shrinkage, a distinct constant-correlation-target
+    estimator -- is preserved as constant_correlation_shrinkage.
 - api: quant_core.timeseries.pit.trading_days_since_first_seen
   batch: B9
   source:
@@ -1456,3 +1471,94 @@
     The golden anchor (tests/golden/data/risk/project_psd.json) is the permanent regression guard; the
     differential run itself is recorded in CHANGELOG.md Batch 17 instead of kept as a test that could
     only ever skip.
+- api: quant_core.evaluation.benchmark.legacy_alpha_beta
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py::calculate_alpha_beta
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Reproduces the source's mixed-ddof beta (n/(n-1) inflated) for historical result reproduction;
+    see alpha_beta for the correction.
+- api: quant_core.evaluation.benchmark.legacy_treynor_ratio
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py::calculate_treynor_ratio
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Uses legacy_alpha_beta's beta for historical result reproduction; see treynor_ratio for the correction.
+- api: quant_core.evaluation.benchmark.legacy_capture_ratios
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/backtesting/risk_benchmark.py::calculate_capture_ratios
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: 'Reproduces the source''s abs()-on-both-sides down-capture (discards the strategy''s own return
+    sign) for historical result reproduction; see capture_ratios for the correction. Added to fix a gap
+    this merge found: the differential test still asserted the new capture_ratios matched analysis_v2
+    exactly, which was no longer true once down-capture was corrected.'
+- api: quant_core.evaluation.significance.legacy_benjamini_hochberg
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/evaluation/robustness/bootstrap.py::benjamini_hochberg_correction
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Reproduces the source's non-monotone elementwise BH adjustment for historical result reproduction;
+    see benjamini_hochberg for the correction.
+- api: quant_core.evaluation.significance.legacy_deflated_sharpe_significance
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/evaluation/statistics/significance/dsr.py::compute_dsr
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Reproduces the source's simplified Sharpe significance (no skew/kurtosis, returns a p-value) for
+    historical result reproduction; see deflated_sharpe_ratio for the paper-defined correction.
+- api: quant_core.evaluation.significance.legacy_newey_west_tstat
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/core/ic_core.py::ic_newey_west_tstat
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Reproduces the source's lag-dependent-denominator (n-lag) HAC statistic for historical result
+    reproduction; see newey_west_tstat for the correction.
+- api: quant_core.evaluation.significance.split_bootstrap_overfit_probability
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/evaluation/statistics/robustness/pbo.py::compute_pbo
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: 'This is what the earlier probability_of_backtest_overfitting catalog entry actually was: analysis_v2''s
+    single-series split/bootstrap heuristic, no coded oracle. probability_of_backtest_overfitting itself
+    is now a from-the-paper CSCV reimplementation, not this function.'
+- api: quant_core.risk.covariance.constant_correlation_shrinkage
+  batch: correctness-remediation
+  source:
+  - analysis_v2/analysis_v2/factors/risk_model/covariance.py
+  - analysis_v2/analysis_v2/backtesting/optimization.py
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: 'This is what the earlier ledoit_wolf_shrinkage catalog entry actually was: analysis_v2''s constant-correlation-target
+    shrinkage estimator (O(p^2) loops, matches optimization.py::ledoit_wolf_shrinkage exactly). ledoit_wolf_shrinkage
+    itself now matches the textbook/sklearn scaled-identity estimator, not this function.'

@@ -1,7 +1,10 @@
 # Portfolio：`quant_core.portfolio`
 
-> 状态：领域候选清单，不是已承诺 API。实际优化器按问题族定义变量、目标、约束和求解诊断，
-> 不存在天然通用的 `constraints=None`；详见[领域实现调研](../research/domain-implementation-survey.md#7-portfolio)。
+> 状态：B6/B17 已实现"优化"与"约束与诊断"两节列出的全部函数（`score_weights` 除外，
+> 见该小节标注）；实际签名按问题族显式列出关键字参数（`weight_bounds`、`group_membership`
+> + `group_bounds`、`previous_weights` + `turnover_limit`），**不是**下方 `constraints=None`
+> 的通用占位形式——这一点在实现时被证明是对的，保留下方原始候选签名供历史对照。权威以
+> [`migration/catalog.yaml`](../migration/catalog.yaml) 为准；详见[领域实现调研](../research/domain-implementation-survey.md#7-portfolio)。
 
 ## 定义
 
@@ -17,10 +20,11 @@
 ### 直接分配
 
 ```python
-equal_weights(assets)
-score_weights(scores, *, long_only=True)
-inverse_volatility_weights(volatility)
-risk_budget_weights(covariance, budgets=None)
+equal_weights(assets)                        # -> portfolio.weights.equal_weight（已实现，B6）
+score_weights(scores, *, long_only=True)      # 未实现：score->weight 映射（比例？排名？softmax？）
+                                               # 本身带业务口径色彩，未纳入 B17
+inverse_volatility_weights(volatility)        # -> portfolio.weights.inverse_volatility_weights（已实现，B6）
+risk_budget_weights(covariance, budgets=None) # -> portfolio.optimization.risk_budget_weights（已实现，B17）
 ```
 
 ### 优化
@@ -32,17 +36,21 @@ maximum_sharpe_weights(expected_returns, covariance, risk_free=0.0, constraints=
 tracking_error_weights(expected_returns, covariance, benchmark, constraints=None)
 ```
 
+四个均已在 `portfolio.optimization` 实现（B17），签名见该模块文档字符串；`constraints=None`
+被拆成显式关键字参数，而不是一个通用约束对象。
+
 ### 约束与诊断
 
 ```python
-weight_bounds(lower, upper)
-budget_constraint(total=1.0)
-group_exposure_constraint(groups, lower=None, upper=None)
-turnover_constraint(previous_weights, maximum)
-validate_weights(weights, constraints)
+weight_bounds(lower, upper)                              # -> 每个优化函数自己的 weight_bounds 关键字参数
+budget_constraint(total=1.0)                              # -> 每个优化函数内置 sum(w)=1 约束，未做成独立函数
+group_exposure_constraint(groups, lower=None, upper=None) # -> group_membership + group_bounds 关键字参数对
+turnover_constraint(previous_weights, maximum)            # -> previous_weights + turnover_limit 关键字参数对
+validate_weights(weights, constraints)                    # -> portfolio.diagnostics.validate_weights（已实现，B17）
 ```
 
-结果应返回权重、求解状态、目标值和约束残差，而不只返回一个数组。
+结果返回权重、求解状态、目标值（`OptimizationResult`）和约束残差（`validate_weights`），
+而不只返回一个数组。
 
 ## 与其他模块的边界
 

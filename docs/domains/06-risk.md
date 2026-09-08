@@ -1,7 +1,8 @@
 # Risk：`quant_core.risk`
 
-> 状态：领域候选清单，不是已承诺 API。样本协方差、收缩估计与 `B F B' + D` 因子模型是
-> 不同契约，VaR/CVaR 也缺少损失符号和尾部口径；详见[领域实现调研](../research/domain-implementation-survey.md#6-risk)。
+> 状态：候选能力已在 B6/B17 实现完毕（见下方逐项标注与
+> [`migration/catalog.yaml`](../migration/catalog.yaml)，权威以其为准）。本文件保留作为
+> 领域边界与测试重点的说明；详见[领域实现调研](../research/domain-implementation-survey.md#6-risk)。
 
 ## 定义
 
@@ -9,36 +10,40 @@
 
 将 `risk` 从 `portfolio` 中独立出来，与 LEAN、NautilusTrader 的模块边界以及 PyPortfolioOpt 的 `risk_models` 命名一致。
 
-## 候选能力（未准入）
+## 候选能力（已实现，见 catalog.yaml）
 
-风险结果需要保留资产顺序、频率/单位、估计窗口、PSD 处理和诊断。以下签名未表达这些信息，
-不能直接据此实现。
+风险结果需要保留资产顺序、频率/单位、估计窗口、PSD 处理和诊断——以下每个签名旁标注了
+实现它的实际函数名（与本文签名不完全一致时以实现为准，因为签名在实现时被具体化，比如
+补上了 `*` 强制关键字参数）。
 
 ### 风险估计
 
 ```python
-sample_covariance(returns)
-ewma_covariance(returns, span)
-ledoit_wolf_covariance(returns)
-historical_var(returns, level=0.95)
-historical_cvar(returns, level=0.95)
+sample_covariance(returns)          # 见 pandas .cov()，quant_core 未重复封装
+ewma_covariance(returns, span)      # -> risk.covariance.ewma_covariance
+ledoit_wolf_covariance(returns)     # -> risk.covariance.ledoit_wolf_shrinkage /
+                                     #    risk.covariance.constant_correlation_shrinkage（两种历史口径，见 B17 说明）
+historical_var(returns, level=0.95)   # -> risk.exposure.historical_var（已实现）
+historical_cvar(returns, level=0.95)  # -> risk.exposure.historical_cvar（已实现）
 ```
 
 ### 组合风险与暴露
 
 ```python
-portfolio_volatility(weights, covariance)
-marginal_risk_contribution(weights, covariance)
-component_risk_contribution(weights, covariance)
-factor_exposure(weights, exposures)
-tracking_error(weights, benchmark_weights, covariance)
+portfolio_volatility(weights, covariance)          # -> risk.contribution.risk_contribution 的第一个返回值
+marginal_risk_contribution(weights, covariance)    # -> risk.contribution.risk_contribution 的第二个返回值
+component_risk_contribution(weights, covariance)   # -> risk.contribution.risk_contribution 的第三个返回值
+factor_exposure(weights, exposures)                # -> risk.exposure.factor_exposure（已实现）
+tracking_error(weights, benchmark_weights, covariance)  # -> risk.exposure.tracking_error（已实现，
+                                                          # 与 evaluation.benchmark.information_ratio 的
+                                                          # 事后跟踪误差是两个不同问题，见该函数文档字符串）
 ```
 
 ### 压力和情景
 
 ```python
-stress_pnl(positions, shocks)
-scenario_returns(exposures, factor_shocks)
+stress_pnl(positions, shocks)              # -> risk.exposure.stress_pnl（已实现）
+scenario_returns(exposures, factor_shocks) # -> risk.exposure.scenario_returns（已实现）
 ```
 
 已实现收益路径的 drawdown、Sharpe 等事后绩效指标归入 `evaluation`；本模块聚焦可供组合构建使用的风险估计和前瞻情景计算。

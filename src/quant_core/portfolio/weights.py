@@ -8,9 +8,10 @@ analysis_v2/backtesting/optimization.py::risk_parity_optimization
 (``inv_vols = np.where(vols > 0, 1.0 / vols, 1.0); x0 = inv_vols /
 inv_vols.sum()``) exactly. See docs/migration/inventory.md section 3, B6.
 
-Solver-based allocations (``min_variance_weights``, ``mean_variance_weights``,
-full ``risk_parity_weights`` convergence) are deliberately not ported in
-this batch -- see CHANGELOG.md's B6 scope note.
+Solver-based allocations (``minimum_variance_weights``, ``mean_variance_weights``,
+``risk_budget_weights``) were deliberately not ported in this batch -- see
+CHANGELOG.md's B6 scope note -- and now live in
+:mod:`quant_core.portfolio.optimization` (Batch 17).
 """
 
 from __future__ import annotations

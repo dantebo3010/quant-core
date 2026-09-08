@@ -14,6 +14,14 @@ from quant_core.risk.covariance import (
     newey_west_adjust,
     project_psd,
 )
+from quant_core.risk.exposure import (
+    factor_exposure,
+    historical_cvar,
+    historical_var,
+    scenario_returns,
+    stress_pnl,
+    tracking_error,
+)
 from tests.golden._harness import assert_golden
 
 RTOL = 1e-9
@@ -78,3 +86,40 @@ def test_golden_project_psd():
     result = project_psd(a)
     flat = [float(x) for x in result.flatten()]
     assert_golden("risk.project_psd", {"seed": [706]}, flat, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_historical_var_and_cvar():
+    rng = np.random.default_rng(707)
+    returns = rng.normal(0.0, 0.02, size=200)
+    var = historical_var(returns, level=0.95)
+    cvar = historical_cvar(returns, level=0.95)
+    assert_golden("risk.historical_var_cvar", {"seed": [707]}, [var, cvar], rtol=RTOL, atol=ATOL)
+
+
+def test_golden_factor_exposure():
+    rng = np.random.default_rng(708)
+    weights = rng.dirichlet(np.ones(6))
+    exposures = rng.normal(size=(6, 3))
+    result = factor_exposure(weights, exposures)
+    assert_golden("risk.factor_exposure", {"seed": [708]}, [float(x) for x in result], rtol=RTOL, atol=ATOL)
+
+
+def test_golden_tracking_error():
+    rng = np.random.default_rng(709)
+    a = rng.normal(size=(5, 20))
+    sigma = np.cov(a)
+    w = rng.dirichlet(np.ones(5))
+    b = rng.dirichlet(np.ones(5))
+    result = tracking_error(w, b, sigma)
+    assert_golden("risk.tracking_error", {"seed": [709]}, result, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_stress_pnl_and_scenario_returns():
+    rng = np.random.default_rng(710)
+    exposures = rng.normal(size=(5, 3))
+    positions = rng.normal(size=5)
+    factor_shocks = rng.normal(size=(4, 3))
+    asset_shocks = scenario_returns(exposures, factor_shocks)
+    pnl = stress_pnl(positions, asset_shocks)
+    flat = [float(x) for x in asset_shocks.flatten()] + [float(x) for x in pnl]
+    assert_golden("risk.stress_pnl_scenario_returns", {"seed": [710]}, flat, rtol=RTOL, atol=ATOL)

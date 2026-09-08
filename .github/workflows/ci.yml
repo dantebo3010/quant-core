@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -e ".[dev,oracle]"
+      - run: python -m pip install -e ".[dev,oracle,solver]"
       - name: run differential tests
         env:
           ANALYSIS_V2_CHECKOUT_TOKEN: ${{ secrets.ANALYSIS_V2_CHECKOUT_TOKEN }}
@@ -81,6 +81,13 @@ jobs:
             echo "::error::ANALYSIS_V2_CHECKOUT_TOKEN is set but tests/differential still skipped some tests -- see the log above"
             exit 1
           fi
+      # minimum_variance_weights / mean_variance_weights are gated behind
+      # the optional 'solver' extra (cvxpy) and importorskip in
+      # tests/unit, tests/property and tests/golden -- the `core` job
+      # deliberately never installs cvxpy (it proves the zero-dependency
+      # path), so this is the only job that actually exercises them.
+      - name: run solver-dependent portfolio tests
+        run: pytest tests/unit/portfolio tests/property/portfolio tests/golden/test_portfolio.py -v
       - name: migration catalog source paths are real (check B)
         if: steps.oracle_token.outputs.value == 'true'
         env:

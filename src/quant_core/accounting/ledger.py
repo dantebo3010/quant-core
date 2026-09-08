@@ -49,7 +49,16 @@ def apply_fill(account: AccountState, fill: Fill, fee: float) -> tuple[AccountSt
 
     ``fee`` is always a cost (subtracted from cash), regardless of
     ``fill.quantity``'s sign.
+
+    Raises
+    ------
+    ValueError
+        If ``fee`` is negative -- a negative fee would be a rebate, which
+        this function does not model; a real rebate is its own explicit
+        event, not a sign flip on this parameter.
     """
+    if fee < 0:
+        raise ValueError(f"apply_fill: fee must be non-negative, got {fee!r}")
     existing = account.positions.get(fill.symbol, Position(0.0, 0.0))
     pnl = realized_pnl(existing, fill)
     new_quantity = existing.quantity + fill.quantity
@@ -70,7 +79,9 @@ def apply_fill(account: AccountState, fill: Fill, fee: float) -> tuple[AccountSt
 
     cash_delta = -fill.quantity * fill.price - fee
     new_positions = _with_position(account, fill.symbol, Position(new_quantity, new_avg_cost))
-    new_account = AccountState(cash=account.cash + cash_delta, positions=MappingProxyType(new_positions))
+    new_account = AccountState(
+        cash=account.cash + cash_delta, positions=MappingProxyType(new_positions)
+    )
     return new_account, LedgerEntry(cash_delta=cash_delta, realized_pnl=pnl)
 
 

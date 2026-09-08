@@ -55,7 +55,9 @@ def test_backtest_weights_applies_cost_model():
 
     result = backtest_weights(weights, returns, lag=0, cost_model=flat_cost)
     expected_costs = result.turnover * 0.01
-    pd.testing.assert_series_equal(result.net_returns, result.gross_returns - expected_costs, check_names=False)
+    pd.testing.assert_series_equal(
+        result.net_returns, result.gross_returns - expected_costs, check_names=False
+    )
 
 
 def test_backtest_weights_nav_is_cumulative_nav_of_net_returns():
@@ -65,7 +67,9 @@ def test_backtest_weights_nav_is_cumulative_nav_of_net_returns():
     weights = pd.DataFrame({"A": [1.0, 1.0, 1.0]}, index=idx)
     returns = pd.DataFrame({"A": [0.1, -0.05, 0.02]}, index=idx)
     result = backtest_weights(weights, returns, lag=0)
-    pd.testing.assert_series_equal(result.nav, cumulative_nav(result.net_returns), check_names=False)
+    pd.testing.assert_series_equal(
+        result.nav, cumulative_nav(result.net_returns), check_names=False
+    )
 
 
 def test_backtest_weights_rejects_mismatched_index():
@@ -85,8 +89,74 @@ def test_backtest_weights_rejects_mismatched_columns():
 
 def test_rebalance_backtest_holds_between_rebalances():
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
-    prices = pd.DataFrame({"A": [10, 11, 12, 13, 14, 15], "B": [10, 10, 10, 10, 10, 10]}, index=idx, dtype=float)
+    prices = pd.DataFrame(
+        {"A": [10, 11, 12, 13, 14, 15], "B": [10, 10, 10, 10, 10, 10]}, index=idx, dtype=float
+    )
     target_weights = pd.DataFrame({"A": [1.0], "B": [0.0]}, index=[idx[0]])
     result = rebalance_backtest(prices, target_weights, frequency="6D")
     returns_a = prices["A"].pct_change().fillna(0.0)
     pd.testing.assert_series_equal(result.gross_returns, returns_a, check_names=False)
+
+
+def test_rebalance_backtest_weekend_month_end_label_still_takes_effect():
+    # A resampled "ME" label lands on the calendar month-end (2024-08-31,
+    # a Saturday), which is not a trading day. Before B21 this silently
+    # dropped the new target on reindex to prices.index, leaving the OLD
+    # target in effect straight through the next trading day -- missing
+    # the very rally the new target was meant to capture. See
+    # CHANGELOG.md's B21 entry.
+    idx = pd.bdate_range("2024-07-25", "2024-09-10")
+    prices = pd.DataFrame({"A": 100.0, "B": 100.0}, index=idx)
+    prices.loc[pd.Timestamp("2024-09-02"), "B"] = (
+        110.0  # B rallies 10% the next trading day after the label
+    )
+
+    target_weights = pd.DataFrame(
+        {"A": [1.0, 0.0], "B": [0.0, 1.0]},
+        index=[pd.Timestamp("2024-07-25"), pd.Timestamp("2024-08-30")],
+    )
+    result = rebalance_backtest(prices, target_weights, frequency="ME")
+    assert result.gross_returns.loc["2024-09-02"] == pytest.approx(0.10)
+
+
+def test_rebalance_backtest_actually_drifts_between_rebalances():
+    # "Held with drift" means the realized weight moves away from the
+    # target as prices move -- NOT the same constant target weight
+    # re-applied every day (which is daily rebalancing, not drift).
+    idx = pd.date_range("2024-01-01", periods=4, freq="D")
+    prices = pd.DataFrame(
+        {"A": [100.0, 110.0, 121.0, 133.1], "B": [100.0, 100.0, 100.0, 100.0]}, index=idx
+    )
+    target_weights = pd.DataFrame({"A": [0.5], "B": [0.5]}, index=[idx[0]])
+    result = rebalance_backtest(prices, target_weights, frequency="10D")
+    # Day 1: still at the freshly-set target -> return = 0.5*0.10 = 0.05.
+    assert result.gross_returns.iloc[1] == pytest.approx(0.05)
+    # Day 2: A has outgrown B, so its drifted weight is now > 0.5 -- the
+    # realized return must exceed a constant-0.5-weight return of 0.05.
+    assert result.gross_returns.iloc[2] > 0.05
+
+
+def test_rebalance_backtest_turnover_only_on_rebalance_days():
+    idx = pd.date_range("2024-01-01", periods=4, freq="D")
+    prices = pd.DataFrame(
+        {"A": [100.0, 110.0, 121.0, 133.1], "B": [100.0, 100.0, 100.0, 100.0]}, index=idx
+    )
+    target_weights = pd.DataFrame({"A": [0.5], "B": [0.5]}, index=[idx[0]])
+    result = rebalance_backtest(prices, target_weights, frequency="10D")
+    # Only one rebalance (day 0); no trading happens on days 1-3 even
+    # though the weight drifts -- drift is not turnover.
+    assert list(result.turnover.iloc[1:]) == [0.0, 0.0, 0.0]
+
+
+def test_rebalance_backtest_turnover_uses_drifted_weight_not_stale_target():
+    # If prices have moved since the last rebalance, the real trade at the
+    # next rebalance is (new target - drifted weight), which can differ
+    # from (new target - old target) whenever the old position drifted.
+    idx = pd.date_range("2024-01-01", periods=3, freq="D")
+    prices = pd.DataFrame({"A": [100.0, 150.0, 150.0], "B": [100.0, 100.0, 100.0]}, index=idx)
+    target_weights = pd.DataFrame({"A": [0.5, 0.5], "B": [0.5, 0.5]}, index=[idx[0], idx[2]])
+    result = rebalance_backtest(prices, target_weights, frequency="D")
+    # By day 2, A's rally has drifted the weight to 0.6/0.4 (150/(150+100)).
+    # Re-asserting the *same* 0.5/0.5 target is therefore a real trade
+    # (turnover 0.1), not a no-op, even though the target value repeats.
+    assert result.turnover.iloc[2] == pytest.approx(0.1)

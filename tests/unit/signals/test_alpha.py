@@ -42,3 +42,36 @@ def test_combine_alpha_outputs_rejects_bad_confidence():
         combine_alpha_outputs([_alpha(1.0, 1, 1.5)])
     with pytest.raises(ValueError):
         combine_alpha_outputs([_alpha(1.0, 1, -0.1)])
+
+
+def test_alpha_output_is_exported_from_signals_package():
+    from quant_core.signals import AlphaOutput as PublicAlphaOutput
+
+    assert PublicAlphaOutput is AlphaOutput
+
+
+def test_alpha_output_rejects_bad_direction():
+    with pytest.raises(ValueError):
+        AlphaOutput(score=1.0, direction=2, horizon=5, confidence=0.5, known_at=0, valid_until=5)
+
+
+def test_alpha_output_rejects_negative_horizon():
+    with pytest.raises(ValueError):
+        AlphaOutput(score=1.0, direction=1, horizon=-1, confidence=0.5, known_at=0, valid_until=5)
+
+
+def test_alpha_output_rejects_bad_confidence():
+    with pytest.raises(ValueError):
+        AlphaOutput(score=1.0, direction=1, horizon=5, confidence=1.5, known_at=0, valid_until=5)
+
+
+def test_alpha_output_rejects_valid_until_before_known_at():
+    with pytest.raises(ValueError):
+        AlphaOutput(score=1.0, direction=1, horizon=5, confidence=0.5, known_at=10, valid_until=5)
+
+
+def test_alpha_output_accepts_valid_until_equal_to_known_at():
+    output = AlphaOutput(
+        score=1.0, direction=1, horizon=0, confidence=0.5, known_at=5, valid_until=5
+    )
+    assert output.valid_until == output.known_at

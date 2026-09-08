@@ -34,7 +34,9 @@ def top_k_signal(scores: pd.Series, k: int, *, long: bool = True, ties: str = "f
     return selected.reindex(scores.index, fill_value=False)
 
 
-def long_short_quantiles(scores: pd.Series, long_quantile: float, short_quantile: float) -> pd.Series:
+def long_short_quantiles(
+    scores: pd.Series, long_quantile: float, short_quantile: float
+) -> pd.Series:
     """Direction signal from cross-sectional quantile buckets: ``1`` for
     scores at or above the ``(1 - long_quantile)`` quantile of ``scores``,
     ``-1`` for scores at or below the ``short_quantile`` quantile, ``0``
@@ -47,6 +49,14 @@ def long_short_quantiles(scores: pd.Series, long_quantile: float, short_quantile
     for that case). Boundary values are included (``>=``/``<=``, not
     strict) since a quantile cutoff is inclusive by construction: the
     quantile value itself belongs to its own bucket.
+
+    A degenerate/tied distribution can make the long and short cutoffs
+    coincide (e.g. every score equal, or ``long_quantile + short_quantile
+    == 1.0`` landing both cutoffs on the same repeated value), so a score
+    can satisfy both the long and the short condition at once. Such a
+    score is assigned ``0`` (neutral), never arbitrarily broken toward one
+    side -- there is no real separation to act on, and picking a side
+    would silently fabricate a direction the data does not support.
 
     Raises
     ------
@@ -72,6 +82,9 @@ def long_short_quantiles(scores: pd.Series, long_quantile: float, short_quantile
 
     upper_cutoff = np.quantile(valid.to_numpy(), 1.0 - long_quantile)
     lower_cutoff = np.quantile(valid.to_numpy(), short_quantile)
-    result = result.where(~(scores >= upper_cutoff), 1.0)
-    result = result.where(~(scores <= lower_cutoff), -1.0)
+    is_long = scores >= upper_cutoff
+    is_short = scores <= lower_cutoff
+    overlapping = is_long & is_short
+    result = result.where(~(is_long & ~overlapping), 1.0)
+    result = result.where(~(is_short & ~overlapping), -1.0)
     return result.where(scores.notna(), np.nan)

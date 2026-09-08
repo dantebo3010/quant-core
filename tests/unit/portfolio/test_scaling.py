@@ -40,3 +40,20 @@ def test_volatility_target_weights_rejects_zero_current_volatility():
     sigma = np.eye(2)
     with pytest.raises(ValueError):
         volatility_target_weights(weights, sigma, target_volatility=0.1)
+
+
+def test_volatility_target_weights_rejects_negative_max_leverage():
+    # A negative max_leverage must never flip the sign of every weight
+    # (min(positive_scale, negative_cap) would otherwise silently turn a
+    # long portfolio short).
+    weights = np.array([1.0, 0.0])
+    sigma = np.array([[0.04, 0.0], [0.0, 0.09]])
+    with pytest.raises(ValueError):
+        volatility_target_weights(weights, sigma, target_volatility=0.1, max_leverage=-2.0)
+
+
+def test_volatility_target_weights_rejects_zero_max_leverage():
+    weights = np.array([1.0, 0.0])
+    sigma = np.array([[0.04, 0.0], [0.0, 0.09]])
+    with pytest.raises(ValueError):
+        volatility_target_weights(weights, sigma, target_volatility=0.1, max_leverage=0.0)

@@ -65,11 +65,19 @@ class Fill:
     """A single trade fill. ``quantity`` is signed: positive = buy,
     negative = sell (the same convention as
     :func:`quant_core.execution.fills.fill_at_price`'s output).
+
+    ``price`` must be strictly positive -- unlike ``quantity``, a fill
+    price has no sign convention to carry, so a non-positive value is
+    always a caller error, not a valid (if unusual) input.
     """
 
     symbol: str
     quantity: float
     price: float
+
+    def __post_init__(self) -> None:
+        if self.price <= 0:
+            raise ValueError(f"Fill.price must be positive, got {self.price!r}")
 
 
 @dataclass(frozen=True)

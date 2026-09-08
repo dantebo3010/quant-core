@@ -28,13 +28,18 @@ def volatility_target_weights(
     Raises
     ------
     ValueError
-        If ``target_volatility`` is not positive, or if the current
+        If ``target_volatility`` is not positive, if ``max_leverage`` is
+        given and not positive (a non-positive cap would floor ``scale``
+        at zero or below, up to and including flipping every weight's
+        sign -- never a real "leverage limit"), or if the current
         portfolio volatility is exactly zero (scaling up from zero
         volatility to a positive target requires infinite leverage,
         which is not a number this function will silently produce).
     """
     if target_volatility <= 0:
         raise ValueError(f"target_volatility must be positive, got {target_volatility}")
+    if max_leverage is not None and max_leverage <= 0:
+        raise ValueError(f"max_leverage must be positive, got {max_leverage}")
     w = np.asarray(weights, dtype=float)
     sigma = np.asarray(covariance, dtype=float)
     current_volatility = float(np.sqrt(max(w @ sigma @ w, 0.0)))

@@ -67,6 +67,7 @@ quant_core/
 ├── accounting/    显式状态转移与损益计算
 ├── market_rules/  交易所制度约束的可成交性判定
 ├── backtest/      对纯组件的参考组合函数
+├── attribution/   收益分解与因子归因（事后诊断，不产生权重）
 ├── _typing.py     仅在需要时提供共享类型
 └── _results.py    仅在需要时提供共享结果值对象
 ```
@@ -85,6 +86,7 @@ factors/signals + returns     ─→ evaluation
 returns/exposures             ─→ risk
 signals/scores + risk inputs  ─→ portfolio targets
 targets + current positions   ─→ market_rules ─→ execution ─→ fills ─→ accounting
+backtest/accounting 输出的收益/权重序列 ─→ attribution（事后诊断，不反向影响前面任何环节）
 
 backtest = 对以上函数的可选参考组合
 ```

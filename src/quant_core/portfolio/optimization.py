@@ -49,11 +49,20 @@ entry.
 
 ``minimum_variance_weights``, ``mean_variance_weights``,
 ``maximum_sharpe_weights`` and ``tracking_error_weights`` all accept the
-same optional ``group_membership``/``group_bounds`` (per-group exposure
-bounds) and ``previous_weights``/``turnover_limit`` (one-way turnover cap,
-``sum(|w - previous_weights|) / 2`` -- the same convention as
-:func:`quant_core.evaluation.performance.turnover`) keyword pairs, each
-member of a pair required together. ``risk_budget_weights`` does not: its
+same optional ``group_membership``/``group_bounds`` (per-group categorical
+exposure bounds, e.g. industry membership), ``exposure_matrix``/
+``exposure_bounds`` (continuous per-factor exposure bounds, e.g. beta or a
+style-factor loading), and ``previous_weights``/``turnover_limit``
+(one-way turnover cap, ``sum(|w - previous_weights|) / 2`` -- the same
+convention as :func:`quant_core.evaluation.performance.turnover`) keyword
+pairs, each member of a pair required together, plus a standalone
+``max_weights`` (per-asset liquidity/ADV cap on ``|w|``, e.g. from
+:func:`quant_core.execution.liquidity.max_participation_weights`), which
+has no paired counterpart. ``mean_variance_weights``
+additionally accepts ``turnover_penalty``, a soft cost-in-the-objective
+alternative (or complement) to the hard ``turnover_limit`` cap, which only
+requires ``previous_weights`` alongside it, not ``turnover_limit``.
+``risk_budget_weights`` does not accept any of these: its
 cyclical-coordinate-descent solver has no general mechanism for extra
 linear constraints the way a QP solver does.
 """
@@ -85,15 +94,30 @@ def _extra_constraints(
     group_bounds: dict[object, tuple[float, float]] | None,
     previous_weights: np.ndarray | None,
     turnover_limit: float | None,
+    exposure_matrix: np.ndarray | None = None,
+    exposure_bounds: dict[int, tuple[float, float]] | None = None,
+    max_weights: np.ndarray | None = None,
 ) -> list:
-    """Build optional group-exposure and turnover cvxpy constraints shared
-    across the QP-based optimizers. ``w`` is the weight-like cvxpy
-    expression being constrained and ``scale`` is either the Python float
-    ``1.0`` (direct-weight solvers) or a cvxpy scalar Variable (the ``k``
+    """Build optional group-exposure, continuous-factor-exposure,
+    turnover, and per-asset liquidity cvxpy constraints shared across the
+    QP-based optimizers. ``w`` is the weight-like cvxpy expression being
+    constrained and ``scale`` is either the Python float ``1.0``
+    (direct-weight solvers) or a cvxpy scalar Variable (the ``k``
     normalizer in :func:`maximum_sharpe_weights`'s ``w = y / k``
-    reparametrization) -- ``scale`` keeps every bound linear (e.g.
-    ``lo * scale <= mask @ w``) instead of needing ``w`` already
-    normalized, which is not available before the solve.
+    reparametrization) -- ``scale`` keeps every bound linear (e.g. ``lo *
+    scale <= mask @ w``) instead of needing ``w`` already normalized,
+    which is not available before the solve.
+
+    ``group_membership``/``group_bounds`` are for categorical exposure
+    (industry membership: each asset in exactly one group).
+    ``exposure_matrix``/``exposure_bounds`` are for continuous exposure
+    (beta, a style factor loading: every asset has a numeric loading, not
+    a 0/1 membership) -- same constraint mechanism
+    (``lo * scale <= column @ w <= hi * scale``), different input shape.
+    ``max_weights`` is a per-asset liquidity cap on ``|w|`` (e.g. from
+    :func:`quant_core.execution.liquidity.max_participation_weights`) --
+    unlike the other three, it is a single array, not a paired
+    lo/hi-with-a-mapping input, so it has no "given together" validation.
     """
     constraints: list = []
 
@@ -106,9 +130,24 @@ def _extra_constraints(
         for group_id, (lo, hi) in group_bounds.items():
             mask = (membership == group_id).astype(float)
             if not mask.any():
-                raise ValueError(f"group_bounds has group {group_id!r} not present in group_membership")
+                raise ValueError(
+                    f"group_bounds has group {group_id!r} not present in group_membership"
+                )
             constraints.append(mask @ w >= lo * scale)
             constraints.append(mask @ w <= hi * scale)
+
+    if (exposure_matrix is None) != (exposure_bounds is None):
+        raise ValueError("exposure_matrix and exposure_bounds must be given together")
+    if exposure_matrix is not None and exposure_bounds is not None:
+        exposures = np.asarray(exposure_matrix, dtype=float)
+        if exposures.shape[0] != n:
+            raise ValueError(f"exposure_matrix shape {exposures.shape} does not have {n} rows")
+        for factor_idx, (lo, hi) in exposure_bounds.items():
+            if not 0 <= factor_idx < exposures.shape[1]:
+                raise ValueError(f"exposure_bounds has factor index {factor_idx} out of range")
+            column = exposures[:, factor_idx]
+            constraints.append(column @ w >= lo * scale)
+            constraints.append(column @ w <= hi * scale)
 
     if (previous_weights is None) != (turnover_limit is None):
         raise ValueError("previous_weights and turnover_limit must be given together")
@@ -117,6 +156,14 @@ def _extra_constraints(
         if prev.shape != (n,):
             raise ValueError(f"previous_weights shape {prev.shape} does not match ({n},)")
         constraints.append(cp.sum(cp.abs(w - prev * scale)) <= 2.0 * turnover_limit * scale)
+
+    if max_weights is not None:
+        caps = np.asarray(max_weights, dtype=float)
+        if caps.shape != (n,):
+            raise ValueError(f"max_weights shape {caps.shape} does not match ({n},)")
+        if (caps < 0).any():
+            raise ValueError("max_weights entries must be non-negative")
+        constraints.append(cp.abs(w) <= caps * scale)
 
     return constraints
 
@@ -127,15 +174,22 @@ def minimum_variance_weights(
     weight_bounds: tuple[float, float] = (0.0, 1.0),
     group_membership: np.ndarray | None = None,
     group_bounds: dict[object, tuple[float, float]] | None = None,
+    exposure_matrix: np.ndarray | None = None,
+    exposure_bounds: dict[int, tuple[float, float]] | None = None,
     previous_weights: np.ndarray | None = None,
     turnover_limit: float | None = None,
+    max_weights: np.ndarray | None = None,
 ) -> OptimizationResult:
     """Long-only (by default) minimum-variance weights.
 
     Solves ``minimize w'Sigma*w subject to sum(w) = 1, weight_bounds[0] <=
     w <= weight_bounds[1]`` as a convex QP via cvxpy (the ``solver``
-    extra), plus optional group-exposure and turnover constraints -- see
-    the module docstring.
+    extra), plus optional group-exposure, continuous-factor-exposure
+    (e.g. beta/style, via ``exposure_matrix``/``exposure_bounds``),
+    turnover, and per-asset liquidity (``max_weights``) constraints -- see
+    the module docstring. Passing ``weight_bounds`` with a negative lower
+    bound (e.g. ``(-1.0, 1.0)``) is how a long-short portfolio is
+    expressed; nothing else changes.
 
     Raises
     ------
@@ -158,9 +212,17 @@ def minimum_variance_weights(
     risk = cp.quad_form(w, cp.psd_wrap(sigma))
     constraints = [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]]
     constraints += _extra_constraints(
-        cp, w, 1.0, n,
-        group_membership=group_membership, group_bounds=group_bounds,
-        previous_weights=previous_weights, turnover_limit=turnover_limit,
+        cp,
+        w,
+        1.0,
+        n,
+        group_membership=group_membership,
+        group_bounds=group_bounds,
+        exposure_matrix=exposure_matrix,
+        exposure_bounds=exposure_bounds,
+        previous_weights=previous_weights,
+        turnover_limit=turnover_limit,
+        max_weights=max_weights,
     )
     problem = cp.Problem(cp.Minimize(risk), constraints)
     problem.solve()
@@ -184,15 +246,32 @@ def mean_variance_weights(
     weight_bounds: tuple[float, float] = (0.0, 1.0),
     group_membership: np.ndarray | None = None,
     group_bounds: dict[object, tuple[float, float]] | None = None,
+    exposure_matrix: np.ndarray | None = None,
+    exposure_bounds: dict[int, tuple[float, float]] | None = None,
     previous_weights: np.ndarray | None = None,
     turnover_limit: float | None = None,
+    turnover_penalty: float | None = None,
+    max_weights: np.ndarray | None = None,
 ) -> OptimizationResult:
     """Long-only (by default) mean-variance weights.
 
-    Solves ``maximize w'mu - 0.5*risk_aversion*w'Sigma*w subject to
-    sum(w) = 1, weight_bounds[0] <= w <= weight_bounds[1]`` as a convex QP
-    via cvxpy (the ``solver`` extra), plus optional group-exposure and
-    turnover constraints -- see the module docstring.
+    Solves ``maximize w'mu - 0.5*risk_aversion*w'Sigma*w -
+    turnover_penalty*sum(|w-previous_weights|)/2 subject to sum(w) = 1,
+    weight_bounds[0] <= w <= weight_bounds[1]`` as a convex QP via cvxpy
+    (the ``solver`` extra), plus optional group-exposure,
+    continuous-factor-exposure, and turnover constraints -- see the
+    module docstring. Passing ``weight_bounds`` with a negative lower
+    bound is how a long-short portfolio is expressed.
+
+    ``turnover_penalty`` (requires ``previous_weights``) makes this
+    optimizer cost-*aware*: turnover is traded off against expected
+    return and risk directly in the objective, as an additional
+    linear-in-turnover cost term, rather than only hard-capped via
+    ``turnover_limit`` (which can still be combined with a penalty to cap
+    the worst case while still preferring lower turnover within it).
+    ``turnover_penalty`` has no default -- like a trading cost rate, it
+    is a business/market-microstructure input, not something this module
+    can pick for every caller.
 
     ``risk_aversion`` has no default: it is a risk-preference choice, not
     a numerically-neutral constant (docs/versioning.md section 7) -- the
@@ -223,12 +302,32 @@ def mean_variance_weights(
 
     w = cp.Variable(n)
     risk = cp.quad_form(w, cp.psd_wrap(sigma))
-    objective = cp.Maximize(w @ mu - 0.5 * risk_aversion * risk)
+    utility = w @ mu - 0.5 * risk_aversion * risk
+    if turnover_penalty is not None:
+        if previous_weights is None:
+            raise ValueError("turnover_penalty requires previous_weights to be given")
+        prev = np.asarray(previous_weights, dtype=float)
+        if prev.shape != (n,):
+            raise ValueError(f"previous_weights shape {prev.shape} does not match ({n},)")
+        utility = utility - turnover_penalty * cp.sum(cp.abs(w - prev)) / 2.0
+    objective = cp.Maximize(utility)
     constraints = [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]]
     constraints += _extra_constraints(
-        cp, w, 1.0, n,
-        group_membership=group_membership, group_bounds=group_bounds,
-        previous_weights=previous_weights, turnover_limit=turnover_limit,
+        cp,
+        w,
+        1.0,
+        n,
+        group_membership=group_membership,
+        group_bounds=group_bounds,
+        exposure_matrix=exposure_matrix,
+        exposure_bounds=exposure_bounds,
+        # previous_weights is meaningful here even without turnover_limit
+        # (turnover_penalty uses it directly, above) -- only forward it to
+        # the shared helper's strict pairing check when turnover_limit is
+        # actually being used as a hard constraint too.
+        previous_weights=previous_weights if turnover_limit is not None else None,
+        turnover_limit=turnover_limit,
+        max_weights=max_weights,
     )
     problem = cp.Problem(objective, constraints)
     problem.solve()
@@ -252,8 +351,11 @@ def maximum_sharpe_weights(
     weight_bounds: tuple[float, float] = (0.0, 1.0),
     group_membership: np.ndarray | None = None,
     group_bounds: dict[object, tuple[float, float]] | None = None,
+    exposure_matrix: np.ndarray | None = None,
+    exposure_bounds: dict[int, tuple[float, float]] | None = None,
     previous_weights: np.ndarray | None = None,
     turnover_limit: float | None = None,
+    max_weights: np.ndarray | None = None,
 ) -> OptimizationResult:
     """Long-only (by default) maximum-Sharpe-ratio (tangency) weights.
 
@@ -306,13 +408,25 @@ def maximum_sharpe_weights(
         k >= 1e-9,
     ]
     constraints += _extra_constraints(
-        cp, y, k, n,
-        group_membership=group_membership, group_bounds=group_bounds,
-        previous_weights=previous_weights, turnover_limit=turnover_limit,
+        cp,
+        y,
+        k,
+        n,
+        group_membership=group_membership,
+        group_bounds=group_bounds,
+        exposure_matrix=exposure_matrix,
+        exposure_bounds=exposure_bounds,
+        previous_weights=previous_weights,
+        turnover_limit=turnover_limit,
+        max_weights=max_weights,
     )
     problem = cp.Problem(cp.Maximize((mu - risk_free) @ y), constraints)
     problem.solve()
-    if problem.status not in ("optimal", "optimal_inaccurate") or y.value is None or k.value is None:
+    if (
+        problem.status not in ("optimal", "optimal_inaccurate")
+        or y.value is None
+        or k.value is None
+    ):
         raise InfeasibleError(f"maximum_sharpe_weights: solver status {problem.status!r}")
 
     k_value = float(k.value)
@@ -342,6 +456,9 @@ def tracking_error_weights(
     group_bounds: dict[object, tuple[float, float]] | None = None,
     previous_weights: np.ndarray | None = None,
     turnover_limit: float | None = None,
+    exposure_matrix: np.ndarray | None = None,
+    exposure_bounds: dict[int, tuple[float, float]] | None = None,
+    max_weights: np.ndarray | None = None,
 ) -> OptimizationResult:
     """Long-only (by default) tracking-error-aware weights: mean-variance
     optimization applied to the *active* weight ``w - benchmark_weights``
@@ -352,6 +469,10 @@ def tracking_error_weights(
     Because ``sum(benchmark_weights)`` is required to be ``1``, ``sum(w) =
     1`` already implies ``sum(w - b) = 0`` -- the standard active-weight
     constraint -- without needing a separate one.
+
+    ``exposure_matrix``/``exposure_bounds`` and ``max_weights`` apply to
+    the absolute weights ``w`` (not the active weights ``w - b``); see
+    :func:`minimum_variance_weights`.
 
     ``risk_aversion`` has no default, for the same reason as
     :func:`mean_variance_weights`'s.
@@ -374,7 +495,9 @@ def tracking_error_weights(
             f"expected_returns shape {mu.shape} does not match covariance {sigma.shape}"
         )
     if b.shape != (sigma.shape[0],):
-        raise ValueError(f"benchmark_weights shape {b.shape} does not match covariance {sigma.shape}")
+        raise ValueError(
+            f"benchmark_weights shape {b.shape} does not match covariance {sigma.shape}"
+        )
     if not np.isclose(b.sum(), 1.0, atol=1e-6):
         raise ValueError(f"benchmark_weights must sum to 1.0, got {b.sum()}")
     n = sigma.shape[0]
@@ -391,9 +514,17 @@ def tracking_error_weights(
     objective = cp.Maximize(active @ mu - 0.5 * risk_aversion * risk)
     constraints = [cp.sum(w) == 1, w >= weight_bounds[0], w <= weight_bounds[1]]
     constraints += _extra_constraints(
-        cp, w, 1.0, n,
-        group_membership=group_membership, group_bounds=group_bounds,
-        previous_weights=previous_weights, turnover_limit=turnover_limit,
+        cp,
+        w,
+        1.0,
+        n,
+        group_membership=group_membership,
+        group_bounds=group_bounds,
+        previous_weights=previous_weights,
+        turnover_limit=turnover_limit,
+        exposure_matrix=exposure_matrix,
+        exposure_bounds=exposure_bounds,
+        max_weights=max_weights,
     )
     problem = cp.Problem(objective, constraints)
     problem.solve()

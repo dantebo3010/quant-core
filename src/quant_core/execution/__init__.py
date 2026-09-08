@@ -14,6 +14,7 @@ from quant_core.execution.cost import (
     turnover_cost,
 )
 from quant_core.execution.fills import fill_at_price, participation_fill
+from quant_core.execution.liquidity import max_participation_weights
 from quant_core.execution.sizing import (
     filter_minimum_notional,
     round_lots,
@@ -26,6 +27,7 @@ __all__ = [
     "estimate_capacity",
     "fill_at_price",
     "filter_minimum_notional",
+    "max_participation_weights",
     "participation_fill",
     "participation_impact",
     "participation_impact_series",

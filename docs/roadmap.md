@@ -2,14 +2,28 @@
 
 路线图按组件价值推进，不建设平台基础设施。
 
-**状态（B18 完成）**：11 个候选模块目录全部建立并有公开函数（`timeseries`/`indicators`/
+**状态（B19 完成）**：11 个候选模块目录全部建立并有公开函数（`timeseries`/`indicators`/
 `factors`/`evaluation`/`risk`/`portfolio`/`execution`/`signals`/`accounting`/`market_rules`/
-`backtest`），对应 B0–B18 共 18 个以上批次，见 [CHANGELOG.md](../CHANGELOG.md)。**重要限定**：
+`backtest`），另加 B19 新建的 `attribution`，对应 B0–B19 共 19 个以上批次，见
+[CHANGELOG.md](../CHANGELOG.md)。**重要限定**：
 `signals`、`accounting`、`market_rules`、`backtest` 四个模块是在 ADR-0004/ADR-0006 通常要求的
 "两个真实消费者"证据**没有齐备**的情况下建的——用户在 2026-09-08 明确要求跳过这道门槛
 （"我自己拍板写出来"），这是记录在案的显式例外，不是准入规则被悄悄放弃；每个模块自己的
 `__init__.py` 文档字符串和 CHANGELOG Batch 18 条目都重复了这一点，任何一个函数被真实消费者
-使用后行为不匹配，都应该被视为预期中的、需要回来修的开放问题，而不是回归。
+使用后行为不匹配，都应该被视为预期中的、需要回来修的开放问题，而不是回归。`attribution`
+不在此例外范围内——两个函数都是 Tier 1（确定型公式，`analysis_v2/backtesting/attribution.py`
+直接可用作独立 oracle 并已做差分验证），按 ADR-0006 正常准入。
+
+B19 补上了用户在同一轮对话里另行提出、当时未处理的策略基础设施缺口：`timeseries.calendar`/
+`timeseries.universe`（session 位移、PIT 动态成分股、拆分/分红后复权、退市收益假设）、
+`signals.alpha`（`AlphaOutput` 契约 + `combine_alpha_outputs`）、
+`portfolio.expected_returns`（历史均值、EWMA、Black-Litterman 后验）、`portfolio.scoring`
+（`rank_weights`/`zscore_weights`/`softmax_weights`——三个明确命名的口径，不是含糊的单一
+`score_weights` 默认公式，用户对此有明确要求）、`portfolio.hrp`（层次风险平价，已与 scipy
+差分验证）、`portfolio.scaling`（波动率目标缩放）、`portfolio.optimization` 的
+`exposure_matrix`/`exposure_bounds`/`max_weights`/`turnover_penalty` 扩展（连续因子暴露、
+流动性/ADV 约束、成本感知优化）、`execution.liquidity`（ADV 参与率上限公式）。详见
+CHANGELOG.md Batch 19 条目。
 
 Phase 1/2 完成情况见前一版说明（`risk`/`portfolio` 的全部函数、`evaluation` 的
 `permutation_test_mean`）。Phase 3 的 `execution` 目标到交易与参考成交函数已完成；`accounting`

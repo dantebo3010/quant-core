@@ -2,6 +2,107 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 19 — PIT universe/calendar, AlphaOutput contract, expected-returns/score-to-weight family, cost-aware and long-short optimization, liquidity/ADV constraints, HRP, volatility targeting, attribution
+
+Follows up on the broader strategy-infrastructure scope Batch 18 explicitly
+deferred ("point-in-time universes, an Alpha/Insight output contract,
+expected-returns estimators, cost-aware/long-short portfolio optimization,
+attribution"), raised by the user as an unsolicited strategic gap analysis
+against a P0/P1/P2 priority list. The user's final instruction was to
+implement every item from that list not yet touched, with no further
+prioritization needed, keeping the already-completed `hold_signal`/
+`debounce_signal` conflict-resolution rules from Batch 18 unchanged.
+
+**`quant_core.timeseries`** (new): `calendar.shift_sessions` (shift a date
+by N trading sessions against a caller-supplied session calendar via
+`np.searchsorted`; raises rather than silently clamping on an
+out-of-calendar date or shift) and `universe.dynamic_universe_mask`/
+`adjust_for_splits`/`adjust_for_dividends`/`delisting_return` (point-in-time
+membership, backward corporate-action price adjustment, and an explicit,
+no-default delisting-return assumption rather than silently zeroing a
+delisted symbol's final-period return).
+
+**`quant_core.signals.alpha`** (new): `AlphaOutput` (new frozen dataclass in
+`_results.py` -- LEAN Algorithm Framework style: score, direction, horizon,
+confidence, known_at, valid_until) and `combine_alpha_outputs`
+(confidence-weighted score averaging). A Tier 2 exception under the same
+Batch 18 user-directed admission as the rest of `quant_core.signals` -- the
+weighting convention is a business choice.
+
+**`quant_core.portfolio.expected_returns`** (new): `historical_mean_return`,
+`ewma_expected_return`, `black_litterman_posterior` (standard closed-form
+posterior, verified against the textbook matrix identity and the
+no-views-reduces-to-prior degenerate case). `periods_per_year`/`halflife`/
+`tau`/`views_uncertainty` all have no default (docs/versioning.md section 7).
+
+**`quant_core.portfolio.scoring`** (new): `rank_weights`, `zscore_weights`,
+`softmax_weights` -- three explicitly named score-to-weight conventions,
+*not* one vague `score_weights` default, directly per the user's explicit
+warning against providing an ambiguous single formula.
+
+**`quant_core.portfolio.hrp`** (new): `hierarchical_risk_parity_weights`
+(Lopez de Prado 2016) -- pure-NumPy single-linkage clustering (no scipy
+runtime dependency, so it stays usable without the `solver`/`oracle`
+extras) plus quasi-diagonalization and top-down recursive bisection.
+Differential-tested against `scipy.cluster.hierarchy`'s single-linkage +
+dendrogram leaf order across randomized cases; identical every time.
+
+**`quant_core.portfolio.scaling`** (new): `volatility_target_weights` --
+post-hoc uniform leverage/de-leverage of an already-solved weight vector to
+hit a volatility target, without re-solving; raises rather than silently
+producing infinite leverage from exactly-zero current volatility.
+
+**`quant_core.portfolio.optimization`** (extended): `minimum_variance_weights`,
+`mean_variance_weights`, `maximum_sharpe_weights`, and
+`tracking_error_weights` all gained `exposure_matrix`/`exposure_bounds`
+(continuous per-factor exposure bounds -- beta, style loadings -- via the
+same `_extra_constraints` mechanism as `group_membership`/`turnover_limit`)
+and `max_weights` (a per-asset liquidity/ADV cap on `|w|`, standalone since
+it has no paired counterpart). `mean_variance_weights` additionally gained
+`turnover_penalty` (a soft cost-in-the-objective alternative/complement to
+the hard `turnover_limit` cap, requiring only `previous_weights` alongside
+it) -- this is the "cost-aware optimization" item from the user's list.
+Long-short was already expressible via a negative `weight_bounds` lower
+bound (Batch 17); this batch's docstrings call that out explicitly rather
+than adding a redundant separate flag.
+
+**`quant_core.execution.liquidity`** (new): `max_participation_weights` --
+per-asset weight cap implied by a participation-rate budget
+(`max_participation * adv / aum`), feeding directly into the optimizers'
+new `max_weights` parameter. `max_participation` has no default.
+
+**`quant_core.attribution`** (new package): `brinson.brinson_attribution`
+(Brinson-Hood-Beebower allocation/selection/interaction decomposition) and
+`factor.factor_return_attribution` (time-series OLS factor-return
+attribution, solved via `np.linalg.lstsq` rather than a statsmodels
+dependency -- the same treatment already given to
+`evaluation.benchmark.alpha_beta`). Both Tier 1 under ADR-0006: deterministic
+formulas ported from `analysis_v2/backtesting/attribution.py` and
+differential-tested against it directly (not a Tier 2 exception like
+signals/accounting/market_rules/backtest -- an independent oracle already
+existed). `factor_return_attribution` does not reproduce the source's
+`_MIN_OBS_FOR_REGRESSION=20` threshold or its all-zero-on-failure fallback
+(docs/versioning.md section 7); an underdetermined regression raises
+instead.
+
+Added 17 new public functions to `docs/migration/catalog.yaml` (222 entries
+total; `minimum_variance_weights`/`mean_variance_weights`/
+`maximum_sharpe_weights`/`tracking_error_weights`'s existing entries'
+notes updated in place for their new parameters, not re-counted as new
+entries). 1345 unit/property/golden tests (was 1257), 325 differential
+tests (was 304, +6 for the new attribution oracle comparisons), all green.
+`ruff`/`mypy` clean.
+
+**What this batch does not do**: it does not implement a full multi-strategy
+capital-allocation module or a separate benchmark-relative "active risk"
+function beyond what `tracking_error_weights`/`risk.exposure.tracking_error`
+already provide (assessed as already covered, not duplicated); it does not
+add new capacity or stability/robustness-diagnostics functions beyond the
+existing `execution.cost.estimate_capacity` and
+`evaluation.significance`/`evaluation.resampling` (same reasoning); and it
+does not touch `hold_signal`/`debounce_signal`'s conflict-resolution rules,
+per the user's explicit instruction to keep Batch 18's version as-is.
+
 ### Batch 18 — signals, market_rules, accounting, backtest: all 11 candidate module directories now have public functions
 
 Before this batch, 4 of the 11 module directories docs/architecture.md's

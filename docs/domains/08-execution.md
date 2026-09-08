@@ -1,7 +1,8 @@
 # Execution：`quant_core.execution`
 
 > 状态：三层均已实现——成本/冲击（B14，`execution.cost`）、目标到交易算术（B17，
-> `execution.sizing`）、参考成交（B17，`execution.fills`，见该小节标注的收窄范围）。权威以
+> `execution.sizing`）、参考成交（B17，`execution.fills`，见该小节标注的收窄范围）；B19 新增
+> 流动性/ADV（`execution.liquidity.max_participation_weights`，见下方小节）。权威以
 > [`migration/catalog.yaml`](../migration/catalog.yaml) 为准；详见[领域实现调研](../research/domain-implementation-survey.md#8-execution)。
 
 ## 定义
@@ -47,6 +48,16 @@ participation_fill(quantity, bar_volume, *, participation_rate)  # 同样收窄�
 ```
 
 这些函数返回显式 fill 值，不提交订单，也不等待市场事件。
+
+### 流动性/ADV（已实现，`execution.liquidity`，B19）
+
+```python
+max_participation_weights(adv, aum, *, max_participation)
+```
+
+把参与率预算（"单日最多交易某资产 ADV 的百分之几"）转成每资产组合权重上限，直接喂给
+`portfolio.optimization` 各 QP 求解函数新增的 `max_weights` 参数。`max_participation` 无默认值——
+这是流动性风险容忍度的业务选择，不是数值中性常量。
 
 ## 与其他模块的边界
 

@@ -1575,7 +1575,9 @@
     SLSQP-based _mvo_solve (called with mu=0) was tested as a candidate oracle and found to silently
     under-converge on realistic daily-return covariance scales (reports converged=True after 1 iteration
     with weights still at the x0 guess) -- not independently trustworthy. Verified instead against the
-    closed-form analytic minimum-variance solution in tests/unit and tests/property.
+    closed-form analytic minimum-variance solution in tests/unit and tests/property. B19 added exposure_matrix/exposure_bounds
+    (continuous per-factor exposure bounds) and max_weights (per-asset liquidity/ADV cap on |w|, from
+    execution.liquidity.max_participation_weights) -- same _extra_constraints mechanism as group_membership/turnover_limit.
 - api: quant_core.portfolio.optimization.mean_variance_weights
   batch: B17
   source:
@@ -1588,7 +1590,9 @@
     (SLSQP) was tested as a candidate oracle and found to land on a materially suboptimal corner relative
     to the cvxpy solution on the same covariance/expected-returns inputs, despite reporting convergence --
     see minimum_variance_weights's note and optimization.py's module docstring for the full finding. risk_aversion
-    has no default (docs/versioning.md section 7), unlike the source's risk_aversion=1.0.
+    has no default (docs/versioning.md section 7), unlike the source's risk_aversion=1.0. B19 added exposure_matrix/exposure_bounds,
+    max_weights (see minimum_variance_weights's note), and turnover_penalty (a soft cost-in-the-objective
+    alternative/complement to turnover_limit, requiring only previous_weights alongside it).
 - api: quant_core.portfolio.optimization.risk_budget_weights
   batch: B17
   source:
@@ -1613,7 +1617,8 @@
   note: New code, not a port -- analysis_v2 has no maximum-Sharpe function. Solved via the Cornuejols & Tutuncu
     (2007) SOCP change-of-variables reformulation (cvxpy, the 'solver' extra). Verified against the closed-form
     unconstrained tangency-portfolio solution (Sigma^-1(mu-rf), normalized) in tests/unit when bounds are wide
-    enough not to bind.
+    enough not to bind. B19 added exposure_matrix/exposure_bounds and max_weights (see minimum_variance_weights's
+    note).
 - api: quant_core.portfolio.optimization.tracking_error_weights
   batch: B17
   source: []
@@ -1623,7 +1628,8 @@
   status: migrated
   note: New code, not a port -- mean-variance optimization applied to the active weight (w - benchmark_weights)
     instead of w directly. Shares mean_variance_weights' cvxpy QP machinery and its no-default risk_aversion
-    rationale.
+    rationale. B19 added exposure_matrix/exposure_bounds and max_weights (see minimum_variance_weights's
+    note); both apply to the absolute weight w, not the active weight w - benchmark_weights.
 - api: quant_core.portfolio.diagnostics.validate_weights
   batch: B17
   source: []
@@ -2024,3 +2030,176 @@
   consumers: []
   status: migrated
   note: New code. Raises on an index mismatch rather than silently dropping unmatched points.
+- api: quant_core.timeseries.calendar.shift_sessions
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Shifts each date by a signed number of trading sessions against a caller-supplied session
+    calendar (np.searchsorted-based); raises on a date not itself a session or on a shift landing outside
+    the calendar's range, rather than silently clamping or extrapolating.
+- api: quant_core.timeseries.universe.dynamic_universe_mask
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Point-in-time membership mask over a (date, symbol) panel from explicit entry/exit date
+    ranges; a symbol with no recorded exit stays a member through the panel's last date.
+- api: quant_core.timeseries.universe.adjust_for_splits
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Backward split adjustment -- divides every price strictly before an ex-date by that date's
+    cumulative split ratio; verified by the identity that adjusted-price * adjusted-quantity is invariant
+    across a split in tests/property.
+- api: quant_core.timeseries.universe.adjust_for_dividends
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Backward dividend adjustment -- multiplies every price strictly before an ex-date by (1
+    - dividend / reference_price), compounded across all applicable ex-dates.
+- api: quant_core.timeseries.universe.delisting_return
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Applies a caller-supplied delisting-return assumption on a symbol's last held date rather
+    than silently treating a delisting as a zero-return event; the assumption itself (e.g. -1.0 for total
+    loss, or a recovery-rate estimate) has no default (docs/versioning.md section 7).
+- api: quant_core.signals.alpha.combine_alpha_outputs
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Confidence-weighted average of AlphaOutput.score across a list of predictions (LEAN Algorithm
+    Framework style); a Tier 2 exception under the same Batch 18 user-directed admission as the rest of
+    quant_core.signals -- the weighting convention is a business choice, not a unique formula.
+- api: quant_core.portfolio.expected_returns.historical_mean_return
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Annualized simple historical mean return per asset (mean(returns) * periods_per_year);
+    periods_per_year has no default (docs/versioning.md section 7).
+- api: quant_core.portfolio.expected_returns.ewma_expected_return
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Annualized exponentially-weighted mean return per asset; halflife and periods_per_year
+    both have no default.
+- api: quant_core.portfolio.expected_returns.black_litterman_posterior
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Standard closed-form Black-Litterman posterior (mu_bl = [(tau*Sigma)^-1 + P'*Omega^-1*P]^-1
+    @ [(tau*Sigma)^-1 @ pi + P'*Omega^-1 @ Q], pi = risk_aversion * Sigma @ market_weights); tau/views_uncertainty
+    have no default -- both are subjective-confidence business inputs, not numerically-neutral constants.
+    Verified against the textbook formula (matrix identity) and the no-views-reduces-to-prior degenerate
+    case in tests/unit.
+- api: quant_core.portfolio.scoring.rank_weights
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Cross-sectional rank-based score-to-weight conversion, explicitly one of several named
+    alternatives (see module docstring) rather than a single vague "score_weights" default -- the user's
+    strategic-analysis message explicitly warned against providing one ambiguous default formula.
+- api: quant_core.portfolio.scoring.zscore_weights
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Cross-sectional z-score-based score-to-weight conversion; see rank_weights's note on why
+    this is one of several named alternatives, not a single default.
+- api: quant_core.portfolio.scoring.softmax_weights
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Softmax score-to-weight conversion with an explicit temperature parameter (no default --
+    a business risk-preference choice); see rank_weights's note.
+- api: quant_core.portfolio.hrp.hierarchical_risk_parity_weights
+  batch: B19
+  source: []
+  oracle: scipy
+  oracle_tests:
+  - tests/differential/portfolio/test_hrp_vs_scipy.py
+  consumers: []
+  status: migrated
+  note: New code. Hierarchical Risk Parity (Lopez de Prado 2016) -- pure-NumPy single-linkage clustering
+    (no scipy runtime dependency, kept usable without the 'solver'/'oracle' extras) plus quasi-diagonalization
+    and top-down recursive bisection. The clustering order is differential-tested against scipy.cluster.hierarchy's
+    single-linkage + dendrogram leaf order and found identical across randomized cases.
+- api: quant_core.portfolio.scaling.volatility_target_weights
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Post-hoc uniform leverage/de-leverage of an already-solved weight vector to hit a volatility
+    target, without re-solving the underlying optimization; raises rather than silently producing infinite
+    leverage when current volatility is exactly zero.
+- api: quant_core.execution.liquidity.max_participation_weights
+  batch: B19
+  source: []
+  oracle: none
+  oracle_tests: []
+  consumers: []
+  status: migrated
+  note: New code. Per-asset weight cap implied by a participation-rate budget (max_participation * adv /
+    aum), feeding directly into portfolio.optimization's max_weights parameter; max_participation has no
+    default (a liquidity-risk-tolerance choice, docs/versioning.md section 7).
+- api: quant_core.attribution.brinson.brinson_attribution
+  batch: B19
+  source:
+  - analysis_v2/analysis_v2/backtesting/attribution.py::brinson_attribution
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/attribution/test_brinson_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Brinson-Hood-Beebower attribution decomposition (allocation/selection/interaction effects) over already-aligned
+    numpy arrays, rather than the source's pandas DataFrame date/column intersection-and-alignment. Verified
+    identical to the source across randomized cases.
+- api: quant_core.attribution.factor.factor_return_attribution
+  batch: B19
+  source:
+  - analysis_v2/analysis_v2/backtesting/attribution.py::factor_attribution
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/attribution/test_factor_vs_analysis_v2.py
+  consumers: []
+  status: migrated
+  note: Time-series OLS factor-return attribution, solved via np.linalg.lstsq rather than a statsmodels dependency
+    (matching the treatment already given to evaluation.benchmark.alpha_beta). The source's _MIN_OBS_FOR_REGRESSION=20
+    threshold and all-zero-on-failure fallback are not reproduced (docs/versioning.md section 7) -- an underdetermined
+    regression raises here instead.

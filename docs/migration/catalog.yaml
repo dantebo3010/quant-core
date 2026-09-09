@@ -296,7 +296,8 @@
   golden:
   - evaluation.ann_ret_arith
   - evaluation.ann_ret_geo
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.evaluation.performance.annualized_volatility
   batch: B2
@@ -323,7 +324,8 @@
   golden:
   - evaluation.sharpe_arith
   - evaluation.sharpe_geo
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.evaluation.performance.sortino_ratio
   batch: B2
@@ -365,7 +367,8 @@
   golden:
   - evaluation.mdd_arith
   - evaluation.mdd_geo
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.evaluation.performance.calmar_ratio
   batch: B2
@@ -568,7 +571,8 @@
   - tests/differential/evaluation/test_splitting_vs_analysis_v2.py
   golden:
   - evaluation.walk_forward_split
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.evaluation.splitting.purged_kfold_split
   batch: B13
@@ -665,7 +669,8 @@
   - tests/differential/factors/test_vs_analysis_v2.py
   golden:
   - factors.cross_rank
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.factors.cross_section.cross_zscore
   batch: B1
@@ -679,7 +684,8 @@
   - tests/differential/factors/test_vs_analysis_v2.py
   golden:
   - factors.cross_zscore
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.factors.cross_section.winsorize
   batch: B1
@@ -1101,7 +1107,8 @@
   - tests/differential/indicators/test_vs_analysis_v2.py
   golden:
   - indicators.ma
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
 - api: quant_core.indicators.moving.sma
   batch: B5
@@ -2096,7 +2103,10 @@
   consumers: []
   status: migrated
   note: New code -- lot-size rounding with three explicit methods (toward_zero default, nearest, away_from_zero),
-    hand-computed samples in tests/unit.
+    hand-computed samples in tests/unit. investment-platform's research/01_stock_reversal_tplus1 does
+    consume this, but through the quant_core.market_rules.sizing.round_to_lot alias rather than this
+    module path, so check C's import grep structurally cannot see it -- `consumers` stays [] rather than
+    carrying a claim the checker would have to be told to believe.
 - api: quant_core.execution.sizing.filter_minimum_notional
   batch: B17
   source: []
@@ -2184,7 +2194,8 @@
   oracle_tests: []
   golden:
   - signals.threshold_signal
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Boundary values are non-strict (0 at exact threshold); nan_policy supports 'propagate'/'raise'
     only, not this package's usual 'omit' third option, since dropping rows would break index alignment for
@@ -2197,7 +2208,8 @@
   golden:
   - signals.top_k_signal_long
   - signals.top_k_signal_short
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. ties='first' default (not this package's usual 'average') so the k-count guarantee holds;
     see the function's own docstring for why 'average' cannot guarantee exactly k members.
@@ -2219,7 +2231,8 @@
   golden:
   - signals.hold_signal_exit_priority
   - signals.hold_signal_periods
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Picks one convention among several documented-as-ambiguous choices (docs/domains/04-signals.md)
     -- hold forever when neither exits nor periods given, reentry-while-held is a no-op, exit takes priority
@@ -2256,7 +2269,8 @@
   golden:
   - market_rules.is_buyable
   - market_rules.tolerance_band
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: 'Verified exactly (hand-picked and randomized cases) against _exit_tradable(bar, side="short"). A third
     oracle ADR-0005 names, jk2bt, is a public but currently-empty repository (confirmed directly). analysis_v2''s
@@ -2271,7 +2285,8 @@
   - tests/differential/market_rules/test_tradability_vs_short_alpha_admission.py
   golden:
   - market_rules.is_sellable
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: Verified exactly against _exit_tradable(bar, side="long"). See is_buyable's note for the jk2bt and
     analysis_v2 comparability gaps.
@@ -2303,7 +2318,8 @@
   oracle_tests: []
   golden:
   - market_rules.sellable_quantity
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Sums lot quantities whose settlement_date has occurred at or before as_of; batch formation
     (FIFO or otherwise) is left to the caller.
@@ -2314,7 +2330,8 @@
   oracle_tests: []
   golden:
   - market_rules.meets_minimum
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Boolean judgment (can this order be placed), distinct from execution.sizing.filter_minimum_notional's
     filtered array.
@@ -2347,7 +2364,8 @@
   oracle_tests: []
   golden:
   - accounting.position_lifecycle
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Average-cost costing (not FIFO), signed quantity, plain float arithmetic -- all explicit,
     documented choices among several docs/domains/09-accounting.md left open; see
@@ -2361,7 +2379,8 @@
   oracle_tests: []
   golden:
   - accounting.position_lifecycle
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. cash_delta = quantity * amount_per_share (negative for a short position, which owes the
     dividend); does not change the position.
@@ -2372,7 +2391,8 @@
   oracle_tests: []
   golden:
   - accounting.position_lifecycle
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. quantity *= ratio, avg_cost /= ratio -- conserves quantity*avg_cost exactly; verified as
     a property (also conserves quantity*price at any price) in tests/property.
@@ -2415,7 +2435,8 @@
   oracle_tests: []
   golden:
   - accounting.valuation
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. cash + market value of every position at given prices.
 - api: quant_core.backtest.vectorized.backtest_weights
@@ -2427,7 +2448,8 @@
   - backtest.weights_nav
   - backtest.weights_net_returns
   - backtest.weights_turnover
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Thin composition over evaluation.performance.cumulative_nav and the same one-way turnover
     convention as evaluation.performance.turnover (including dropping the undefined first-period turnover
@@ -2452,7 +2474,8 @@
   oracle_tests: []
   golden:
   - backtest.fold_events
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. A generic left-fold with no financial semantics of its own; verified against a manual loop
     in tests/property.
@@ -2463,7 +2486,8 @@
   oracle_tests: []
   golden:
   - backtest.compare_paths
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Aligns and (by default) normalizes several equity curves to a common start value of 1.0
     for comparison.
@@ -2474,7 +2498,8 @@
   oracle_tests: []
   golden:
   - backtest.reconciliation
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Raises on an index mismatch rather than silently dropping unmatched points.
 - api: quant_core.timeseries.calendar.shift_sessions
@@ -2496,7 +2521,8 @@
   oracle_tests: []
   golden:
   - timeseries.dynamic_universe_mask
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Point-in-time membership mask over a (date, symbol) panel from explicit entry/exit date
     ranges; a symbol with no recorded exit stays a member through the panel's last date.
@@ -2531,7 +2557,8 @@
   oracle_tests: []
   golden:
   - timeseries.delisting_return
-  consumers: []
+  consumers:
+  - investment-platform
   status: migrated
   note: New code. Applies a caller-supplied delisting-return assumption on a symbol's last held date rather
     than silently treating a delisting as a zero-return event; the assumption itself (e.g. -1.0 for total

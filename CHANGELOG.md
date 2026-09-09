@@ -2,6 +2,82 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 23 — first real consumer for B18/B19: an A-share ledger backtest, and what it found
+
+Batch 18 admitted `signals`, `market_rules`, `accounting` and `backtest` as
+an explicit, acknowledged exception to ADR-0004's two-real-consumer rule:
+they are Tier 2 (semantic-convention) modules whose conventions were
+chosen from reading two source implementations rather than from a
+consumer actually depending on them. That exception is now partly
+discharged. `investment-platform`'s `research/01_stock_reversal_tplus1`
+is a complete A-share daily strategy — point-in-time data, target
+weights, and *two* execution paths: an idealized
+`backtest_weights` path and an event-driven ledger that replays every
+session through `fold_events` + `accounting` + `market_rules`, with
+T+1 settlement, 100-share lots, board-specific price limits, suspension,
+dividends, splits, ST designation and a delisting. The two paths are
+reconciled with `reconcile_vectorized_and_event_results`.
+
+`docs/migration/catalog.yaml` now records `investment-platform` as a
+consumer of 25 functions, and CI's `full-oracle` job checks that claim
+against a real checkout (check C) the same way it already checks source
+paths — a consumer entry nobody verifies is worth no more than the
+Tier 2 exception it is meant to retire.
+
+**Ten conventions the consumer confirms** (recorded in that project's
+README, not repeated here): T+N over a trading calendar; the
+parameterized seal tolerance; keeping price-limit percentages *out* of
+core (a single A-share universe mixes 10%, 20% and 5% limits, so any
+built-in default would be wrong); average-cost basis; split
+cost-conservation; `portfolio_equity` raising on a missing price (this
+contract caught a real bug in the consumer — a position taken in a stock
+that delisted the next day); `fold_events` having no financial semantics
+of its own; `backtest_weights`' `lag`; `hold_signal`'s
+entry-is-a-no-op-while-held rule; and `top_k_signal`'s `ties="first"`.
+
+**Four findings for core.** No behaviour is changed in this batch — these
+are Tier 2 semantics, so they are reported for a decision rather than
+quietly altered:
+
+1. `market_rules.settlement.sellable_quantity` raises at the calendar
+   edge instead of answering. It computes a T+N settlement date for
+   *every* lot including one bought today; when `as_of` is the last
+   session in `sessions`, `settlement_date` cannot walk forward and
+   raises `ValueError` — but "today's lot is not sellable yet" is the
+   most common correct answer. The consumer works around it by padding
+   the calendar it hands core by ten sessions, which is a caller
+   compensating for core. Suggested: treat a lot whose settlement date
+   falls past the end of `sessions` as unsettled (contributing 0), and
+   keep the exception for a `trade_date` that is genuinely not a session.
+2. `accounting.apply_dividend` has no `fee` parameter, though
+   `apply_fill` does. A-share dividend withholding depends on the holding
+   period (20% under a month, 10% under a year, 0% beyond), so the
+   consumer has to construct a replacement `AccountState` by hand to
+   deduct it — going around the transition function and getting no
+   `LedgerEntry` for the deduction. Suggested: a `withholding` parameter,
+   or a general `apply_cash_adjustment`.
+3. `accounting.apply_dividend` reports the whole cash dividend as
+   `realized_pnl`. On the ex-date the price gaps down by roughly the
+   dividend, so unrealized P&L falls by the same amount; booking the full
+   dividend as realized while leaving `avg_cost` untouched makes
+   "realized + unrealized" read as a windfall plus a loss. The consumer
+   therefore does not use the dividend event's `realized_pnl` at all.
+   Suggested: either document the consequence explicitly, or book
+   `realized_pnl=0.0` and treat a dividend as income rather than a
+   realized capital gain.
+4. `market_rules.tradability`'s first parameter is named `close`, but its
+   semantics are "the reference price being judged" — the consumer trades
+   at the open and therefore passes `open` into a parameter called
+   `close` on every call. Suggested: rename to `price` (a pure signature
+   change, which `docs/api-snapshot.txt` would record as one).
+
+One non-defect worth recording: `backtest_weights`' cost model cannot
+express a per-order minimum commission, because it receives only
+per-period turnover and not an order count. That is inherent to the
+vectorized abstraction and should not be "fixed" — but it does mean the
+idealized path systematically understates costs for a small account,
+which is one of the reasons the consumer runs a second path at all.
+
 ### Batch 22 — golden coverage becomes a measured, gated fact; API signature snapshot
 
 `docs/versioning.md` section 5 has promised "每个公共数值函数至少一个锚点"

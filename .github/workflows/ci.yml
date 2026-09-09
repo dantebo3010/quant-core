@@ -142,3 +142,23 @@ jobs:
         env:
           ANALYSIS_V2_PATH: ${{ github.workspace }}/oracle-analysis_v2
         run: python scripts/check_catalog.py --require source
+      # B23 registered investment-platform as the first real consumer of the
+      # B18/B19 modules. check C only means something if it can actually read
+      # that repository, so it gets the same private-repo-checkout treatment --
+      # and the same "read a step output, never `secrets.*` directly in an
+      # `if:`" rule as the two oracle checkouts above.
+      - name: check for investment-platform consumer token
+        id: consumer_token
+        run: echo "value=${{ secrets.INVESTMENT_PLATFORM_CHECKOUT_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+      - name: checkout investment-platform consumer
+        if: steps.consumer_token.outputs.value == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: yuping322/investment-platform
+          token: ${{ secrets.INVESTMENT_PLATFORM_CHECKOUT_TOKEN }}
+          path: consumer-investment-platform
+      - name: catalog consumers really import what they claim (check C)
+        if: steps.consumer_token.outputs.value == 'true'
+        env:
+          INVESTMENT_PLATFORM_PATH: ${{ github.workspace }}/consumer-investment-platform
+        run: python scripts/check_catalog.py

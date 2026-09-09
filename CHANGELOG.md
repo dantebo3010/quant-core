@@ -2,6 +2,63 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 27 (F4) — report-period arithmetic: cumulative_to_quarterly, trailing_twelve_months, year_over_year
+
+Fourth and, per `docs/migration/factor-core-plan.md`, final batch before
+handing the migration back to `analysis_v2` (F5 -- the 292 named
+Alpha101/Alpha191 formulas -- was decided against in that plan's D3: ship
+the operators, leave the named formulas in the business repo, since
+`analysis_v2`'s own implementation cannot serve as their oracle). Three
+new functions in a new module, `quant_core.factors.fundamental`, covering
+the one determinstic slice of financial-statement handling the plan's
+section 3.3 carved out: **the arithmetic of report-period accounting is
+Tier 1 (given which rows start a new cumulative cycle, or how many
+periods make a year, the computation has one answer); which rows those
+are is Tier 2** (PIT field semantics, left to the caller/`analysis_v2`).
+
+- `cumulative_to_quarterly(cumulative, *, is_period_start)` — de-cumulates
+  a within-fiscal-year cumulative series (the China A-share convention:
+  Q1 standalone, Q2 = H1-to-date, Q3 = 9M-to-date, Q4 = full-year) into
+  each period's own discrete contribution. Extracted from
+  `analysis_v2/core/utils.py::calc_ttm`'s internal de-cumulation step,
+  with one deliberate change: the source infers "Q1" from
+  `report_date.month == 3`; this function takes an explicit
+  `is_period_start` boolean mask instead, so the diff-with-reset
+  arithmetic carries no hardcoded fiscal-calendar assumption (a
+  non-calendar fiscal year, or a non-quarterly report cadence, both just
+  need a different mask). Since the source does not expose this step on
+  its own, it is differential-tested via the composition
+  `trailing_twelve_months(cumulative_to_quarterly(x, is_period_start=is_q1))`
+  against `calc_ttm(x)` directly — and, as a property test in its own
+  right, checked to exactly recover synthetic discrete quarterly values
+  from their own running sum, for every symbol and every year
+  (`tests/property/factors/test_fundamental_properties.py`).
+- `trailing_twelve_months(quarterly)` — the other half of `calc_ttm`: a
+  strict rolling 4-quarter sum of already-discrete values. Not
+  parameterized (no `min_periods` override, unlike most rolling functions
+  in this package) — a partial-window sum is not a trailing-twelve-months
+  figure, and the window is 4 by definition, not a choice.
+- `year_over_year(values, *, periods_per_year, zero_denominator="nan")` —
+  growth versus the same period one year ago, ported from
+  `analysis_v2/factors/financials/_utils.py::_calc_yoy_growth`.
+  `periods_per_year` has no default (the source hardcoded `shift(4)`
+  without saying so). The division delegates to
+  `factors.construction.value_ratio`, reusing its `zero_denominator`
+  policy rather than inventing a second one — the one documented
+  divergence from the source is that this compares the shifted value to
+  *exactly* zero, not `safe_divide`'s `abs(x) <= 1e-12` near-zero
+  threshold; real financial data essentially never lands in that gap.
+
+`tests/conftest.py` gains `quarterly_panel_factory`, building a
+synthetic China-A-share-style report panel (`discrete`, `cumulative`,
+`is_q1`, each date x symbol) reused across all three functions' unit,
+property, differential and golden tests. All three differential-test
+against the real `analysis_v2` source; axis-polymorphism
+(`f(panel)[col] == f(panel[col])`) is covered the same way as every batch
+since B24. `docs/api-snapshot.txt` gains 3 signatures;
+`docs/migration/catalog.yaml` gains 3 entries under batch B27, each with a
+golden anchor.
+
 ### Batch 26 (F3) — remaining Tonghuashun/WorldQuant operators: dma, ts_zscore, ts_argmax/argmin, ts_corr/cov, decay_linear, ts_product, ts_av_diff, quantile, vec_avg/sum/min/max
 
 Third batch of `docs/migration/factor-core-plan.md`. A full scan of

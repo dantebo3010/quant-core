@@ -2977,3 +2977,51 @@
   consumers: []
   status: migrated
   note: See vec_avg's note.
+- api: quant_core.factors.fundamental.cumulative_to_quarterly
+  batch: B27
+  source:
+  - analysis_v2/analysis_v2/core/utils.py::calc_ttm
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_fundamental_vs_analysis_v2.py
+  golden:
+  - factors.cumulative_to_quarterly
+  consumers: []
+  status: migrated
+  note: Extracted from calc_ttm's internal de-cumulation step (diff, reset to the raw value at the start of each
+    cumulative cycle). The source infers "start of cycle" from the report date's calendar month (== 3, i.e. Q1);
+    this function takes an explicit is_period_start mask instead so the arithmetic does not carry a hardcoded
+    fiscal-calendar assumption (docs/migration/factor-core-plan.md section 3.3 -- field/calendar semantics are
+    Tier 2, the diff-with-reset arithmetic itself is Tier 1). Differential-tested via the composition
+    trailing_twelve_months(cumulative_to_quarterly(x, is_period_start=is_q1)) against calc_ttm(x) directly, since
+    the source does not expose the de-cumulation step on its own.
+- api: quant_core.factors.fundamental.trailing_twelve_months
+  batch: B27
+  source:
+  - analysis_v2/analysis_v2/core/utils.py::calc_ttm
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_fundamental_vs_analysis_v2.py
+  golden:
+  - factors.trailing_twelve_months
+  consumers: []
+  status: migrated
+  note: The second half of calc_ttm -- a strict rolling 4-period sum of already-discrete quarterly values (see
+    cumulative_to_quarterly). Not parameterized -- a partial-window sum is not a trailing-twelve-months figure, and
+    the window is 4 by definition, not a choice.
+- api: quant_core.factors.fundamental.year_over_year
+  batch: B27
+  source:
+  - analysis_v2/analysis_v2/factors/financials/_utils.py::_calc_yoy_growth
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_fundamental_vs_analysis_v2.py
+  golden:
+  - factors.year_over_year
+  consumers: []
+  status: migrated
+  note: '(values - values.shift(periods_per_year)) / abs(values.shift(periods_per_year)), delegating the division
+    to factors.construction.value_ratio (reusing its zero_denominator policy rather than introducing a second
+    zero-handling convention). periods_per_year has no default -- the source hardcoded shift(4) (quarterly) without
+    saying so. One documented divergence: exact-zero denominator comparison, not the source''s abs(x) <= 1e-12
+    near-zero threshold (safe_divide) -- real financial data essentially never lands in that gap.'

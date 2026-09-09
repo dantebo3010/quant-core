@@ -20,6 +20,11 @@ from quant_core.factors.cross_section import (
     quantile_bucket,
     winsorize,
 )
+from quant_core.factors.fundamental import (
+    cumulative_to_quarterly,
+    trailing_twelve_months,
+    year_over_year,
+)
 from quant_core.factors.group_ops import (
     group_mean,
     group_neutralize,
@@ -53,6 +58,7 @@ __all__ = [
     "combine_factors",
     "cross_rank",
     "cross_zscore",
+    "cumulative_to_quarterly",
     "days_from_last_change",
     "decay_linear",
     "demean",
@@ -71,6 +77,7 @@ __all__ = [
     "quantile_bucket",
     "realized_volatility",
     "reversal",
+    "trailing_twelve_months",
     "ts_av_diff",
     "ts_backfill",
     "ts_ir",
@@ -85,4 +92,5 @@ __all__ = [
     "vec_sum",
     "vector_neut",
     "winsorize",
+    "year_over_year",
 ]

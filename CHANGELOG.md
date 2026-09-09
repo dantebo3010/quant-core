@@ -2,6 +2,90 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 29 — end-to-end verification against real, registered analysis_v2 factor classes
+
+Requested as a pre-migration verification pass, one tier stronger than
+anything F1–F4 (Batch 24–27) did. Every existing differential test in
+this repo compares quant_core against analysis_v2's *pure function*
+modules (`quant_lab`, `expression/functions.py`, `expression/
+phase2_ops.py`, `core/utils.py`) — genuine independent implementations,
+but not necessarily the exact code path any real, registered factor
+calls. `tests/differential/end_to_end/test_real_analysis_v2_factors.py`
+goes one tier further: it imports the actual
+`@FactorRegistry.register`-decorated `FactorBase` subclass, drives its
+real `compute()` through `analysis_v2`'s own `DataSourceContext` +
+`MockDataSource` exactly as a production run would, and only then
+compares the result against quant_core fed the identical underlying data.
+A new `require_analysis_v2_mock_data_source()` helper in
+`tests/differential/_oracles.py` sets that up (`MockDataSource` verified
+deterministic per symbol: a larger fetch's tail exactly reproduces a
+smaller fetch's values).
+
+**Survey**: a systematic scan of `analysis_v2/factors/` for registered
+factor classes computing one of 20 formula categories (the ones F1–F4
+ported) with no extra business logic layered on top found clean matches
+for 18 of them and confirmed one has no registered consumer at all
+(Parabolic SAR — `indicators.sar()` exists but nothing in `factors/`
+calls it). 18 end-to-end tests now run the real factor and compare:
+`MA5`/`MA20`/`MA60`, `EMA12`/`EMA26`, `RSI6`/`RSI14`, `MACD`, `ATR14`,
+`BOLL`, `KDJ`, `ROC6`, `BIAS5` (all `factors/technical.py`, all call
+`analysis_v2/indicators/indicators.py` directly — the exact module F1's
+`indicators` was originally ported from, now verified through a real
+registered caller rather than just the module itself), `reversal_5y`
+(`factors/momentum.py::Reversal5YTrueFactor`, an unmodified
+`-close.pct_change(504)`), `liquidity_amihud_ma20`
+(`factors/defense_liquidity_ext.py`, a two-class composition — the daily
+leg and the rolling mean are two separate registered factors chained
+together), `cpv_pv_corr` (`factors/jk2bt.py::CPVPVCorrFactor` — its
+`compute()` body is a plain rolling correlation; a cross-sectional
+rank+negation mentioned only in its docstring is not actually in the
+method), `total_operating_revenue_ttm`
+(`factors/financials/profitability.py`, delegates to `core/utils.py::
+calc_ttm` — the exact function `cumulative_to_quarterly` +
+`trailing_twelve_months` were split out of), and `inc_revenue_yoy`
+(`factors/financials/growth.py`, delegates to `financials/_utils.py::
+_calc_yoy_growth`).
+
+**Two real artifacts this surfaced, worked around rather than papered
+over with a looser tolerance**:
+
+1. EMA-family functions (`ema`, `macd`, `atr`, `kdj` — anything built on
+   `.ewm()`) are not comparable across two *different-length* fetch
+   windows even though both computations are correct: an EMA's value at
+   a given date technically depends, with exponentially decaying but
+   never-zero weight, on every bar before it, so seeding the recursion
+   from a different starting point than the real factor used produces a
+   small but real numerical difference (observed: EMA ~1e-7 relative,
+   Wilder-smoothed ATR ~0.65% relative — small, but well outside a tight
+   tolerance, and *not* a formula bug in either implementation). Fixed by
+   fetching the *exact* window the real factor's own `fetch_count`
+   formula computes (`analysis_v2/core/config.py::WARMUP_MARGIN = 50`,
+   `max(count + 50, 250)`) rather than a generous superset — once both
+   recursions start from the identical seed, they match to `rtol=1e-8`.
+2. `LiquidityAmihudMa20Factor.compute()` passes its own `count` down into
+   the inner `LiquidityAmihudExtFactor.compute(..., count=count)` *before*
+   taking the rolling mean, so the daily `|ret|/amount` leg is trimmed to
+   `count` rows first and the `rolling(20, min_periods=5)` then runs over
+   that already-trimmed series — for the leading `window - min_periods =
+   15` rows of the output, that rolling window is edge-truncated by the
+   trim boundary rather than reaching into fuller history. A real artifact
+   of the composed factor's own implementation (trim-then-roll instead of
+   roll-then-trim), not a quant_core question; those 15 rows are excluded
+   from the comparison, documented at the call site.
+
+Every other quantity compared to `rtol=1e-8` on the full overlap (no
+special-casing needed) — `ma`, `rsi`, `boll`, `roc`, `bias`, `ts_corr`,
+`reversal`, `cumulative_to_quarterly`+`trailing_twelve_months`, and
+`year_over_year` are all built from plain rolling/shift operations with
+no cross-window-dependence, so an over-fetched superset window reproduces
+the real factor's own (shorter) window's values exactly wherever both
+have one.
+
+No source changes; no new public functions. 349 differential tests pass
+(331 existing + 18 new) against a real `analysis_v2` checkout; the full
+unit/property/golden suite (1603 tests), ruff, mypy and the
+dependency-leak probe all pass unmodified.
+
 ### Batch 28 (F6) — closing audit and doc backfill for the factor-core plan
 
 No source changes. `docs/migration/factor-core-plan.md`'s batches F1–F4

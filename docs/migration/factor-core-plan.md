@@ -1,6 +1,8 @@
 # 因子无状态核心：技术方案
 
-> 状态：Draft
+> 状态：**F1–F4 已完成**（Batch 24–27，2026-09-09），F5 已拍板不做（见 D3）。
+> 逐函数状态以 [migration/catalog.yaml](catalog.yaml) 为准，不在本文件回填。
+> 第 9 节"之后：`analysis_v2` 侧的接触点"仍未开始，是后续工作。
 >
 > 日期：2026-09-09
 >
@@ -263,13 +265,19 @@ F1 是唯一一个会**修改现有公共签名**的批次（`Series` → `Serie
 | R5 | API 面从 222 涨到 ~270，catalog/golden 维护成本上升 | 三个 check 已经在 CI 里；F6 专门用于回填，不允许边做边欠 |
 | R6 | 本方案完成后 `analysis_v2` 迟迟不切换，core 里的实现没有真实消费者 | 第一档不需要消费者门槛（ADR-0006），但**没有消费者的实现等于没被验证**；建议 F2 完成后立刻在 `analysis_v2` 做一个最小切换样板（`momentum.py`，39 个因子），把反馈带回 F3/F4 |
 
-**待你确认的三件事**：
+**三件待确认事项的结论**（用户 2026-09-09 拍板，随后 F1–F4 按此执行完毕）：
 
-1. **D3**：Alpha101/Alpha191 是否要进 core？（我的建议：不进，只提供算子）
-2. **F4 的范围**：财务确定型原语现在做，还是等 `analysis_v2` 侧的 PIT 契约先定下来？
-3. **F1 是否可以改现有签名**：58 个函数的类型注解从 `pd.Series` 变为
-   `pd.Series | pd.DataFrame`，`api-snapshot.txt` 会大面积变动。这是放宽不是收窄，
-   但需要你认可这不算破坏性变更。
+1. **D3**：Alpha101/Alpha191 不进 core，只提供它们会用到的算子（F3 已交付）。
+2. **F4 的范围**：现在做，不等 `analysis_v2` 侧 PIT 契约——已交付
+   `factors.fundamental`，字段/日历语义仍在 `analysis_v2` 侧（`is_period_start` 由
+   调用方传入，而非猜测报告月份）。
+3. **F1 可以改现有签名**：58 个函数改为 `pd.Series | pd.DataFrame`，已完成，
+   `api-snapshot.txt`/CHANGELOG 按接口变更记录（`docs/versioning.md` 第 2 节），
+   Series 调用方行为逐位不变（全部既有测试未改动即通过）。
+
+R6（`analysis_v2` 未切换、core 里的新实现暂无真实消费者）**仍然成立，未处理**——
+本方案的范围止于 quant-core 一侧（见文件顶部第 1 节"目标与非目标"），
+`analysis_v2` 切换是第 9 节列出、明确排除在外的后续工作。
 
 ## 9. 之后：`analysis_v2` 侧的接触点（本方案不含）
 

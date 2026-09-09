@@ -2,6 +2,44 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 28 (F6) — closing audit and doc backfill for the factor-core plan
+
+No source changes. `docs/migration/factor-core-plan.md`'s batches F1–F4
+(Batch 24–27) each already updated `docs/api-snapshot.txt` and
+`docs/migration/catalog.yaml` in their own commit rather than deferring
+it to this closing batch, so F6's only remaining substance is: confirm
+nothing drifted, and backfill the two domain docs that predate the plan.
+
+**Audit** (all green; the four pre-existing failures noted below are not
+new): `ruff`, `mypy`, the full `unit`/`property`/`golden` suite, the
+dependency-leak probe, the full `differential` suite against a real
+`analysis_v2` checkout (331 passed), `check_api_snapshot.py`,
+`check_catalog.py`'s checks A/D (always-on) and B (source paths, run
+against the real `analysis_v2` checkout) and E (golden-coverage mapping,
+run against a fresh `QUANT_CORE_GOLDEN_COVERAGE` manifest). Check E
+surfaces 4 pre-existing gaps unrelated to this plan (`portfolio.
+optimization.{maximum_sharpe_weights,mean_variance_weights,
+minimum_variance_weights,tracking_error_weights}`'s golden anchors were
+never called by name from a golden test, predating Batch 24) — flagged
+here since this was the first time this batch of checks was run since
+that gap was introduced, not fixed as out of scope for this plan.
+
+**Docs**: `docs/domains/02-indicators.md` and `03-factors.md` — both
+predate the plan and still described the pre-B24 state (Series-only
+functions, "候选/部分实现" framing). Updated to name the actual current
+functions and axis-polymorphism contract, and `03-factors.md` now says
+precisely which of its 40 functions are axis-polymorphic (17, all F2–F4
+additions) versus DataFrame-mandatory (`cross_section.py`/`neutralize.py`,
+6) versus still Series-only (`group_ops.py` and the pre-F3 half of
+`transforms.py`, 17 — B1/B8 legacy, not in F1–F4's scope). `docs/
+roadmap.md` gains a paragraph recording B24–B27. `factor-core-plan.md`'s
+own header now says F1–F4 are done and F5 is decided against, and its
+section 8 "three things to confirm" is rewritten as a record of the
+answers the user gave (2026-09-09) rather than an open question — R6 (no
+real `analysis_v2` consumer yet) stays flagged open, since that is
+explicitly section 9's out-of-scope follow-up, not something this plan's
+own batches were meant to close.
+
 ### Batch 27 (F4) — report-period arithmetic: cumulative_to_quarterly, trailing_twelve_months, year_over_year
 
 Fourth and, per `docs/migration/factor-core-plan.md`, final batch before

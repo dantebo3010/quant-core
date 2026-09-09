@@ -1,8 +1,15 @@
 # Factors：`quant_core.factors`
 
-> 状态：部分截面原语已经实现，但尚未通过稳定 API 的完整验收。本地项目对去极值、标准化、
-> 中性化和面板形状已有不同语义；当前完成度与已知问题见
+> 状态：截面算子（B1）、时序变换（B8）与因子构造原语（F2/F3/F4，
+> [factor-core-plan.md](../migration/factor-core-plan.md)）均已实现，共 40 个公开函数，
+> 逐函数来源/oracle/golden 锚点见 [migration/catalog.yaml](../migration/catalog.yaml)。
+> 本地项目对去极值、标准化、中性化和面板形状曾有不同语义，已知口径差异见
 > [领域实现调研](../research/domain-implementation-survey.md#3-factors关键是在哪个截面算)。
+> 其中 17 个（因子构造原语 + 报表期原语 + 组合原语，即 F2/F3/F4 新增部分）是轴多态的
+> （`_typing.Panel`：接受 `pd.Series` 或宽面板，逐列独立计算），与 [Indicators](02-indicators.md)
+> 同一契约；截面算子（`cross_section.py`/`neutralize.py`，6 个）按定义只接受宽面板；早于该
+> 契约（B1/B8 遗留，`group_ops.py` 与 `transforms.py` 其余 17 个）仍是 `pd.Series` only，
+> 尚未回填。
 
 ## 定义
 
@@ -10,38 +17,50 @@
 
 `factor` 是股票量化研究的标准术语。Zipline 直接使用 `pipeline.factors`；`analysis_v2` 也把 `factors` 作为因子实现位置。Qlib 在 ML 数据集中称其为 `feature`，但预置集合仍命名为 Alpha158/Alpha360。
 
-## 候选能力（其中一部分已实现）
+## 候选能力（除 `quality_score` 外均已实现）
 
 候选函数必须先固定截面轴、universe、缺失值、tie、回归 design matrix 和秩亏行为。
-`quality_score` 等无唯一金融公式的便利函数不应在没有双消费者证据时进入 core。
+`quality_score` 等无唯一金融公式的便利函数不应在没有双消费者证据时进入 core——
+是本节唯一仍未实现的候选，原因正是缺一个真实的第二消费者（ADR-0004）。
 
 ### 因子构造原语
 
 ```python
-momentum(close, window)
-reversal(close, window)
-realized_volatility(returns, window)
-value_ratio(numerator, denominator)
-quality_score(*components, weights=None)
+momentum(close, *, window, skip=0)                              # construction.py
+reversal(close, *, window)
+realized_volatility(returns, *, window, ddof, periods_per_year)
+value_ratio(numerator, denominator, *, zero_denominator="nan")
+amihud_illiquidity(returns, turnover_value, *, window)           # 候选签名未列出，F2 新增
+quality_score(*components, weights=None)                         # 未实现，见上
+```
+
+### 报表期原语（候选签名未列出，F4 新增；仅确定型算术，字段/日历语义留给调用方）
+
+```python
+cumulative_to_quarterly(cumulative, *, is_period_start)   # fundamental.py
+trailing_twelve_months(quarterly)
+year_over_year(values, *, periods_per_year, zero_denominator="nan")
 ```
 
 ### 截面处理
 
 ```python
-rank(factor, axis="columns", pct=True)
-winsorize(factor, limits=(0.01, 0.99))
-standardize(factor, method="zscore")
-neutralize(factor, exposures, weights=None)
-orthogonalize(factors, method="regression")
+cross_rank(panel, *, method="average", clip=None)          # rank
+winsorize(panel, *, method, limits)
+cross_zscore(panel, *, ddof=1, zero_variance="nan")        # standardize
+neutralize(panel, *, industry, min_group_size=10)
+group_vector_neut(series, x, *, group)                      # orthogonalize（因子对因子；
+                                                              # 面板对面板的正交化未实现）
 ```
 
 ### 因子组合
 
 ```python
-combine_factors(factors, weights, *, normalize=True)
+combine_factors(factors, *, weights=None, normalize=True)
+vec_avg(*series_args)   # 及 vec_sum / vec_min / vec_max，逐元素多路归约，F3 新增
 ```
 
-这里只计算组合值，不根据历史效果自动选择权重。
+`combine_factors` 只计算组合值，不根据历史效果自动选择权重。
 
 ## Feature 与 Factor
 

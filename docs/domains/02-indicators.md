@@ -1,8 +1,16 @@
 # Indicators：`quant_core.indicators`
 
-> 状态：部分候选已经实现，但尚未通过稳定 API 的完整验收。同名指标会因平滑、seed、lookback、
-> warmup 和 NaN 处理得到不同结果；当前完成度与已知问题见
+> 状态：64 个公开函数已实现（B5/B7/F3，[migration/catalog.yaml](../migration/catalog.yaml)
+> 逐函数记录来源、oracle 和 golden 锚点）。同名指标会因平滑、seed、lookback、warmup 和 NaN
+> 处理得到不同结果，已知的口径差异见
 > [领域实现调研](../research/domain-implementation-survey.md#2-indicators同名不一定同公式)。
+>
+> 自 [factor-core-plan.md](../migration/factor-core-plan.md) 批次 F1 起，本模块全部函数
+> 接受 `pd.Series` **或**宽 (date x symbol) 面板（`_typing.Panel`），逐列独立计算——
+> `f(panel)[col] == f(panel[col])`，由
+> `tests/property/indicators/test_axis_polymorphism.py` 对全部函数强制执行。这不是"未来
+> 因子层的候选形态"，是已经落地的契约；因子构造原语见
+> [Factors](03-factors.md#因子构造原语)。
 
 ## 定义
 
@@ -10,29 +18,29 @@
 
 这与 `analysis_v2.indicators`、vectorbt `indicators` 和 NautilusTrader `indicators` 的命名一致。
 
-## 候选能力（其中一部分已实现）
+## 候选能力（已全部实现）
 
 函数名和周期不足以构成指标契约。每项实现必须先选择明确的公式变体，并用手算样例或指定
-兼容实现验证。
+兼容实现验证。以下候选签名已实现，圆括号内是实际名称/位置（与候选签名不同的地方）：
 
 ### 滚动原语
 
 ```python
-rolling_mean(values, window, min_periods=None)
-rolling_std(values, window, ddof=1)
-rolling_rank(values, window)
-rolling_corr(left, right, window)
-ema(values, span)
+ma(series, *, window)                       # rolling_mean
+ts_std(series, *, window, ddof=1)            # rolling_std
+ts_rank(series, *, window)                   # rolling_rank
+ts_corr(x, y, *, window)                     # rolling_corr（ts_ops.py）
+ema(series, *, span)
 ```
 
 ### 技术指标
 
 ```python
-ma(close, window)
-macd(close, fast=12, slow=26, signal=9)
-rsi(close, window=14)
-atr(high, low, close, window=14)
-bollinger(close, window=20, width=2.0)
+ma(close, *, window)
+macd(close, *, fast=12, slow=26, signal=9)
+rsi(close, *, window=14)
+atr(high, low, close, *, window=14)
+boll(close, *, window=20, num_std=2.0)       # bollinger
 obv(close, volume)
 ```
 

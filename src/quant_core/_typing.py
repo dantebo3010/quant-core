@@ -13,6 +13,14 @@ ArrayLike: TypeAlias = "np.ndarray | pd.Series"
 PanelLike: TypeAlias = "pd.DataFrame"
 Labels: TypeAlias = "pd.Index | list[str]"
 
+# A single-symbol series, or a wide (date x symbol) panel of the same
+# quantity. quant_core.indicators functions that accept ``Panel`` do so with
+# column-independent semantics: f(panel)[col] == f(panel[col]) for every
+# column (docs/migration/factor-core-plan.md, decision D1). Not every
+# function in the package accepts both shapes -- only ones annotated with
+# this alias do.
+Panel: TypeAlias = "pd.Series | pd.DataFrame"
+
 NanPolicy = Literal["propagate", "omit", "raise"]
 ZeroVariancePolicy = Literal["nan", "zero", "raise"]
 TiesMethod = Literal["average", "min", "max", "first"]

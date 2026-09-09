@@ -113,3 +113,27 @@ def ohlc_factory():
     valid high >= max(open, close) >= min(open, close) >= low relationship.
     """
     return _make_ohlc
+
+
+def _make_panel_ohlc(n_dates: int, n_symbols: int, *, seed: int = 0) -> dict[str, pd.DataFrame]:
+    """Deterministic multi-symbol OHLCV panel: ``n_symbols`` independent
+    :func:`_make_ohlc` single-symbol frames (each internally valid,
+    high >= max(open, close) >= min(open, close) >= low), concatenated into
+    one wide (date x symbol) panel per field, all five fields sharing the
+    same DatetimeIndex and symbol columns."""
+    symbols = [f"S{i:03d}" for i in range(n_symbols)]
+    frames = [_make_ohlc(n_dates, seed=seed + i) for i in range(n_symbols)]
+    return {
+        field: pd.concat([frame[field] for frame in frames], axis=1, keys=symbols)
+        for field in ("open", "high", "low", "close", "volume")
+    }
+
+
+@pytest.fixture
+def panel_ohlc_factory():
+    """Returns a callable building a deterministic multi-symbol OHLCV panel:
+    ``make(n_dates, n_symbols, *, seed) -> {"open": DataFrame, "high": ...,
+    "low": ..., "close": ..., "volume": ...}``, each date x symbol, every
+    symbol internally OHLC-valid (see :func:`_make_ohlc`).
+    """
+    return _make_panel_ohlc

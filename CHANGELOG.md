@@ -2,6 +2,126 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 24 (F1) — axis-polymorphic indicators: panel support without a parallel API
+
+The first batch of `docs/migration/factor-core-plan.md` (the stateless
+factor-core plan, decision D1). Factors are panel (date x symbol)
+computations; every existing `quant_core.indicators` function was
+single-series only. Rather than add a parallel panel-shaped API (doubling
+the surface, and risking the two paths silently disagreeing the way
+`analysis_v2`'s `compute()`/`compute_batch()` split does today, see that
+plan's section 3), all 58 public `indicators` functions now accept a wide
+(date x symbol) `pd.DataFrame` wherever they previously required a
+`pd.Series` — same function, same code path, column-independent by
+construction: `f(panel)[col] == f(panel[col])` for every column. That
+invariant is now a standing test,
+`tests/property/indicators/test_axis_polymorphism.py`, run against all 58
+functions (2 seeds each) plus a coverage guard that fails if a future
+indicator is added without an entry there. A new `panel_ohlc_factory`
+fixture in `tests/conftest.py` builds the multi-symbol OHLCV panels it
+uses.
+
+**Interface change, not a numerical-semantics one, for every existing
+Series caller** (docs/versioning.md section 2): 39 of the 58 functions
+needed no logic change at all — `.rolling()`, `.ewm()`, elementwise
+arithmetic, `.where()`, `.shift()` and `.rolling().apply(..., raw=True)`
+already operate per column on a DataFrame — only their type annotations
+widened from `pd.Series` to the new `quant_core._typing.Panel` alias
+(`pd.Series | pd.DataFrame`). Every unit, property, golden and (against a
+real `analysis_v2` checkout) differential test that existed before this
+batch still passes unmodified, confirming the Series path is untouched.
+Per the versioning table this is still recorded as an interface change
+(a required parameter's accepted type changed) rather than a patch, since
+the table's "implementation-only, patch" row is reserved for changes with
+no observable difference in what a caller may legally pass in.
+
+**A new internal module, `quant_core/_panel.py`**, collects the handful of
+spots pandas does not already generalize on its own: wrapping a raw
+ndarray computed via `.to_numpy()` back into the caller's shape
+(`wrap_like`), a constant-filled result matching a panel's shape
+(`full_like`), a 0..n-1 row-position panel for functions like `bars_since`
+that need to compare row indices (`row_positions_like`), elementwise
+max/min across several inputs that ignore NaN unless every argument is
+NaN at that position (`elementwise_max`/`elementwise_min` — this is *not*
+`np.maximum`/`np.minimum`, which propagate NaN, and *not*
+`pd.concat(..., axis=1).max(axis=1)`, which is what the source functions
+actually used and which silently flattens a DataFrame argument's columns
+together instead of comparing panels position-wise), and broadcasting a
+per-column boolean reduction like `close.isna().all()` back across every
+row (`broadcast_column_reduction`). `_validate.py` gains
+`require_series_or_dataframe` and `require_aligned` — the latter is new
+safety net, not a widened existing check: nothing previously verified
+that e.g. `mfi`'s four Series arguments shared an index before combining
+them, and every multi-argument indicator now calls it.
+
+**19 of the 58 needed a real rewrite** because they used `.iloc[i]` scalar
+indexing, an explicit Python loop, or a 1-d-only `np.diff`/`np.cumsum`
+call:
+
+- `moving.kama` and `trend.sar`'s row-by-row recursions now run as one
+  vectorized step per row over `(n_rows, n_symbols)` arrays instead of a
+  Python call per symbol (a bare Series is treated as a single-column
+  panel and squeezed back at the end). Both were checked element-for-
+  element against the prior scalar implementation on random synthetic
+  data before being adopted, in addition to the existing unit/golden/
+  differential suites passing unmodified.
+- `ts_ops.bars_since` and `ts_ops.bars_since_count` were rewritten as
+  pandas method chains (`.where()`/`.ffill()`/`.cumsum()`) instead of a
+  `np.maximum.accumulate` 1-d-only trick and an explicit Python loop,
+  respectively — both naturally column-independent, and faster even on
+  the single-series path.
+- `candle.upper_shadow_ratio`/`lower_shadow_ratio` and
+  `volatility.true_range` used `pd.concat([...], axis=1).max(axis=1)` to
+  take an elementwise max/min of two or three *inputs* — meaningless once
+  more than one of those inputs can itself be a multi-column panel. These
+  now use `elementwise_max`/`elementwise_min` from `_panel.py` above.
+- `macd`, `rsi`, `kdj`, `wr`, `roc`, `adx` and `ma_multi_align` each built
+  their result via `pd.Series(np.where(...), index=...)` or
+  `pd.Series(value, index=...)`, which is wrong-shaped for a DataFrame
+  input; they now use `wrap_like`/`full_like`.
+- `volatility.parkinson_volatility`/`garman_klass_volatility`/
+  `rogers_satchell_volatility` validated `(high < low).any()` as a plain
+  Python `if` — for a DataFrame this raises `ValueError: The truth value
+  of a Series is ambiguous` instead of checking anything, since `.any()`
+  without an axis reduces to one bool per column, not one bool overall.
+  Now `_panel.reduce_any`.
+
+**One narrow, deliberate numerical-semantics change**, inside that last
+group: `volume.obv` previously checked `close.isna().all() or
+volume.isna().all()` (returning an all-NaN Series with no validation at
+all) *before* checking `(volume < 0).any()` (raising `ValueError`) — so an
+input with `close` entirely NaN and `volume` containing a genuine negative
+value silently returned all-NaN instead of raising. That ordering cannot
+be preserved column-independently for a panel (a column-by-column early
+return is not a vectorizable short-circuit), and the natural
+NaN-propagating computation already reproduces the *return value* of the
+old early return once the negative-volume check is out of the way (a
+signed cumulative sum over an all-NaN column is itself all-NaN — verified
+empirically, not just by construction), so the early return was dropped
+and the negative-volume check now always runs first. No existing test
+exercised this combination; `volume.mfi` and `volume.force_index` have the
+same-looking early-return removed too, but were confirmed to have no
+observable behavior difference for *any* input (`force_index`'s check
+order was already negative-then-nan, so nothing changed there; `mfi` has
+no negative check to reorder against, and its NaN early return is
+reproduced by natural propagation for every input, not just the untested
+corner case).
+
+**Not a numerical-semantics change, despite touching the same lines**:
+`elementwise_max`/`elementwise_min` use `np.fmax`/`np.fmin` rather than
+`np.maximum`/`np.minimum` specifically *because* the original
+`pd.concat(...).max(axis=1)` skips NaN (ignores a NaN argument unless
+every argument is NaN at that position) — `np.fmax`/`fmin` reproduce that
+skip-NaN behavior exactly; `np.maximum`/`np.minimum` would have silently
+changed `true_range`'s and the two candle shadow-ratio functions' output
+on every row where `close.shift(1)` (or `open_`/`close`) is NaN, which the
+existing golden/differential suite caught immediately during development.
+
+No public function was added, renamed, or removed — `docs/api-snapshot.txt`
+changes only in the 58 widened parameter/return-type annotations (recorded
+in the same commit, as this section's own rule requires), and
+`docs/migration/catalog.yaml`'s 222 entries are unaffected.
+
 ### Batch 23 — first real consumer for B18/B19: an A-share ledger backtest, and what it found
 
 Batch 18 admitted `signals`, `market_rules`, `accounting` and `backtest` as

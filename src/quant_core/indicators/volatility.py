@@ -8,20 +8,22 @@ must pass it explicitly.
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 
-from quant_core._validate import require_series
+from quant_core._panel import elementwise_max, reduce_any
+from quant_core._typing import Panel
+from quant_core._validate import require_aligned
 
 
-def true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
+def true_range(high: Panel, low: Panel, close: Panel) -> Panel:
     """True range: max(high-low, |high-prev_close|, |low-prev_close|)."""
+    require_aligned(high, low, close, names=("high", "low", "close"))
     tr1 = high - low
     tr2 = (high - close.shift(1)).abs()
     tr3 = (low - close.shift(1)).abs()
-    return pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    return elementwise_max(tr1, tr2, tr3)
 
 
-def atr(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int = 14) -> pd.Series:
+def atr(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> Panel:
     """Average True Range, Wilder smoothing.
 
     First valid value is a simple mean of the first ``window`` true ranges;
@@ -40,7 +42,7 @@ def atr(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int = 14) 
     return atr_val
 
 
-def atr_norm(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int = 14) -> pd.Series:
+def atr_norm(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> Panel:
     """ATR normalized by close price, clipped to [0, 1].
 
     Note: the source project also multiplies a related quantity by
@@ -55,8 +57,8 @@ def atr_norm(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int =
 
 
 def parkinson_volatility(
-    high: pd.Series, low: pd.Series, *, window: int = 20, periods_per_year: float | None
-) -> pd.Series:
+    high: Panel, low: Panel, *, window: int = 20, periods_per_year: float | None
+) -> Panel:
     """Parkinson high-low range volatility estimator.
 
     Parameters
@@ -65,9 +67,8 @@ def parkinson_volatility(
         Multiply the result by sqrt(periods_per_year) to annualize; pass
         None for the unannualized per-period estimate.
     """
-    require_series(high, "high")
-    require_series(low, "low")
-    if (high < low).any():
+    require_aligned(high, low, names=("high", "low"))
+    if reduce_any(high < low):
         raise ValueError("parkinson_volatility: high < low detected, invalid OHLC data")
     hl_ratio = (high / low.replace(0, np.nan)).clip(lower=1e-10)
     log_hl = np.log(hl_ratio) ** 2
@@ -78,16 +79,17 @@ def parkinson_volatility(
 
 
 def garman_klass_volatility(
-    open_: pd.Series,
-    high: pd.Series,
-    low: pd.Series,
-    close: pd.Series,
+    open_: Panel,
+    high: Panel,
+    low: Panel,
+    close: Panel,
     *,
     window: int = 20,
     periods_per_year: float | None,
-) -> pd.Series:
+) -> Panel:
     """Garman-Klass OHLC volatility estimator."""
-    if (high < low).any():
+    require_aligned(open_, high, low, close, names=("open_", "high", "low", "close"))
+    if reduce_any(high < low):
         raise ValueError("garman_klass_volatility: high < low detected, invalid OHLC data")
     hl_ratio = (high / low.replace(0, np.nan)).clip(lower=1e-10)
     co_ratio = (close / open_.replace(0, np.nan)).clip(lower=1e-10)
@@ -102,16 +104,17 @@ def garman_klass_volatility(
 
 
 def rogers_satchell_volatility(
-    open_: pd.Series,
-    high: pd.Series,
-    low: pd.Series,
-    close: pd.Series,
+    open_: Panel,
+    high: Panel,
+    low: Panel,
+    close: Panel,
     *,
     window: int = 20,
     periods_per_year: float | None,
-) -> pd.Series:
+) -> Panel:
     """Rogers-Satchell drift-independent volatility estimator."""
-    if (high < low).any():
+    require_aligned(open_, high, low, close, names=("open_", "high", "low", "close"))
+    if reduce_any(high < low):
         raise ValueError("rogers_satchell_volatility: high < low detected, invalid OHLC data")
     safe = 1e-12
     h_div_c = (high / close.replace(0, np.nan)).clip(lower=safe)

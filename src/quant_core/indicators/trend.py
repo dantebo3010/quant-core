@@ -5,17 +5,20 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from quant_core._panel import full_like, wrap_like
+from quant_core._typing import Panel
+from quant_core._validate import require_aligned
 from quant_core.indicators.moving import ma
 from quant_core.indicators.volatility import atr
 
 
-def bias(close: pd.Series, *, window: int) -> pd.Series:
+def bias(close: Panel, *, window: int) -> Panel:
     """BIAS = (close - MA) / MA * 100."""
     ma_window = ma(close, window=window)
     return (close - ma_window) / ma_window.replace(0, np.nan) * 100
 
 
-def roc(close: pd.Series, *, window: int = 12) -> pd.Series:
+def roc(close: Panel, *, window: int = 12) -> Panel:
     """Rate of change, percent."""
     shifted = close.shift(window)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -24,69 +27,89 @@ def roc(close: pd.Series, *, window: int = 12) -> pd.Series:
             np.nan,
             (close - shifted) / shifted * 100,
         )
-    return pd.Series(value, index=close.index)
+    return wrap_like(value, close)
 
 
-def momentum(close: pd.Series, *, window: int = 10) -> pd.Series:
+def momentum(close: Panel, *, window: int = 10) -> Panel:
     """Price momentum: close - close.shift(window)."""
     return close - close.shift(window)
 
 
 def sar(
-    high: pd.Series,
-    low: pd.Series,
+    high: Panel,
+    low: Panel,
     *,
     af_start: float = 0.02,
     af_increment: float = 0.02,
     af_max: float = 0.2,
-) -> pd.Series:
+) -> Panel:
     """Parabolic SAR. NaN entries are forward-filled before the recursion."""
-    length = len(high)
-    if length == 0:
-        return pd.Series([], index=high.index, dtype=float)
+    require_aligned(high, low, names=("high", "low"))
+    if len(high) == 0:
+        return full_like(high, np.nan)
 
     high_ffill = high.ffill()
     low_ffill = low.ffill()
 
-    result = pd.Series(np.zeros(length), index=high.index)
-    ep = high_ffill.iloc[0]
-    af = af_start
-    trend = 1
-    result.iloc[0] = low_ffill.iloc[0]
+    # The trend/ep/af recursion is row-by-row but each column is
+    # independent, so it is run as one vectorized step per row over
+    # (n_rows, n_symbols) arrays rather than one Python call per symbol. A
+    # bare Series is treated as a single-column panel (n_rows, 1) and
+    # squeezed back at the end.
+    is_frame = isinstance(high, pd.DataFrame)
+    h = high_ffill.to_numpy(dtype=float)
+    lo = low_ffill.to_numpy(dtype=float)
+    if not is_frame:
+        h = h[:, None]
+        lo = lo[:, None]
+    n_rows, n_cols = h.shape
 
-    for i in range(1, length):
-        result.iloc[i] = result.iloc[i - 1] + af * (ep - result.iloc[i - 1])
-        sar_raw = result.iloc[i]
+    result = np.zeros((n_rows, n_cols))
+    ep = h[0].copy()
+    af = np.full(n_cols, af_start)
+    trend = np.ones(n_cols, dtype=int)
+    result[0] = lo[0]
 
-        if trend == 1:
-            if low_ffill.iloc[i] < sar_raw:
-                trend = -1
-                result.iloc[i] = ep
-                ep = low_ffill.iloc[i]
-                af = af_start
-            else:
-                result.iloc[i] = min(sar_raw, low_ffill.iloc[i - 1], low_ffill.iloc[i])
-                if high_ffill.iloc[i] > ep:
-                    ep = high_ffill.iloc[i]
-                    af = min(af + af_increment, af_max)
-        elif high_ffill.iloc[i] > sar_raw:
-            trend = 1
-            result.iloc[i] = ep
-            ep = high_ffill.iloc[i]
-            af = af_start
-        else:
-            result.iloc[i] = max(sar_raw, high_ffill.iloc[i - 1], high_ffill.iloc[i])
-            if low_ffill.iloc[i] < ep:
-                ep = low_ffill.iloc[i]
-                af = min(af + af_increment, af_max)
+    for i in range(1, n_rows):
+        result[i] = result[i - 1] + af * (ep - result[i - 1])
+        sar_raw = result[i].copy()
 
-    return result
+        long_mask = trend == 1
+        reverse_to_short = long_mask & (lo[i] < sar_raw)
+        stay_long = long_mask & ~reverse_to_short
+        short_mask = ~long_mask
+        reverse_to_long = short_mask & (h[i] > sar_raw)
+        stay_short = short_mask & ~reverse_to_long
+
+        result[i] = np.where(reverse_to_short, ep, result[i])
+        ep = np.where(reverse_to_short, lo[i], ep)
+        af = np.where(reverse_to_short, af_start, af)
+        trend = np.where(reverse_to_short, -1, trend)
+
+        candidate_long = np.minimum(sar_raw, np.minimum(lo[i - 1], lo[i]))
+        result[i] = np.where(stay_long, candidate_long, result[i])
+        bump_long = stay_long & (h[i] > ep)
+        ep = np.where(bump_long, h[i], ep)
+        af = np.where(bump_long, np.minimum(af + af_increment, af_max), af)
+
+        result[i] = np.where(reverse_to_long, ep, result[i])
+        ep = np.where(reverse_to_long, h[i], ep)
+        af = np.where(reverse_to_long, af_start, af)
+        trend = np.where(reverse_to_long, 1, trend)
+
+        candidate_short = np.maximum(sar_raw, np.maximum(h[i - 1], h[i]))
+        result[i] = np.where(stay_short, candidate_short, result[i])
+        bump_short = stay_short & (lo[i] < ep)
+        ep = np.where(bump_short, lo[i], ep)
+        af = np.where(bump_short, np.minimum(af + af_increment, af_max), af)
+
+    value = result if is_frame else result[:, 0]
+    return wrap_like(value, high)
 
 
-def adx(
-    high: pd.Series, low: pd.Series, close: pd.Series, *, window: int = 14
-) -> tuple[pd.Series, pd.Series, pd.Series]:
+def adx(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> tuple[Panel, Panel, Panel]:
     """Average Directional Index. Returns (ADX, +DI, -DI)."""
+    require_aligned(high, low, close, names=("high", "low", "close"))
     up_move = high - high.shift(1)
     down_move = low.shift(1) - low
 
@@ -99,13 +122,11 @@ def adx(
     smoothed_plus_dm = plus_dm.ewm(alpha=1 / window, adjust=False).mean()
     smoothed_minus_dm = minus_dm.ewm(alpha=1 / window, adjust=False).mean()
 
-    plus_di = pd.Series(
-        np.where(smoothed_tr == 0, 0.0, 100 * smoothed_plus_dm / smoothed_tr),
-        index=smoothed_tr.index,
+    plus_di = wrap_like(
+        np.where(smoothed_tr == 0, 0.0, 100 * smoothed_plus_dm / smoothed_tr), smoothed_tr
     )
-    minus_di = pd.Series(
-        np.where(smoothed_tr == 0, 0.0, 100 * smoothed_minus_dm / smoothed_tr),
-        index=smoothed_tr.index,
+    minus_di = wrap_like(
+        np.where(smoothed_tr == 0, 0.0, 100 * smoothed_minus_dm / smoothed_tr), smoothed_tr
     )
 
     di_sum = plus_di + minus_di
@@ -118,19 +139,17 @@ def adx(
     return adx_val, plus_di, minus_di
 
 
-def dmi(
-    high: pd.Series, low: pd.Series, close: pd.Series, *, window: int = 14
-) -> tuple[pd.Series, pd.Series]:
+def dmi(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> tuple[Panel, Panel]:
     """+DI and -DI only (thin wrapper over :func:`adx`)."""
     _, plus_di, minus_di = adx(high, low, close, window=window)
     return plus_di, minus_di
 
 
-def ma_multi_align(close: pd.Series, *, windows: tuple[int, ...] = (5, 10, 20, 60)) -> pd.Series:
+def ma_multi_align(close: Panel, *, windows: tuple[int, ...] = (5, 10, 20, 60)) -> Panel:
     """Multi-MA alignment score: product of (ma_short > ma_long) across
     consecutive window pairs. 1.0 = fully bullish-aligned."""
     mas = {w: ma(close, window=w) for w in windows}
-    align = pd.Series(1.0, index=close.index)
+    align = full_like(close, 1.0)
     for i in range(len(windows) - 1):
         w_short, w_long = windows[i], windows[i + 1]
         align = align * (mas[w_short] > mas[w_long]).astype(float)

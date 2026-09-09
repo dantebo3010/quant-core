@@ -68,7 +68,9 @@ def test_apply_fill_cash_identity_holds():
 def test_apply_fill_fee_always_subtracted_regardless_of_side():
     account = _account()
     _, buy_entry = apply_fill(account, Fill("AAA", 10.0, 5.0), fee=1.0)
-    _, sell_entry = apply_fill(_account(positions={"AAA": Position(10.0, 5.0)}), Fill("AAA", -10.0, 5.0), fee=1.0)
+    _, sell_entry = apply_fill(
+        _account(positions={"AAA": Position(10.0, 5.0)}), Fill("AAA", -10.0, 5.0), fee=1.0
+    )
     assert buy_entry.cash_delta == pytest.approx(-51.0)
     assert sell_entry.cash_delta == pytest.approx(49.0)
 
@@ -145,3 +147,16 @@ def test_apply_fill_does_not_mutate_original_account():
     apply_fill(account, Fill("AAA", 50.0, 20.0), fee=0.0)
     assert account.positions["AAA"] == Position(100.0, 10.0)
     assert account.cash == 10_000.0
+
+
+def test_fill_rejects_non_positive_price():
+    with pytest.raises(ValueError):
+        Fill("AAA", 1.0, -10.0)
+    with pytest.raises(ValueError):
+        Fill("AAA", 1.0, 0.0)
+
+
+def test_apply_fill_rejects_negative_fee():
+    account = _account(cash=100.0)
+    with pytest.raises(ValueError):
+        apply_fill(account, Fill("AAA", 1.0, 10.0), fee=-5.0)

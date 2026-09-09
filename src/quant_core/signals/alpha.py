@@ -16,18 +16,13 @@ def combine_alpha_outputs(outputs: list[AlphaOutput]) -> float:
     it silently diluting the average toward zero). ``0.0`` if every
     output has zero confidence or ``outputs`` is empty.
 
-    Raises
-    ------
-    ValueError
-        If any ``confidence`` is outside ``[0, 1]``.
+    Each ``output``'s fields (``confidence`` in ``[0, 1]``, ``direction``
+    in ``{-1, 0, 1}``, etc.) are validated once, at
+    :class:`~quant_core._results.AlphaOutput` construction -- not
+    re-checked here.
     """
     if not outputs:
         return 0.0
-    for output in outputs:
-        if not 0.0 <= output.confidence <= 1.0:
-            raise ValueError(
-                f"combine_alpha_outputs: confidence must be in [0, 1], got {output.confidence}"
-            )
 
     weighted_sum = sum(o.confidence * o.score * o.direction for o in outputs if o.confidence > 0.0)
     total_confidence = sum(o.confidence for o in outputs if o.confidence > 0.0)

@@ -41,6 +41,20 @@ def test_adjust_for_splits_no_splits_is_passthrough():
     pd.testing.assert_series_equal(result, prices)
 
 
+def test_adjust_for_splits_rejects_zero_ratio():
+    idx = pd.date_range("2024-01-01", periods=2, freq="D")
+    prices = pd.Series([100.0, 50.0], index=idx)
+    with pytest.raises(ValueError):
+        adjust_for_splits(prices, {idx[1]: 0.0})
+
+
+def test_adjust_for_splits_rejects_negative_ratio():
+    idx = pd.date_range("2024-01-01", periods=2, freq="D")
+    prices = pd.Series([100.0, 50.0], index=idx)
+    with pytest.raises(ValueError):
+        adjust_for_splits(prices, {idx[1]: -2.0})
+
+
 def test_adjust_for_splits_multiple_splits_compound():
     idx = pd.date_range("2024-01-01", periods=3, freq="D")
     prices = pd.Series([100.0, 25.0, 12.5], index=idx)

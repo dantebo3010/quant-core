@@ -12,6 +12,7 @@ handling, etc.) is called out in its own function's docstring.
 
 from __future__ import annotations
 
+from quant_core._results import AlphaOutput
 from quant_core.signals.alpha import combine_alpha_outputs
 from quant_core.signals.combination import combine_signals
 from quant_core.signals.crossover import cross_above, cross_below
@@ -20,6 +21,7 @@ from quant_core.signals.ranking import long_short_quantiles, top_k_signal
 from quant_core.signals.threshold import threshold_signal
 
 __all__ = [
+    "AlphaOutput",
     "combine_alpha_outputs",
     "combine_signals",
     "cross_above",

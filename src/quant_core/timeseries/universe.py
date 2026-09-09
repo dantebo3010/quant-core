@@ -42,9 +42,22 @@ def adjust_for_splits(prices: pd.Series, splits: dict) -> pd.Series:
     backward-adjustment convention; a forward/dividend-anchored
     convention is a legitimate alternative this function does not
     provide).
+
+    Raises
+    ------
+    ValueError
+        If any ``ratio`` in ``splits`` is not strictly positive -- a
+        ``0`` ratio would divide by zero (producing ``inf``), and a
+        negative ratio would flip the adjusted price's sign, neither of
+        which is a real split.
     """
     if not splits:
         return prices.copy()
+    for ex_date, ratio in splits.items():
+        if ratio <= 0:
+            raise ValueError(
+                f"adjust_for_splits: split ratio must be positive, got {ratio!r} for {ex_date!r}"
+            )
     factor = pd.Series(1.0, index=prices.index)
     for ex_date, ratio in splits.items():
         ex_ts = pd.Timestamp(ex_date)

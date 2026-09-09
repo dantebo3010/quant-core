@@ -32,20 +32,30 @@ def hold_signal(
     takes priority over a simultaneous ``entries`` event on the same bar
     (closes rather than re-opening), the safer of the two reads since it
     never creates a same-bar round-trip the caller didn't ask for.
+
+    A ``NaN`` in ``entries``/``exits`` is treated as "no event" (``False``),
+    not as truthy -- ``bool(float("nan"))`` is ``True`` in Python/NumPy,
+    which would otherwise silently turn a missing observation into a
+    phantom entry or exit.
     """
     if exits is not None and not entries.index.equals(exits.index):
         raise ValueError("hold_signal: entries and exits must share the same index")
 
     held = np.zeros(len(entries), dtype=bool)
-    entries_arr = entries.to_numpy(dtype=bool)
-    exits_arr = exits.to_numpy(dtype=bool) if exits is not None else None
+    entries_arr = entries.fillna(False).to_numpy(dtype=bool)
+    exits_arr = exits.fillna(False).to_numpy(dtype=bool) if exits is not None else None
 
     is_held = False
     bars_since_entry = 0
     for i in range(len(entries_arr)):
         if is_held:
             bars_since_entry += 1
-            if exits_arr is not None and exits_arr[i] or periods is not None and bars_since_entry >= periods:
+            if (
+                exits_arr is not None
+                and exits_arr[i]
+                or periods is not None
+                and bars_since_entry >= periods
+            ):
                 is_held = False
         elif entries_arr[i] and not (exits_arr is not None and exits_arr[i]):
             is_held = True

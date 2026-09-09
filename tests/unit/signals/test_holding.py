@@ -55,6 +55,21 @@ def test_hold_signal_rejects_mismatched_index():
         hold_signal(entries, exits=exits)
 
 
+def test_hold_signal_nan_entry_is_not_treated_as_true():
+    # bool(float("nan")) is True in Python/NumPy -- a naive .to_numpy(dtype=bool)
+    # would turn a missing entries observation into a phantom entry.
+    entries = pd.Series([np.nan, False])
+    result = hold_signal(entries)
+    assert list(result) == [False, False]
+
+
+def test_hold_signal_nan_exit_is_not_treated_as_true():
+    entries = pd.Series([True, True])
+    exits = pd.Series([False, np.nan])
+    result = hold_signal(entries, exits=exits)
+    assert list(result) == [True, True]
+
+
 def test_debounce_signal_hand_computed():
     signal = pd.Series([True, True, False, True, False, False, True])
     result = debounce_signal(signal, min_gap=3)

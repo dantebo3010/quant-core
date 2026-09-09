@@ -7,6 +7,14 @@
 > 无业务口径；`backtest_weights`/`rebalance_backtest` 的 `lag=1` 默认与换手口径选择见
 > CHANGELOG.md Batch 18 条目。`lag=1` 仍不能替代 decision/order/fill/valuation 的
 > 完整时间线，向量化与事件回测也只在限定条件下等价；详见[领域实现调研](../research/domain-implementation-survey.md#10-backtest)。
+> **B20 修复**：`rebalance_backtest` 之前把 resample 标签（如自然月末）直接 reindex 到
+> `prices.index`，标签落在非交易日（如周末）时会被静默丢弃，导致新目标要等到下一个恰好落在
+> 交易日的标签才生效；同时它把同一个常数目标权重逐日重新喂给 `backtest_weights`，实际是"每日
+> 再平衡到目标"而不是文档声称的"held with drift"（换仓间隔期内权重从不随价格漂移）。两者均已
+> 修复：标签先并入 `prices.index` 的并集再前向填充，换仓识别改用调仓事件的序号而非权重数值是否
+> 变化（同一数值的重新下达仍算一次真实调仓）。`tests/integration/test_end_to_end_pipeline.py`
+> 现在端到端验证向量化路径与逐笔 fill+accounting 事件路径的净值在浮点精度下完全一致——这是
+> 上面"限定条件下等价"的一个具体、可复现的证据，不是新的普遍保证。
 
 ## 定义
 

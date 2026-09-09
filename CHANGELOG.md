@@ -2,6 +2,117 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 20 — hardening: boundary-condition bugs across signals/accounting/timeseries/portfolio/backtest, plus an end-to-end pipeline test
+
+A user audit of Batches 18-19's output found eight substantive defects by
+exercising boundary conditions no existing unit test covered, and asked
+for all of them fixed. No new public functions were added; every change
+here is a correctness fix, a validation addition, or a test to an
+already-admitted function.
+
+1. **`backtest.vectorized.rebalance_backtest` had two real bugs.** A
+   resampled rebalance label (e.g. a calendar month-end from `"ME"`) that
+   isn't itself a trading day (a weekend) was reindexed straight onto
+   `prices.index` and silently dropped, leaving the *old* target in
+   effect until the next label that happened to land on a trading day --
+   concretely, a target set effective "2024-08-31" (Saturday) would not
+   take effect until October if September's label also missed a trading
+   day, missing whatever rally the new target was meant to capture in
+   between. Separately, the function's docstring claimed "held with
+   drift" but the implementation fed the same constant target weight
+   into `backtest_weights` every day of the holding period, which is
+   daily re-rebalancing to that target, not drift -- a winning asset's
+   weight never actually grew between rebalances. Both fixed: the label
+   is folded into the union of `prices.index` and the rebalance
+   schedule's own index before forward-filling (so it still carries onto
+   the next real trading day instead of being lost), and the function
+   now tracks each asset's cumulative growth since its own rebalance
+   point to compute the weight *actually* held each day (constant only
+   at the moment of rebalancing, drifting afterward); turnover is
+   recomputed against that drifted weight (not a naive day-over-day diff,
+   which would count passive drift as a trade) and is now correctly
+   nonzero when a periodic schedule reasserts a numerically identical
+   target after the position has drifted away from it.
+2. **`signals.holding.hold_signal` turned a missing observation into a
+   phantom entry.** `entries.to_numpy(dtype=bool)` relies on
+   `bool(float("nan"))`, which is `True` in Python/NumPy -- `[NaN,
+   False]` produced `[True, True]` instead of treating the missing value
+   as "no event". Fixed by `.fillna(False)` before the cast, on both
+   `entries` and `exits`.
+3. **`signals.ranking.long_short_quantiles` collapsed a 50/50 long/short
+   split to all-short under ties.** When the long and short cutoffs
+   coincide (a degenerate/tied score distribution), a score can satisfy
+   both the `>=` long condition and the `<=` short condition; applying
+   the two `.where()` calls sequentially let the short assignment
+   silently overwrite every long one. Fixed by computing both boolean
+   masks first and assigning `0.0` (neutral) wherever they overlap --
+   there is no real separation in tied data, so no side should be
+   fabricated.
+4. **`AlphaOutput` had no validation and wasn't importable from
+   `quant_core.signals`.** A caller could construct one with
+   `direction=7`, negative `horizon`, out-of-range `confidence`, or
+   `valid_until` before `known_at`, and only discover the problem (if at
+   all) deep inside whatever function later consumed it -- and even then
+   had to reach into the private `quant_core._results` module to build
+   one at all, since it was never re-exported from the public
+   `quant_core.signals` package it conceptually belongs to. Fixed:
+   validation moved to `AlphaOutput.__post_init__` (fails at
+   construction, once, rather than being re-checked -- or not -- by
+   every consumer), and `AlphaOutput` is now in `quant_core.signals.__all__`.
+   `combine_alpha_outputs`'s now-redundant confidence check was removed
+   (the invariant is guaranteed by construction).
+5. **`accounting.ledger.apply_fill` accepted a negative price and a
+   negative fee.** `Fill("AAA", 1, -10)` with `fee=-5` increased cash by
+   buying stock, since `cash_delta = -quantity*price - fee` treats a
+   negative price as free money and a negative fee as a rebate. Fixed:
+   `Fill.price` is validated positive at construction (`accounting.types`),
+   and `apply_fill` rejects a negative `fee`.
+6. **`timeseries.universe.adjust_for_splits` divided by a zero split
+   ratio.** A `0.0` ratio in the `splits` dict produced `inf` (division
+   by zero) rather than being rejected; a negative ratio would have
+   flipped the adjusted price's sign. Fixed: every ratio is validated
+   positive before any division.
+7. **`portfolio.scaling.volatility_target_weights` could flip every
+   weight's sign.** `scale = min(scale, max_leverage)` with a *negative*
+   `max_leverage` floors `scale` below zero (since the unconstrained
+   `scale` is always positive), silently turning a long portfolio short.
+   Fixed: `max_leverage` is validated positive when given.
+8. **No test exercised the full pipeline end to end.** Added
+   `tests/integration/test_end_to_end_pipeline.py`, chaining PIT universe
+   -> Alpha (`AlphaOutput` + `combine_alpha_outputs`) -> Signal
+   (`long_short_quantiles`) -> Weight (`zscore_weights`) -> Market Rule
+   (`is_buyable`, blocking a limit-up entry) -> Fill (`fill_at_price`) ->
+   Accounting (`apply_fill`) -> Backtest -> Attribution
+   (`brinson_attribution`) on one small, deterministic, hand-followable
+   scenario. Unlike the unit suite, it does not re-verify each stage's
+   own formula (each already has hand-computed unit tests) -- its point
+   is the two things no single-function test can check: that a
+   vectorized backtest and a fill-by-fill event/accounting backtest of
+   the *same* realized weight path agree on NAV to floating-point
+   tolerance (built from disjoint code paths, so agreement is real
+   evidence the two ways of computing "what holding this weight path
+   means in dollars" are consistent), and that the PIT-universe and
+   market-rule stages visibly change the outcome rather than being
+   silently bypassed by the wiring. `tests/integration` was added to the
+   `core` CI job's test command alongside `tests/unit`/`tests/property`/
+   `tests/golden`.
+
+1366 unit/property/golden/integration tests (was 1345), 325 differential
+tests (unchanged -- no oracle-relevant behavior changed), all green
+against all three oracle repos. `ruff`/`mypy` clean. `docs/domains/10-backtest.md`
+updated with the `rebalance_backtest` fix; no `catalog.yaml` changes (no
+new public functions, no batch-taggable API surface change to any
+existing entry's signature that check_catalog.py tracks).
+
+**What this batch does not do**: it does not build the broader hardening
+program suggested alongside the bug report (a full A-share long-only
+reference strategy exercised across weekend/month-end, suspension,
+limit-up/limit-down, T+1, dividend, split, and delisting scenarios,
+synced against `analysis_v2`/`short-alpha-admission`/`factor-portfolio-engine`)
+-- that is a substantial new-feature-building initiative in its own
+right, not a fix to a found defect, and is left as a scoped follow-up
+decision rather than silently absorbed here.
+
 ### Batch 19 — PIT universe/calendar, AlphaOutput contract, expected-returns/score-to-weight family, cost-aware and long-short optimization, liquidity/ADV constraints, HRP, volatility targeting, attribution
 
 Follows up on the broader strategy-infrastructure scope Batch 18 explicitly

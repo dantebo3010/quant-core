@@ -209,6 +209,15 @@ class AlphaOutput:
         plus ``horizon`` periods, but is not derived automatically here
         since periods-to-timestamp conversion needs a calendar this
         module does not have (see :func:`quant_core.timeseries.calendar.shift_sessions`).
+
+    Raises
+    ------
+    ValueError
+        At construction, if ``direction`` is not one of ``-1, 0, 1``, if
+        ``horizon`` is negative, if ``confidence`` is outside ``[0, 1]``,
+        or if ``valid_until`` precedes ``known_at`` -- validated here
+        (once, at the boundary) rather than by every function that later
+        consumes an ``AlphaOutput``.
     """
 
     score: float
@@ -217,6 +226,25 @@ class AlphaOutput:
     confidence: float
     known_at: object
     valid_until: object
+
+    def __post_init__(self) -> None:
+        if self.direction not in (-1, 0, 1):
+            raise ValueError(
+                f"AlphaOutput.direction must be one of -1, 0, 1, got {self.direction!r}"
+            )
+        if self.horizon < 0:
+            raise ValueError(f"AlphaOutput.horizon must be non-negative, got {self.horizon!r}")
+        if not 0.0 <= self.confidence <= 1.0:
+            raise ValueError(f"AlphaOutput.confidence must be in [0, 1], got {self.confidence!r}")
+        # known_at/valid_until are typed `object` (any orderable value the
+        # caller uses, e.g. int or pd.Timestamp) -- mypy can't verify `<`
+        # across an unconstrained type, but the comparison itself is the
+        # whole point of this check.
+        if self.valid_until < self.known_at:  # type: ignore[operator]
+            raise ValueError(
+                f"AlphaOutput.valid_until ({self.valid_until!r}) must not precede "
+                f"known_at ({self.known_at!r})"
+            )
 
 
 @dataclass(frozen=True)

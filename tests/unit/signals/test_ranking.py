@@ -72,3 +72,25 @@ def test_long_short_quantiles_propagates_nan():
     scores = pd.Series([1.0, np.nan, 3.0])
     result = long_short_quantiles(scores, long_quantile=0.5, short_quantile=0.5)
     assert np.isnan(result.iloc[1])
+
+
+def test_long_short_quantiles_all_tied_scores_is_neutral_not_all_short():
+    # With every score identical, the 50th-percentile long and short
+    # cutoffs coincide, so every score satisfies both the ">=" and "<="
+    # conditions. Applying long-then-short sequentially would let the
+    # short assignment silently overwrite every long one, making a
+    # supposedly 50/50 long/short split come out entirely short. There is
+    # no real separation in tied data, so the correct answer is neutral.
+    scores = pd.Series([5.0, 5.0, 5.0, 5.0])
+    result = long_short_quantiles(scores, long_quantile=0.5, short_quantile=0.5)
+    assert list(result) == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_long_short_quantiles_partial_tie_at_cutoff_is_neutral_for_tied_values_only():
+    scores = pd.Series([1.0, 5.0, 5.0, 5.0, 9.0])
+    result = long_short_quantiles(scores, long_quantile=0.5, short_quantile=0.5)
+    # median (5.0) is both the long and short cutoff here -> neutral;
+    # the clear extremes are still correctly classified.
+    assert result.iloc[0] == -1.0
+    assert result.iloc[4] == 1.0
+    assert list(result.iloc[1:4]) == [0.0, 0.0, 0.0]

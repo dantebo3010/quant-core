@@ -7,9 +7,12 @@ panels the caller has already decided how to weight.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Mapping
 
-from quant_core._panel import full_like
+import numpy as np
+
+from quant_core._panel import full_like, wrap_like
 from quant_core._typing import Panel
 from quant_core._validate import require_aligned
 
@@ -69,3 +72,64 @@ def combine_factors(
     for name, panel in zip(names, panels):
         result = result + used_weights[name] * panel
     return result
+
+
+def _stack(panels: tuple[Panel, ...]) -> tuple[np.ndarray, Panel]:
+    """Stack N aligned Series/DataFrames along a new leading axis (shape
+    ``(N, n_rows)`` or ``(N, n_rows, n_cols)``), so an ``np.nan*``
+    reduction along ``axis=0`` combines the N *arguments* elementwise --
+    not ``pd.concat(panels, axis=1).reduce(axis=1)``, which is only
+    correct when every argument is a plain Series: for two or more
+    DataFrame arguments it flattens their columns together instead of
+    reducing position-wise (the same hazard documented on
+    ``quant_core._panel.elementwise_max``).
+    """
+    if not panels:
+        raise ValueError("vec_*: at least one argument is required")
+    require_aligned(*panels, names=[f"arg{i}" for i in range(len(panels))])
+    return np.stack([p.to_numpy(dtype=float) for p in panels], axis=0), panels[0]
+
+
+def _nan_reduce(fn, stacked: np.ndarray) -> np.ndarray:
+    """Run an ``np.nan*`` reduction along axis 0, suppressing numpy's
+    "All-NaN slice encountered" RuntimeWarning -- an all-NaN position is
+    an expected input here (a date where every argument is missing for
+    that symbol), not a warning-worthy anomaly, and ``np.errstate`` does
+    not silence this particular warning (it is emitted via Python's
+    ``warnings`` module, not the C-level floating-point-error mechanism)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return fn(stacked, axis=0)
+
+
+def vec_avg(*series_args: Panel) -> Panel:
+    """Elementwise mean across two or more aligned Series/DataFrames,
+    ignoring NaN unless every argument is NaN at that position (matches
+    ``pd.concat(series_args, axis=1).mean(axis=1)`` for Series arguments;
+    see :func:`_stack` for why that formula itself is not reused
+    directly)."""
+    stacked, like = _stack(series_args)
+    return wrap_like(_nan_reduce(np.nanmean, stacked), like)
+
+
+def vec_sum(*series_args: Panel) -> Panel:
+    """Elementwise sum across two or more aligned Series/DataFrames. A
+    position where every argument is NaN sums to 0.0, not NaN -- this
+    matches ``pd.concat(series_args, axis=1).sum(axis=1)``'s own
+    (pandas-standard) treatment of an all-missing sum as zero."""
+    stacked, like = _stack(series_args)
+    return wrap_like(np.nansum(stacked, axis=0), like)
+
+
+def vec_min(*series_args: Panel) -> Panel:
+    """Elementwise minimum across two or more aligned Series/DataFrames,
+    ignoring NaN unless every argument is NaN at that position."""
+    stacked, like = _stack(series_args)
+    return wrap_like(_nan_reduce(np.nanmin, stacked), like)
+
+
+def vec_max(*series_args: Panel) -> Panel:
+    """Elementwise maximum across two or more aligned Series/DataFrames,
+    ignoring NaN unless every argument is NaN at that position."""
+    stacked, like = _stack(series_args)
+    return wrap_like(_nan_reduce(np.nanmax, stacked), like)

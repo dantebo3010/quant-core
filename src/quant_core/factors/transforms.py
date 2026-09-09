@@ -21,7 +21,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from quant_core._validate import require_series
+from quant_core._typing import Panel
+from quant_core._validate import require_series, require_series_or_dataframe
 
 
 def ts_skewness(series: pd.Series, *, window: int) -> pd.Series:
@@ -196,3 +197,73 @@ def humpdecay(series: pd.Series, *, hump: float = 0.01) -> pd.Series:
     require_series(series, "series")
     diff = series.diff().fillna(0.0).clip(-hump, hump)
     return diff.cumsum() + series.iloc[0]
+
+
+# --- Axis-polymorphic (Panel, decision D1): new in batch F3, unlike the
+# functions above this line which predate D1 and remain Series-only. ---
+
+
+def decay_linear(series: Panel, *, window: int) -> Panel:
+    """Linearly weighted trailing average: weights ``[1, 2, ..., n]``
+    within each window (most recent bar weighted highest) -- the
+    WorldQuant "decay_linear" operator. Loose warm-up (``min_periods=1``).
+    Equivalent in shape to :func:`quant_core.indicators.moving.wma`, kept
+    as a separate name to match the source DSL operator it is ported
+    from.
+    """
+    require_series_or_dataframe(series, "series")
+    if window < 1:
+        raise ValueError(f"decay_linear: window must be >= 1, got {window}")
+
+    def _decay(x: np.ndarray) -> float:
+        w = np.arange(1, len(x) + 1, dtype=float)
+        return float(np.dot(x, w) / w.sum())
+
+    return series.rolling(window, min_periods=1).apply(_decay, raw=True)
+
+
+def ts_product(series: Panel, *, window: int) -> Panel:
+    """Rolling product. Loose warm-up (``min_periods=1``)."""
+    require_series_or_dataframe(series, "series")
+    if window < 1:
+        raise ValueError(f"ts_product: window must be >= 1, got {window}")
+    return series.rolling(window, min_periods=1).apply(np.prod, raw=True)
+
+
+def ts_av_diff(series: Panel, *, window: int) -> Panel:
+    """Deviation from the rolling mean: ``series - ts_mean(series, window)``.
+    Loose warm-up (``min_periods=1``)."""
+    require_series_or_dataframe(series, "series")
+    return series - series.rolling(window, min_periods=1).mean()
+
+
+def quantile(series: Panel, *, q: float, window: int | None = None) -> Panel:
+    """A quantile threshold: rolling if ``window`` is given, or a single
+    whole-series (per-column, for a panel) threshold broadcast across
+    every row if ``window`` is None (the default).
+
+    Parameters
+    ----------
+    series : pd.Series | pd.DataFrame
+    q : float
+        Quantile in [0, 1].
+    window : int | None
+        None (default): one threshold per column, computed over the whole
+        series and repeated at every row -- not a rolling computation.
+        int: a rolling ``window``-bar quantile instead (``min_periods=1``).
+
+    Returns
+    -------
+    pd.Series | pd.DataFrame
+        Same shape as ``series``.
+    """
+    require_series_or_dataframe(series, "series")
+    if window is None:
+        threshold = series.quantile(q)
+        if isinstance(series, pd.DataFrame):
+            broadcast = np.broadcast_to(threshold.to_numpy(), series.shape).copy()
+            return pd.DataFrame(broadcast, index=series.index, columns=series.columns)
+        return pd.Series(threshold, index=series.index)
+    if window < 1:
+        raise ValueError(f"quantile: window must be >= 1, got {window}")
+    return series.rolling(window, min_periods=1).quantile(q)

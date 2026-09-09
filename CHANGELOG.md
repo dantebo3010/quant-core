@@ -2,6 +2,79 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 26 (F3) — remaining Tonghuashun/WorldQuant operators: dma, ts_zscore, ts_argmax/argmin, ts_corr/cov, decay_linear, ts_product, ts_av_diff, quantile, vec_avg/sum/min/max
+
+Third batch of `docs/migration/factor-core-plan.md`. A full scan of
+`analysis_v2/factors/expression/functions.py` (901 lines) and
+`phase2_ops.py` (304 lines) — the two files B7/B8/B24/B25 have already
+drawn most of `quant_core.indicators.ts_ops` and
+`quant_core.factors.transforms`/`group_ops` from — turned up 14 more
+functions with no existing equivalent. Everything else in those two files
+is either already ported under a different name (`SMA`/`MA` → `moving.ma`,
+`HHV`/`LLV` → `channel.hhv`/`llv`, `RSI`/`MACD`/`ATR`/`OBV`/`BBANDS`/`CCI`/
+`ADX`/`KDJ`/`WR`/`WMA`/`VWMA` → the matching `quant_core.indicators`
+function, `rank`/`zscore`/`group_rank`/`group_zscore` → `cross_section`/
+`group_ops`, `boll_upper`/`_lower`/`_mid` → `channel.boll`), a one-line
+numpy wrap not worth a dedicated public function (`MAX`/`MIN`/`ABS`/
+`SQRT`/`LN`/`POW`/`sign`/`exp`/`tanh`/`sigmoid`/`clip`/`where`/
+`sign_power`/`power`/`IF`/`BETWEEN`/`UP`/`DOWN`), or out of scope
+(`trade_when` is a strategy-construction rule, not a math primitive).
+
+New, all axis-polymorphic (`Panel`, decision D1):
+
+- `indicators.ts_ops.dma(series, *, alpha)` — dynamic/time-varying-alpha
+  EMA. A scalar `alpha` delegates to `series.ewm()`; a Panel `alpha` runs
+  the row-by-row recursion vectorized over `(n_rows, n_symbols)` arrays,
+  same treatment as `kama`/`sar` in B24 (checked element-for-element
+  against the source before adopting). One deliberate divergence: a Panel
+  `alpha` must match `series`'s shape exactly (`require_aligned`) — the
+  source indexed a same-length-assumed array with no shape check at all,
+  silently misaligning or index-erroring on a mismatch instead of raising.
+- `indicators.ts_ops.ts_zscore(series, *, window)`,
+  `ts_argmax`/`ts_argmin(series, *, window)`,
+  `ts_corr`/`ts_cov(x, y, *, window)` — straightforward rolling ops; `pandas`
+  already generalizes `.rolling().corr()`/`.cov()` and
+  `.rolling().apply(..., raw=True)` per column, so these needed no
+  rewrite beyond widened types. `ts_argmax`/`ts_argmin` keep the source's
+  own indexing convention (position from the start of the window) rather
+  than the more common WorldQuant "bars since the extreme" convention —
+  documented explicitly since the two are easy to confuse.
+- `factors.transforms.decay_linear(series, *, window)` (WorldQuant linear
+  decay), `ts_product(series, *, window)`, `ts_av_diff(series, *, window)`,
+  `quantile(series, *, q, window=None)` — the last has two modes:
+  `window=None` (default) is a single per-column threshold over the whole
+  series broadcast down every row, `window=<int>` is a rolling quantile.
+- `factors.combine.vec_avg/vec_sum/vec_min/vec_max(*series_args)` — a
+  variadic elementwise reduce across N aligned Series/DataFrames. The
+  source computed all four as
+  `pd.concat(args, axis=1).{mean,sum,min,max}(axis=1)`, which is *only*
+  correct when every argument is a plain Series — for two or more
+  DataFrame arguments it flattens their columns together instead of
+  reducing position-wise, the exact hazard already fixed for
+  `true_range` and the candle shadow-ratio functions in B24. Reimplemented
+  as a genuine N-ary stack-and-reduce (`combine._stack` + `np.nanmean`/
+  `nansum`/`nanmin`/`nanmax` along the new leading axis), verified to
+  reproduce the source's formula exactly on the Series inputs it was
+  written for. One numpy wrinkle handled explicitly: `np.nanmin`/`nanmax`
+  raise a `RuntimeWarning` on an all-NaN slice that `np.errstate` does
+  *not* suppress (it is emitted via Python's `warnings` module, not the
+  C-level floating-point-error mechanism) — an all-NaN position is an
+  expected input here (every argument missing for one symbol on one
+  date), not a warning-worthy anomaly, so it is suppressed via
+  `warnings.catch_warnings()` instead.
+
+All 14 differential-test against the real `analysis_v2` source
+(`tests/differential/indicators/test_ts_ops_vs_analysis_v2.py`,
+`tests/differential/factors/test_phase2_vs_analysis_v2.py`,
+`tests/differential/factors/test_transforms_f3_vs_analysis_v2.py`), and
+carry the same axis-polymorphism property coverage as every batch since
+B24 (`tests/property/indicators/test_axis_polymorphism.py`'s CASES table
+and coverage guard now include all 6 `ts_ops` additions, plus a dedicated
+test for `dma`'s Panel-alpha path since CASES only carries static kwargs;
+`tests/property/factors/test_f3_axis_polymorphism.py` covers the other 8).
+`docs/api-snapshot.txt` gains 14 signatures; `docs/migration/catalog.yaml`
+gains 14 entries under batch B26, each with a golden anchor.
+
 ### Batch 25 (F2) — factor construction primitives: momentum, reversal, realized_volatility, amihud_illiquidity, value_ratio, combine_factors
 
 Second batch of `docs/migration/factor-core-plan.md`. `quant_core.factors`

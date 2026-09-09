@@ -96,6 +96,16 @@ CASES: list[Case] = [
     (ts_ops.bars_since, ("cond",), {}),
     (ts_ops.bars_since_count, ("cond",), {}),
     (ts_ops.cross, ("close", "open"), {}),
+    # ts_ops.py, F3 additions -- dma's scalar-alpha path only (it delegates
+    # to .ewm(), already covered generally); its Panel-alpha recursion
+    # path gets a dedicated, stronger test below since CASES only carries
+    # static kwargs, not per-seed panel-valued ones.
+    (ts_ops.dma, ("close",), {"alpha": 0.4}),
+    (ts_ops.ts_zscore, ("close",), {"window": 5}),
+    (ts_ops.ts_argmax, ("close",), {"window": 5}),
+    (ts_ops.ts_argmin, ("close",), {"window": 5}),
+    (ts_ops.ts_corr, ("close", "open"), {"window": 5}),
+    (ts_ops.ts_cov, ("close", "open"), {"window": 5}),
     # volatility.py
     (volatility.true_range, ("high", "low", "close"), {}),
     (volatility.atr, ("high", "low", "close"), {"window": 10}),
@@ -177,3 +187,22 @@ def test_every_panel_function_is_covered() -> None:
     covered_names = {fn.__name__ for fn, _roles, _kwargs in CASES}
     missing = set(pkg.__all__) - covered_names
     assert not missing, f"indicators missing from CASES: {sorted(missing)}"
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_dma_panel_alpha_column_independent(panel_ohlc_factory, seed: int) -> None:
+    """dma's Panel-alpha path is a row-by-row recursion vectorized over
+    (n_rows, n_symbols) arrays (like kama/sar in F1) -- the one part of
+    dma real enough to need its own column-independence check, since
+    CASES above only exercises the scalar-alpha path (a thin .ewm()
+    delegate already covered by every other rolling-based function)."""
+    panels = _panels(panel_ohlc_factory, n_dates=40, n_symbols=3, seed=seed)
+    close = panels["close"]
+    # A panel-shaped alpha in (0, 1], derived from |returns| so it varies
+    # by both date and symbol.
+    alpha = (close.pct_change().abs().clip(upper=0.99) + 0.01).fillna(0.5)
+
+    panel_result = ts_ops.dma(close, alpha=alpha)
+    for symbol in close.columns:
+        series_result = ts_ops.dma(close[symbol], alpha=alpha[symbol])
+        _assert_matches(panel_result[symbol], series_result)

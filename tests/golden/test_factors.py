@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from quant_core.factors.combine import combine_factors
+from quant_core.factors.combine import combine_factors, vec_avg, vec_max, vec_min, vec_sum
 from quant_core.factors.construction import (
     amihud_illiquidity,
     momentum,
@@ -18,6 +18,7 @@ from quant_core.factors.cross_section import (
     winsorize,
 )
 from quant_core.factors.neutralize import neutralize
+from quant_core.factors.transforms import decay_linear, quantile, ts_av_diff, ts_product
 from tests.golden._harness import assert_golden
 
 RTOL = 1e-10
@@ -112,3 +113,44 @@ def test_golden_combine_factors(panel_ohlc_factory):
         weights={"close": 2.0, "volume": 1.0},
     )
     assert_golden("factors.combine_factors", {"seed": 210}, result, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_decay_linear(panel_ohlc_factory):
+    close = panel_ohlc_factory(30, 5, seed=211)["close"]
+    result = decay_linear(close, window=8)
+    assert_golden("factors.decay_linear", {"seed": 211}, result, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_ts_product(panel_ohlc_factory):
+    close = panel_ohlc_factory(30, 5, seed=212)["close"] * 0.01 + 1.0
+    result = ts_product(close, window=5)
+    assert_golden("factors.ts_product", {"seed": 212}, result, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_ts_av_diff(panel_ohlc_factory):
+    close = panel_ohlc_factory(30, 5, seed=213)["close"]
+    result = ts_av_diff(close, window=8)
+    assert_golden("factors.ts_av_diff", {"seed": 213}, result, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_quantile(panel_ohlc_factory):
+    close = panel_ohlc_factory(30, 5, seed=214)["close"]
+    assert_golden(
+        "factors.quantile_no_window", {"seed": 214}, quantile(close, q=0.3), rtol=RTOL, atol=ATOL
+    )
+    assert_golden(
+        "factors.quantile_rolling",
+        {"seed": 214},
+        quantile(close, q=0.3, window=8),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_vec_functions(panel_ohlc_factory):
+    panels = panel_ohlc_factory(30, 5, seed=215)
+    a, b, c = panels["close"], panels["open"], panels["volume"]
+    assert_golden("factors.vec_avg", {"seed": 215}, vec_avg(a, b, c), rtol=RTOL, atol=ATOL)
+    assert_golden("factors.vec_sum", {"seed": 215}, vec_sum(a, b, c), rtol=RTOL, atol=ATOL)
+    assert_golden("factors.vec_min", {"seed": 215}, vec_min(a, b, c), rtol=RTOL, atol=ATOL)
+    assert_golden("factors.vec_max", {"seed": 215}, vec_max(a, b, c), rtol=RTOL, atol=ATOL)

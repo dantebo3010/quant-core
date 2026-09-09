@@ -5,7 +5,7 @@ docs/migration/inventory.md section 3, B1.
 
 from __future__ import annotations
 
-from quant_core.factors.combine import combine_factors
+from quant_core.factors.combine import combine_factors, vec_avg, vec_max, vec_min, vec_sum
 from quant_core.factors.construction import (
     amihud_illiquidity,
     momentum,
@@ -32,13 +32,17 @@ from quant_core.factors.neutralize import neutralize
 from quant_core.factors.transforms import (
     bucket,
     days_from_last_change,
+    decay_linear,
     humpdecay,
     last_diff_value,
     normalize,
     pasteurize,
+    quantile,
+    ts_av_diff,
     ts_backfill,
     ts_ir,
     ts_kurtosis,
+    ts_product,
     ts_regression,
     ts_skewness,
 )
@@ -50,6 +54,7 @@ __all__ = [
     "cross_rank",
     "cross_zscore",
     "days_from_last_change",
+    "decay_linear",
     "demean",
     "group_mean",
     "group_neutralize",
@@ -62,15 +67,22 @@ __all__ = [
     "neutralize",
     "normalize",
     "pasteurize",
+    "quantile",
     "quantile_bucket",
     "realized_volatility",
     "reversal",
+    "ts_av_diff",
     "ts_backfill",
     "ts_ir",
     "ts_kurtosis",
+    "ts_product",
     "ts_regression",
     "ts_skewness",
     "value_ratio",
+    "vec_avg",
+    "vec_max",
+    "vec_min",
+    "vec_sum",
     "vector_neut",
     "winsorize",
 ]

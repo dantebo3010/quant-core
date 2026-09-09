@@ -89,8 +89,12 @@ quant_core.execution.sizing.filter_minimum_notional(trades: np.ndarray, prices: 
 quant_core.execution.sizing.round_lots(quantities: np.ndarray, lot_sizes: np.ndarray | float, *, method: str='toward_zero') -> np.ndarray
 quant_core.execution.sizing.target_quantities(weights: np.ndarray, equity: float, prices: np.ndarray, *, multipliers: np.ndarray | None=None) -> np.ndarray
 quant_core.execution.sizing.trade_deltas(current_quantities: np.ndarray, target_quantities: np.ndarray) -> np.ndarray
-quant_core.factors.__all__: amihud_illiquidity, bucket, combine_factors, cross_rank, cross_zscore, days_from_last_change, demean, group_mean, group_neutralize, group_rank, group_vector_neut, group_zscore, humpdecay, last_diff_value, momentum, neutralize, normalize, pasteurize, quantile_bucket, realized_volatility, reversal, ts_backfill, ts_ir, ts_kurtosis, ts_regression, ts_skewness, value_ratio, vector_neut, winsorize
+quant_core.factors.__all__: amihud_illiquidity, bucket, combine_factors, cross_rank, cross_zscore, days_from_last_change, decay_linear, demean, group_mean, group_neutralize, group_rank, group_vector_neut, group_zscore, humpdecay, last_diff_value, momentum, neutralize, normalize, pasteurize, quantile, quantile_bucket, realized_volatility, reversal, ts_av_diff, ts_backfill, ts_ir, ts_kurtosis, ts_product, ts_regression, ts_skewness, value_ratio, vec_avg, vec_max, vec_min, vec_sum, vector_neut, winsorize
 quant_core.factors.combine.combine_factors(factors: Mapping[str, Panel], *, weights: Mapping[str, float] | None=None, normalize: bool=True) -> Panel
+quant_core.factors.combine.vec_avg(*series_args: Panel) -> Panel
+quant_core.factors.combine.vec_max(*series_args: Panel) -> Panel
+quant_core.factors.combine.vec_min(*series_args: Panel) -> Panel
+quant_core.factors.combine.vec_sum(*series_args: Panel) -> Panel
 quant_core.factors.construction.amihud_illiquidity(returns: Panel, turnover_value: Panel, *, window: int) -> Panel
 quant_core.factors.construction.momentum(close: Panel, *, window: int, skip: int=0) -> Panel
 quant_core.factors.construction.realized_volatility(returns: Panel, *, window: int, ddof: int, periods_per_year: float | None) -> Panel
@@ -110,16 +114,20 @@ quant_core.factors.group_ops.vector_neut(y: pd.Series, x: pd.Series) -> pd.Serie
 quant_core.factors.neutralize.neutralize(panel: pd.DataFrame, *, industry: pd.Series, min_group_size: int=10, on_insufficient: str='nan') -> pd.DataFrame
 quant_core.factors.transforms.bucket(series: pd.Series, *, n_buckets: int=5) -> pd.Series
 quant_core.factors.transforms.days_from_last_change(series: pd.Series) -> pd.Series
+quant_core.factors.transforms.decay_linear(series: Panel, *, window: int) -> Panel
 quant_core.factors.transforms.humpdecay(series: pd.Series, *, hump: float=0.01) -> pd.Series
 quant_core.factors.transforms.last_diff_value(series: pd.Series, *, window: int) -> pd.Series
 quant_core.factors.transforms.normalize(series: pd.Series) -> pd.Series
 quant_core.factors.transforms.pasteurize(series: pd.Series, *, lower_q: float=0.01, upper_q: float=0.99) -> pd.Series
+quant_core.factors.transforms.quantile(series: Panel, *, q: float, window: int | None=None) -> Panel
+quant_core.factors.transforms.ts_av_diff(series: Panel, *, window: int) -> Panel
 quant_core.factors.transforms.ts_backfill(series: pd.Series, *, window: int) -> pd.Series
 quant_core.factors.transforms.ts_ir(series: pd.Series, *, window: int) -> pd.Series
 quant_core.factors.transforms.ts_kurtosis(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.ts_product(series: Panel, *, window: int) -> Panel
 quant_core.factors.transforms.ts_regression(y: pd.Series, x: pd.Series, *, window: int, lag: int=0, rettype: int) -> pd.Series
 quant_core.factors.transforms.ts_skewness(series: pd.Series, *, window: int) -> pd.Series
-quant_core.indicators.__all__: adx, atr, atr_norm, bars_since, bars_since_count, bias, body_ratio, boll, boll_width, breakout_strength, cci, close_location_value, close_open_ratio, cmf, cross, distance_to_high, distance_to_low, dmi, ema, force_index, garman_klass_volatility, hhv, high_low_ratio, highest, kama, kdj, llv, lower_shadow_ratio, lowest, ma, ma_multi_align, macd, mfi, momentum, obv, parkinson_volatility, percentile_rank, ref, roc, rogers_satchell_volatility, rsi, sar, sma, true_range, ts_all, ts_any, ts_count, ts_diff, ts_rank, ts_slope, ts_std, ts_sum, upper_shadow_ratio, vol_ratio, vol_ratio_cross, vwma, wma, wr
+quant_core.indicators.__all__: adx, atr, atr_norm, bars_since, bars_since_count, bias, body_ratio, boll, boll_width, breakout_strength, cci, close_location_value, close_open_ratio, cmf, cross, distance_to_high, distance_to_low, dma, dmi, ema, force_index, garman_klass_volatility, hhv, high_low_ratio, highest, kama, kdj, llv, lower_shadow_ratio, lowest, ma, ma_multi_align, macd, mfi, momentum, obv, parkinson_volatility, percentile_rank, ref, roc, rogers_satchell_volatility, rsi, sar, sma, true_range, ts_all, ts_any, ts_argmax, ts_argmin, ts_corr, ts_count, ts_cov, ts_diff, ts_rank, ts_slope, ts_std, ts_sum, ts_zscore, upper_shadow_ratio, vol_ratio, vol_ratio_cross, vwma, wma, wr
 quant_core.indicators.candle.body_ratio(open_: Panel, high: Panel, low: Panel, close: Panel) -> Panel
 quant_core.indicators.candle.close_location_value(high: Panel, low: Panel, close: Panel) -> Panel
 quant_core.indicators.candle.close_open_ratio(close: Panel, open_: Panel) -> Panel
@@ -156,15 +164,21 @@ quant_core.indicators.trend.sar(high: Panel, low: Panel, *, af_start: float=0.02
 quant_core.indicators.ts_ops.bars_since(condition: Panel) -> Panel
 quant_core.indicators.ts_ops.bars_since_count(condition: Panel) -> Panel
 quant_core.indicators.ts_ops.cross(x: Panel, y: Panel) -> Panel
+quant_core.indicators.ts_ops.dma(series: Panel, *, alpha: float | Panel) -> Panel
 quant_core.indicators.ts_ops.ref(series: Panel, *, periods: int) -> Panel
 quant_core.indicators.ts_ops.ts_all(condition: Panel, *, window: int, min_periods: int=1) -> Panel
 quant_core.indicators.ts_ops.ts_any(condition: Panel, *, window: int, min_periods: int=1) -> Panel
+quant_core.indicators.ts_ops.ts_argmax(series: Panel, *, window: int) -> Panel
+quant_core.indicators.ts_ops.ts_argmin(series: Panel, *, window: int) -> Panel
+quant_core.indicators.ts_ops.ts_corr(x: Panel, y: Panel, *, window: int) -> Panel
 quant_core.indicators.ts_ops.ts_count(condition: Panel, *, window: int, min_periods: int=1) -> Panel
+quant_core.indicators.ts_ops.ts_cov(x: Panel, y: Panel, *, window: int) -> Panel
 quant_core.indicators.ts_ops.ts_diff(series: Panel, *, periods: int=1) -> Panel
 quant_core.indicators.ts_ops.ts_rank(series: Panel, *, window: int) -> Panel
 quant_core.indicators.ts_ops.ts_slope(series: Panel, *, window: int) -> Panel
 quant_core.indicators.ts_ops.ts_std(series: Panel, *, window: int, ddof: int=1, min_periods: int | None=None) -> Panel
 quant_core.indicators.ts_ops.ts_sum(series: Panel, *, window: int, min_periods: int | None=None) -> Panel
+quant_core.indicators.ts_ops.ts_zscore(series: Panel, *, window: int) -> Panel
 quant_core.indicators.volatility.atr(high: Panel, low: Panel, close: Panel, *, window: int=14) -> Panel
 quant_core.indicators.volatility.atr_norm(high: Panel, low: Panel, close: Panel, *, window: int=14) -> Panel
 quant_core.indicators.volatility.garman_klass_volatility(open_: Panel, high: Panel, low: Panel, close: Panel, *, window: int=20, periods_per_year: float | None) -> Panel

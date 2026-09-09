@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from quant_core.factors.combine import vec_avg, vec_max, vec_min, vec_sum
 from quant_core.factors.group_ops import (
     group_mean,
     group_neutralize,
@@ -20,6 +21,7 @@ from quant_core.factors.transforms import (
     last_diff_value,
     normalize,
     pasteurize,
+    quantile,
     ts_backfill,
     ts_ir,
     ts_kurtosis,
@@ -50,7 +52,9 @@ def test_ts_kurtosis_matches_legacy(p2, series_factory):
 
 def test_ts_ir_matches_legacy(p2, series_factory):
     s = series_factory(40, seed=2)
-    np.testing.assert_allclose(ts_ir(s, window=8).to_numpy(), p2.ts_ir(s, 8).to_numpy(), equal_nan=True)
+    np.testing.assert_allclose(
+        ts_ir(s, window=8).to_numpy(), p2.ts_ir(s, 8).to_numpy(), equal_nan=True
+    )
 
 
 def test_ts_backfill_matches_legacy(p2, series_factory):
@@ -106,7 +110,9 @@ def test_humpdecay_matches_legacy(p2, series_factory):
 def test_vector_neut_matches_legacy(p2, series_factory):
     y = series_factory(30, seed=11)
     x = series_factory(30, seed=12)
-    np.testing.assert_allclose(vector_neut(y, x).to_numpy(), p2.vector_neut(y, x).to_numpy(), equal_nan=True)
+    np.testing.assert_allclose(
+        vector_neut(y, x).to_numpy(), p2.vector_neut(y, x).to_numpy(), equal_nan=True
+    )
 
 
 def test_group_neutralize_matches_legacy(p2):
@@ -120,7 +126,9 @@ def test_group_neutralize_matches_legacy(p2):
 def test_group_mean_matches_legacy(p2):
     s = pd.Series([1.0, 3.0, 10.0, 20.0])
     group = pd.Series(["a", "a", "b", "b"])
-    np.testing.assert_allclose(group_mean(s, group=group).to_numpy(), p2.group_mean(s, group).to_numpy())
+    np.testing.assert_allclose(
+        group_mean(s, group=group).to_numpy(), p2.group_mean(s, group).to_numpy()
+    )
 
 
 def test_group_rank_matches_legacy(p2):
@@ -137,3 +145,40 @@ def test_group_zscore_matches_legacy(p2):
     np.testing.assert_allclose(
         group_zscore(s, group=group).to_numpy(), p2.group_zscore_cs(s, group).to_numpy()
     )
+
+
+# --- F3 additions ---
+
+
+def test_quantile_no_window_matches_legacy(p2, series_factory):
+    s = series_factory(30, seed=13)
+    ours = quantile(s, q=0.3)
+    theirs = p2.quantile(s, 0.3)
+    np.testing.assert_allclose(ours.to_numpy(), theirs.to_numpy())
+
+
+def test_quantile_rolling_matches_legacy(p2, series_factory):
+    s = series_factory(30, seed=14)
+    ours = quantile(s, q=0.3, window=6)
+    theirs = p2.quantile(s, 0.3, 6)
+    np.testing.assert_allclose(ours.to_numpy(), theirs.to_numpy(), equal_nan=True)
+
+
+def test_vec_avg_matches_legacy(p2, series_factory):
+    a, b, c = series_factory(20, seed=15), series_factory(20, seed=16), series_factory(20, seed=17)
+    np.testing.assert_allclose(vec_avg(a, b, c).to_numpy(), p2.vec_avg(a, b, c).to_numpy())
+
+
+def test_vec_sum_matches_legacy(p2, series_factory):
+    a, b, c = series_factory(20, seed=18), series_factory(20, seed=19), series_factory(20, seed=20)
+    np.testing.assert_allclose(vec_sum(a, b, c).to_numpy(), p2.vec_sum(a, b, c).to_numpy())
+
+
+def test_vec_min_matches_legacy(p2, series_factory):
+    a, b, c = series_factory(20, seed=21), series_factory(20, seed=22), series_factory(20, seed=23)
+    np.testing.assert_allclose(vec_min(a, b, c).to_numpy(), p2.vec_min(a, b, c).to_numpy())
+
+
+def test_vec_max_matches_legacy(p2, series_factory):
+    a, b, c = series_factory(20, seed=24), series_factory(20, seed=25), series_factory(20, seed=26)
+    np.testing.assert_allclose(vec_max(a, b, c).to_numpy(), p2.vec_max(a, b, c).to_numpy())

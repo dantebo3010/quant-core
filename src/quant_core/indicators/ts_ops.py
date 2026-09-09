@@ -19,8 +19,9 @@ function, not a blanket choice.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 
-from quant_core._panel import row_positions_like
+from quant_core._panel import full_like, row_positions_like, wrap_like
 from quant_core._typing import Panel
 from quant_core._validate import require_aligned, require_series_or_dataframe
 
@@ -170,6 +171,106 @@ def bars_since_count(condition: Panel) -> Panel:
     cumsum = truth.cumsum()
     baseline = cumsum.where(~truth, other=np.nan).ffill().fillna(0)
     return cumsum - baseline
+
+
+def dma(series: Panel, *, alpha: float | Panel) -> Panel:
+    """Dynamic Moving Average: an EMA whose smoothing factor can vary bar
+    by bar. ``result[0] = series[0]``; thereafter
+    ``result[i] = alpha[i] * series[i] + (1 - alpha[i]) * result[i - 1]``.
+
+    Parameters
+    ----------
+    series : pd.Series | pd.DataFrame
+    alpha : float | pd.Series | pd.DataFrame
+        A constant in ``(0, 1]`` (delegates to ``series.ewm(alpha=alpha,
+        adjust=False).mean()``, matching the source's fast path exactly),
+        or a Panel the same shape as ``series`` giving a per-bar smoothing
+        factor. NaN entries in a Panel ``alpha`` are treated as 1.0 (full
+        weight on the current bar), matching the source. Unlike the
+        source, a Panel ``alpha`` must match ``series``'s shape exactly
+        (checked via :func:`quant_core._validate.require_aligned`) -- the
+        source indexed a same-length-assumed array with no shape check at
+        all, which silently misaligns or index-errors on a mismatch
+        instead of raising a clear error.
+
+    Returns
+    -------
+    pd.Series | pd.DataFrame
+        Same shape as ``series``. Empty input returns empty output.
+    """
+    require_series_or_dataframe(series, "series")
+    if isinstance(alpha, (int, float)):
+        if not (0 < alpha <= 1):
+            raise ValueError(f"dma: alpha must be in (0, 1], got {alpha}")
+        return series.ewm(alpha=alpha, adjust=False).mean()
+
+    require_aligned(series, alpha, names=("series", "alpha"))
+    if len(series) == 0:
+        return full_like(series, np.nan)
+
+    is_frame = isinstance(series, pd.DataFrame)
+    c = series.to_numpy(dtype=float)
+    a = alpha.to_numpy(dtype=float)
+    a = np.where(np.isnan(a), 1.0, a)
+    if not is_frame:
+        c = c[:, None]
+        a = a[:, None]
+
+    result = np.zeros_like(c)
+    result[0] = c[0]
+    for i in range(1, c.shape[0]):
+        result[i] = a[i] * c[i] + (1 - a[i]) * result[i - 1]
+
+    value = result if is_frame else result[:, 0]
+    return wrap_like(value, series)
+
+
+def ts_zscore(series: Panel, *, window: int) -> Panel:
+    """Rolling z-score: ``(series - rolling_mean) / (rolling_std + 1e-10)``.
+
+    Loose warm-up (``min_periods=1``, matching the source -- see module
+    warm-up note). The ``+1e-10`` denominator floor (rather than NaN-on-
+    zero-variance) is the source's own choice, kept as-is (same pattern as
+    :func:`quant_core.factors.transforms.ts_ir`).
+    """
+    require_series_or_dataframe(series, "series")
+    m = series.rolling(window, min_periods=1).mean()
+    s = series.rolling(window, min_periods=1).std()
+    return (series - m) / (s + 1e-10)
+
+
+def ts_argmax(series: Panel, *, window: int) -> Panel:
+    """Position of the trailing window's maximum, counting from the start
+    of the window (0 = oldest bar in the window, ``window - 1`` = the
+    current bar) -- not "bars since the max", the more common WorldQuant
+    ``ts_argmax`` convention. Matches the source exactly; loose warm-up
+    (``min_periods=1``).
+    """
+    require_series_or_dataframe(series, "series")
+    return series.rolling(window, min_periods=1).apply(lambda x: float(np.argmax(x)), raw=True)
+
+
+def ts_argmin(series: Panel, *, window: int) -> Panel:
+    """Position of the trailing window's minimum, counting from the start
+    of the window. See :func:`ts_argmax` for the indexing convention."""
+    require_series_or_dataframe(series, "series")
+    return series.rolling(window, min_periods=1).apply(lambda x: float(np.argmin(x)), raw=True)
+
+
+def ts_corr(x: Panel, y: Panel, *, window: int) -> Panel:
+    """Rolling Pearson correlation between two series (or, for a panel,
+    between same-named columns of two panels -- pandas' own
+    ``DataFrame.rolling().corr(other)`` is already column-independent).
+    Loose warm-up (``min_periods=1``)."""
+    require_aligned(x, y, names=("x", "y"))
+    return x.rolling(window, min_periods=1).corr(y)
+
+
+def ts_cov(x: Panel, y: Panel, *, window: int) -> Panel:
+    """Rolling covariance between two series (or same-named panel
+    columns). Loose warm-up (``min_periods=1``)."""
+    require_aligned(x, y, names=("x", "y"))
+    return x.rolling(window, min_periods=1).cov(y)
 
 
 def cross(x: Panel, y: Panel) -> Panel:

@@ -23,5 +23,10 @@ Panel: TypeAlias = "pd.Series | pd.DataFrame"
 
 NanPolicy = Literal["propagate", "omit", "raise"]
 ZeroVariancePolicy = Literal["nan", "zero", "raise"]
+# Same three-way shape as ZeroVariancePolicy (nan/zero/raise), named for
+# its own use site instead of overloading the variance-specific name onto
+# an unrelated denominator-is-zero decision (quant_core.factors.construction
+# .value_ratio).
+ZeroDenominatorPolicy = Literal["nan", "zero", "raise"]
 TiesMethod = Literal["average", "min", "max", "first"]
 WinsorizeMethod = Literal["quantile", "mad"]

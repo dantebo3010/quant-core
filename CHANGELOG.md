@@ -2,6 +2,72 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 25 (F2) — factor construction primitives: momentum, reversal, realized_volatility, amihud_illiquidity, value_ratio, combine_factors
+
+Second batch of `docs/migration/factor-core-plan.md`. `quant_core.factors`
+had cross-sectional operators (rank/zscore/winsorize/neutralize) and
+time-series transforms, but none of the actual factor-construction
+primitives `docs/domains/03-factors.md` lists as candidates. Six new
+public functions, all axis-polymorphic (`Panel`, decision D1) like
+`quant_core.indicators`:
+
+- `factors.construction.momentum(close, *, window, skip=0)` — an N-period
+  return factor, with an optional "skip the most recent N bars" parameter
+  for the academic 12-1 convention. At `skip=0` this matches
+  `quant_lab.momentum.momentum` (analysis_v2, `close.pct_change(window)`)
+  exactly, differentially verified — with one deliberate, documented
+  divergence: a zero price `window` bars ago produces NaN here rather
+  than `pct_change`'s `inf`, since nothing downstream can use an infinity
+  and every other function in this module already treats a zero
+  denominator as "not a valid ratio" (see `value_ratio` below). This
+  never fires on real (positive) price data. `skip` has no source
+  counterpart and is verified by hand-computed samples only.
+- `factors.construction.reversal(close, *, window)` —
+  `-momentum(close, window=window)`. Matches `quant_lab.momentum.reversal`.
+- `factors.construction.realized_volatility(returns, *, window, ddof,
+  periods_per_year)` — rolling `returns.std(ddof=ddof)`, optionally
+  annualized. Takes already-computed returns (composable with any return
+  definition) rather than deriving them from a price series itself, unlike
+  the source. Matches `quant_lab.volatility.volatility(close, n)` when fed
+  `close.pct_change()` with `ddof=1, periods_per_year=None` (the source's
+  own choices — pandas' default ddof, and it never annualizes this
+  factor).
+- `factors.construction.amihud_illiquidity(returns, turnover_value, *,
+  window)` — Amihud (2002) illiquidity: rolling mean of `|return| /
+  turnover_value`, scaled by 1e9 to match the source's convenient range
+  for a CNY-denominated `amount`. Matches
+  `quant_lab.volatility.amihud_illiquidity`.
+- `factors.construction.value_ratio(numerator, denominator, *,
+  zero_denominator="nan")` — the shared shape behind value factors like
+  earnings yield or book-to-market: a plain ratio with an explicit
+  zero-denominator policy (`"nan"` / `"zero"` / `"raise"`, a new
+  `ZeroDenominatorPolicy` type alias — the same nan/zero/raise shape as
+  `cross_zscore`'s existing `ZeroVariancePolicy`, but named separately
+  since "zero variance" and "zero denominator" are different questions
+  that happen to share an answer shape). No source counterpart (first-tier
+  deterministic arithmetic per ADR-0006); verified by hand-computed
+  samples covering all three policies.
+- `factors.combine.combine_factors(factors, *, weights=None,
+  normalize=True)` — a pure weighted-sum primitive
+  (`docs/domains/03-factors.md`: "只计算组合值，不根据历史效果自动选择权重").
+  No source counterpart; verified by hand-computed samples.
+
+All four ported functions (`momentum`, `reversal`, `realized_volatility`,
+`amihud_illiquidity`) differential-test cleanly against
+`analysis_v2/factors/quant_lab/{momentum,volatility}.py` with no per-symbol
+adapter, because `quant_lab` is already wide-panel-native — unlike the rest
+of `analysis_v2`'s `factors/` (one `FactorBase` subclass per named factor,
+see `docs/migration/factor-core-plan.md` section 2.1/2.2), it is exactly
+the kind of small, dependency-free, panel-in-panel-out module this batch is
+meant to absorb.
+
+Every function's axis-polymorphism (`f(panel)[col] == f(panel[col])`) is
+covered in `tests/property/factors/test_construction_properties.py`,
+alongside the differential and hand-computed unit tests. `docs/api-
+snapshot.txt` gains the 6 new signatures; `docs/migration/catalog.yaml`
+gains 6 entries under batch B25, each with a golden anchor
+(`docs/versioning.md` section 5).
+
 ### Batch 24 (F1) — axis-polymorphic indicators: panel support without a parallel API
 
 The first batch of `docs/migration/factor-core-plan.md` (the stateless

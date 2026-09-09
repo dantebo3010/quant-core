@@ -2713,3 +2713,81 @@
     (matching the treatment already given to evaluation.benchmark.alpha_beta). The source's _MIN_OBS_FOR_REGRESSION=20
     threshold and all-zero-on-failure fallback are not reproduced (docs/versioning.md section 7) -- an underdetermined
     regression raises here instead.
+- api: quant_core.factors.construction.momentum
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/momentum.py::momentum
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.momentum
+  consumers: []
+  status: migrated
+  note: Matches quant_lab.momentum.momentum (close.pct_change(window)) at skip=0. Adds an optional skip parameter
+    (the academic "12-1" convention) with no source counterpart, verified by hand-computed samples only. Deliberate
+    divergence from pct_change -- a zero price window bars ago produces NaN here, not pct_change's inf -- never fires
+    on real price data.
+- api: quant_core.factors.construction.reversal
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/momentum.py::reversal
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.reversal
+  consumers: []
+  status: migrated
+  note: '-momentum(close, window=window). Matches quant_lab.momentum.reversal.'
+- api: quant_core.factors.construction.realized_volatility
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/volatility.py::volatility
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.realized_volatility
+  consumers: []
+  status: migrated
+  note: Takes already-computed returns rather than deriving them from close internally (unlike the source); matches
+    quant_lab.volatility.volatility(close, n) when called with close.pct_change() and ddof=1, periods_per_year=None
+    (the source hardcodes pandas' default ddof and never annualizes this factor).
+- api: quant_core.factors.construction.amihud_illiquidity
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/volatility.py::amihud_illiquidity
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.amihud_illiquidity
+  consumers: []
+  status: migrated
+  note: Amihud (2002) illiquidity, rolling mean of |return| / dollar turnover x 1e9 -- the 1e9 scale matches the
+    source's convenient-range choice for a CNY-denominated amount. Takes already-computed returns rather than
+    deriving them from close internally.
+- api: quant_core.factors.construction.value_ratio
+  batch: B25
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - factors.value_ratio
+  consumers: []
+  status: migrated
+  note: No source counterpart -- a plain ratio with an explicit zero-denominator policy (nan/zero/raise), the shared
+    shape for value factors like earnings yield or book-to-market. Verified by hand-computed samples covering all
+    three policies.
+- api: quant_core.factors.combine.combine_factors
+  batch: B25
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - factors.combine_factors
+  consumers: []
+  status: migrated
+  note: No source counterpart -- a pure weighted-sum primitive (docs/domains/03-factors.md's combine_factors
+    candidate). Does not select weights from historical performance. Verified by hand-computed samples.

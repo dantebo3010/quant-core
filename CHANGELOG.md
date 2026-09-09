@@ -2,6 +2,92 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 22 — golden coverage becomes a measured, gated fact; API signature snapshot
+
+`docs/versioning.md` section 5 has promised "每个公共数值函数至少一个锚点"
+since B0. Nothing checked it, and nothing could: anchor names are
+free-form strings (`indicators.ma`, `evaluation.ann_ret_geo`) with no
+mechanical relationship to function names, so the only visible numbers
+were "about 100 anchor files" against "222 public functions" — a ratio,
+not a coverage map. This batch replaces the promise with a measurement,
+then gates the measurement. It adds no public functions and changes no
+existing numerical semantics.
+
+(Naming note: the Batch 20 entry below documents fixes that
+`backtest/vectorized.py` and `tests/unit/backtest/test_vectorized.py`
+refer to in prose as "B21". That off-by-one predates this batch; this one
+is numbered 22 so it collides with neither name.)
+
+1. **The coverage map is derived from the test run, not maintained by
+   hand.** `tests/golden/_coverage.py` records, per golden test, which
+   public `quant_core` functions the *test body itself* called and which
+   anchors `assert_golden` froze immediately after, then attributes each
+   run of calls to the run of anchors that follows it. Calls made from
+   inside another `quant_core` function are deliberately not recorded: a
+   helper being reached through `backtest_weights` is not evidence that
+   the helper's own output is frozen anywhere. Multi-output functions
+   work naturally (`macd` → dif/dea/hist). Active only when
+   `QUANT_CORE_GOLDEN_COVERAGE` names an output file, so the normal test
+   run carries no profiler overhead.
+2. **The measured answer was 123 of 222.** The 99 uncovered functions
+   were not a random tail: they included *every* public function in
+   `signals`, `accounting`, `market_rules` and `backtest` (all of B18),
+   plus `timeseries.universe`'s corporate-action helpers
+   (`adjust_for_splits`, `adjust_for_dividends`, `delisting_return`) —
+   that is, precisely the Tier 2 semantic-convention modules where a
+   silent change is hardest to notice and there is no textbook to fall
+   back on. All 99 now have anchors, with fixtures chosen to make the
+   documented convention visible in the frozen value rather than to
+   exercise a happy path: `hold_signal`'s exit-beats-entry priority,
+   `top_k_signal`'s `ties="first"` guarantee, `market_rules`' tolerance
+   band and its "NaN threshold means cannot-evaluate, not blocked" rule,
+   `accounting`'s full open→add→dividend→split→partial-close→flip path.
+   Coverage is 222 of 222.
+3. **Two existing anchors were frozen over degenerate values and could
+   never have failed.** `indicators.bars_since` used `series_factory(...)
+   > 0` as its condition — synthetic prices are positive at every bar, so
+   the condition was constantly true and the anchor was a column of
+   zeros. `indicators.cross` compared two independent random walks that
+   happened never to cross in 60 bars, freezing an all-False series. Both
+   fixtures now use a series against its own moving average. The anchor
+   *files* changed (new inputs, new digest), but no function's behaviour
+   did. Separately, `evaluation.legacy_treynor`'s new anchor initially
+   froze `0.0` because the fixture's beta was negative and the function
+   short-circuits on `beta <= 0`; the fixture now makes the strategy
+   genuinely correlated with the benchmark, so the anchor pins the
+   formula the function exists to preserve rather than its guard clause.
+4. **`docs/migration/catalog.yaml` gains a `golden` field** (one or more
+   anchor names per entry), generated from the coverage map. Like every
+   other field in that file it is checked, not trusted:
+   `scripts/check_catalog.py` grows two checks. **D** (always runs, needs
+   only this checkout) requires every entry to name at least one anchor,
+   every anchor to have a frozen file, every frozen file to be claimed by
+   some entry, and no frozen value to be degenerate — all-NaN, or a
+   multi-element result whose every element is identical. **E** (needs
+   `--golden-manifest`) requires the declared map to *equal* the one
+   observed while the tests ran, so the declaration cannot drift away
+   from the fact. Two explicit, documented exemptions live in the script:
+   `UNOWNED_ANCHORS` (anchors over `evaluation._stats`, a private helper
+   with no public owner) and `CONSTANT_ANCHOR_OK` (`portfolio.equal_weight`
+   is 1/n in every slot by construction).
+5. **`docs/api-snapshot.txt` freezes the public signature surface** — 234
+   lines covering every public function's parameters, defaults,
+   keyword-only boundary and return annotation, plus each package's
+   `__all__`. Golden anchors catch changed *numbers* and CHANGELOG
+   entries catch changed *semantics*; neither notices a renamed parameter,
+   a flipped default, or a name quietly dropped from an export list, all
+   of which break a business repository that calls quant_core by keyword
+   instead of copying it. Generated from the AST, so it needs no imports
+   and cannot be fooled by a decorator that rewrites `__signature__`.
+   `python scripts/check_api_snapshot.py --update` regenerates it; the
+   update must share a commit with its CHANGELOG entry.
+6. **CI.** The `core` job gains the API-snapshot check. Golden coverage
+   gets its own `golden-coverage` job because the map is only complete if
+   no golden test was skipped, and `core` deliberately never installs
+   cvxpy (it proves the zero-dependency import path), which would skip the
+   solver-backed portfolio anchors and make check E report them as
+   unobserved.
+
 ### Batch 20 — hardening: boundary-condition bugs across signals/accounting/timeseries/portfolio/backtest, plus an end-to-end pipeline test
 
 A user audit of Batches 18-19's output found eight substantive defects by

@@ -9,10 +9,12 @@ from quant_core.execution.cost import (
     almgren_chriss_impact,
     estimate_capacity,
     participation_impact,
+    participation_impact_series,
     tiered_slippage,
     turnover_cost,
 )
 from quant_core.execution.fills import fill_at_price, participation_fill
+from quant_core.execution.liquidity import max_participation_weights
 from quant_core.execution.sizing import (
     filter_minimum_notional,
     round_lots,
@@ -119,3 +121,30 @@ def test_golden_fill_at_price_and_participation_fill():
     participation = participation_fill(-500.0, bar_volume=4000.0, participation_rate=0.05)
     flat = [fill.filled_quantity, fill.notional, participation]
     assert_golden("execution.fill_at_price_participation_fill", {}, flat, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_participation_impact_series():
+    symbols = ["A", "B", "C", "D"]
+    trade_values = pd.Series([1.0e6, 5.0e5, 2.0e6, 1.0e5], index=symbols)
+    adv = pd.Series([2.0e7, 4.0e6, 1.0e8, 3.0e5], index=symbols)
+    vol = pd.Series([0.25, 0.40, 0.18, 0.60], index=symbols)
+    value = participation_impact_series(trade_values, adv, vol, periods_per_year=252)
+    assert_golden(
+        "execution.participation_impact_series",
+        {"symbols": symbols},
+        value,
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_max_participation_weights():
+    adv = np.array([2.0e7, 4.0e6, 1.0e8, 3.0e5])
+    value = max_participation_weights(adv, aum=5.0e7, max_participation=0.1)
+    assert_golden(
+        "execution.max_participation_weights",
+        {"adv": list(adv), "aum": 5.0e7},
+        list(value),
+        rtol=RTOL,
+        atol=ATOL,
+    )

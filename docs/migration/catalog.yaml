@@ -15,6 +15,11 @@
 #   oracle_tests differential test file(s) that actually exercise this function;
 #                [] is honest when oracle is 'none' -- not every ported function
 #                has a second independent implementation to check against
+#   golden       golden anchor name(s) whose frozen value this function's own
+#                output feeds (docs/versioning.md section 5). NOT hand-maintained:
+#                regenerate by running the golden suite with
+#                QUANT_CORE_GOLDEN_COVERAGE=<file> and rewriting this field from
+#                that file; scripts/check_catalog.py checks D and E keep it honest
 #   consumers    business repos that import this function instead of a local
 #                copy today; [] for everything as of B15 (see B16)
 #   status       migrated | adopted | needs_triage
@@ -25,6 +30,8 @@
   oracle: statsmodels
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_statsmodels.py
+  golden:
+  - evaluation.alpha_beta
   consumers: []
   status: migrated
   note: Corrected OLS alpha/beta (consistent ddof throughout), independently verified against a statsmodels
@@ -39,6 +46,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.information_ratio
   consumers: []
   status: migrated
 - api: quant_core.evaluation.benchmark.capture_ratios
@@ -49,6 +58,8 @@
   - analysis_v2/analysis_v2/backtesting/risk_volatility.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.capture_ratios
   consumers: []
   status: migrated
   note: Up-capture still matches analysis_v2's calculate_capture_ratios; down-capture was corrected to
@@ -61,6 +72,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.treynor_ratio
   consumers: []
   status: migrated
   note: Uses the corrected alpha_beta's beta; no direct differential oracle. The analysis_v2-matching
@@ -74,6 +87,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.rolling_beta
   consumers: []
   status: migrated
 - api: quant_core.evaluation.benchmark.relative_drawdown
@@ -85,6 +100,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.relative_drawdown
   consumers: []
   status: migrated
 - api: quant_core.evaluation.benchmark.ulcer_index
@@ -96,6 +113,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.ulcer_index
   consumers: []
   status: migrated
 - api: quant_core.evaluation.benchmark.recovery_time
@@ -107,6 +126,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.recovery_time
   consumers: []
   status: migrated
 - api: quant_core.evaluation.benchmark.tail_ratio
@@ -118,6 +139,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.tail_ratio
   consumers: []
   status: migrated
 - api: quant_core.evaluation.benchmark.downside_deviation
@@ -129,6 +152,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.downside_deviation
   consumers: []
   status: migrated
 - api: quant_core.evaluation.ic.cross_sectional_ic
@@ -139,6 +164,11 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  golden:
+  - evaluation.cross_sectional_ic
+  - evaluation.ic_mean
+  - evaluation.ic_positive_ratio
+  - evaluation.ic_summary
   consumers: []
   status: migrated
 - api: quant_core.evaluation.ic.ic_mean
@@ -149,6 +179,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  golden:
+  - evaluation.ic_mean
   consumers: []
   status: migrated
 - api: quant_core.evaluation.ic.ic_std
@@ -159,6 +191,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  golden:
+  - evaluation.ic_std
   consumers: []
   status: migrated
 - api: quant_core.evaluation.ic.ic_ir
@@ -169,6 +203,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  golden:
+  - evaluation.ic_ir
   consumers: []
   status: migrated
 - api: quant_core.evaluation.ic.ic_positive_ratio
@@ -178,6 +214,8 @@
   - analysis_v2/analysis_v2/core/_ic_kernels.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.ic_positive_ratio
   consumers: []
   status: migrated
   note: no differential oracle
@@ -189,6 +227,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_ic_vs_analysis_v2.py
+  golden:
+  - evaluation.ic_decay
   consumers: []
   status: migrated
 - api: quant_core.evaluation.ic.ic_summary
@@ -198,6 +238,8 @@
   - analysis_v2/analysis_v2/core/_ic_kernels.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.ic_summary
   consumers: []
   status: migrated
   note: no differential oracle (aggregation wrapper)
@@ -209,6 +251,9 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.simple_returns
+  - evaluation.simple_returns_5d
   consumers: []
   status: migrated
   note: trivial derived transform, no differential oracle
@@ -220,6 +265,8 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.log_returns
   consumers: []
   status: migrated
   note: trivial derived transform, no differential oracle
@@ -231,6 +278,8 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.cumulative_nav
   consumers:
   - short-alpha-admission
   status: adopted
@@ -244,6 +293,9 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.ann_ret_arith
+  - evaluation.ann_ret_geo
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.annualized_volatility
@@ -255,6 +307,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.ann_vol
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.sharpe_ratio
@@ -266,6 +320,9 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.sharpe_arith
+  - evaluation.sharpe_geo
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.sortino_ratio
@@ -277,6 +334,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.sortino
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.drawdown_series
@@ -287,6 +346,9 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.drawdown_path
+  - evaluation.drawdown_summary
   consumers:
   - short-alpha-admission
   status: adopted
@@ -300,6 +362,9 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.mdd_arith
+  - evaluation.mdd_geo
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.calmar_ratio
@@ -311,6 +376,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.calmar
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.win_rate
@@ -322,6 +389,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.win_rate
   consumers: []
   status: migrated
 - api: quant_core.evaluation.performance.max_consecutive_losses
@@ -332,6 +401,8 @@
   - analysis_v2/analysis_v2/backtesting/metrics.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.max_consecutive_losses
   consumers: []
   status: migrated
   note: no differential oracle
@@ -344,6 +415,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_vs_analysis_v2.py
+  golden:
+  - evaluation.turnover
   consumers: []
   status: migrated
 - api: quant_core.evaluation.resampling.block_bootstrap_mean
@@ -352,6 +425,8 @@
   - analysis_v2/analysis_v2/core/ic_core.py
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.block_bootstrap_mean
   consumers: []
   status: migrated
   note: no differential oracle
@@ -363,6 +438,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  golden:
+  - evaluation.block_bootstrap_p
   consumers: []
   status: migrated
 - api: quant_core.evaluation.significance.ic_significance
@@ -372,6 +449,8 @@
   oracle: analysis_v2+scipy
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  golden:
+  - evaluation.ic_significance
   consumers: []
   status: migrated
 - api: quant_core.evaluation.significance.newey_west_tstat
@@ -380,6 +459,8 @@
   oracle: statsmodels
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_independent_oracles.py
+  golden:
+  - evaluation.newey_west
   consumers: []
   status: migrated
   note: Corrected HAC t-stat (standard Newey-West denominator n, not the source's lag-dependent n-lag),
@@ -391,6 +472,8 @@
   oracle: scipy
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_independent_oracles.py
+  golden:
+  - evaluation.dsr
   consumers: []
   status: migrated
   note: Now the paper-defined Deflated Sharpe Ratio (includes skewness/kurtosis and the expected-max-Sharpe
@@ -402,6 +485,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.pbo
   consumers: []
   status: migrated
   note: Reimplemented as Combinatorially Symmetric Cross-Validation per Bailey, Borwein, Lopez de Prado
@@ -415,6 +500,8 @@
   oracle: statsmodels
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_independent_oracles.py
+  golden:
+  - evaluation.bh_adjusted
   consumers: []
   status: migrated
   note: Corrected to the standard reverse-cumulative-minimum BH procedure, independently verified against
@@ -429,6 +516,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  golden:
+  - evaluation.effective_dimension
   consumers: []
   status: migrated
 - api: quant_core.evaluation.similarity.effective_number_of_bets
@@ -440,6 +529,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  golden:
+  - evaluation.effective_number_of_bets
   consumers: []
   status: migrated
 - api: quant_core.evaluation.similarity.redundant_pairs
@@ -451,6 +542,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  golden:
+  - evaluation.redundant_pairs
   consumers: []
   status: migrated
 - api: quant_core.evaluation.similarity.greedy_correlation_dedup
@@ -462,6 +555,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_similarity_vs_analysis_v2.py
+  golden:
+  - evaluation.greedy_correlation_dedup
   consumers: []
   status: migrated
 - api: quant_core.evaluation.splitting.walk_forward_split
@@ -471,6 +566,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_splitting_vs_analysis_v2.py
+  golden:
+  - evaluation.walk_forward_split
   consumers: []
   status: migrated
 - api: quant_core.evaluation.splitting.purged_kfold_split
@@ -480,6 +577,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_splitting_vs_analysis_v2.py
+  golden:
+  - evaluation.purged_kfold_split
   consumers: []
   status: migrated
 - api: quant_core.execution.cost.participation_impact
@@ -490,6 +589,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/execution/test_cost_vs_analysis_v2.py
+  golden:
+  - execution.participation_impact
   consumers: []
   status: migrated
 - api: quant_core.execution.cost.participation_impact_series
@@ -500,6 +601,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/execution/test_cost_vs_analysis_v2.py
+  golden:
+  - execution.participation_impact_series
   consumers: []
   status: migrated
 - api: quant_core.execution.cost.almgren_chriss_impact
@@ -510,6 +613,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/execution/test_cost_vs_analysis_v2.py
+  golden:
+  - execution.almgren_chriss_impact
   consumers: []
   status: migrated
 - api: quant_core.execution.cost.turnover_cost
@@ -520,6 +625,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/execution/test_cost_vs_analysis_v2.py
+  golden:
+  - execution.turnover_cost
   consumers: []
   status: migrated
 - api: quant_core.execution.cost.tiered_slippage
@@ -530,6 +637,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/execution/test_cost_vs_analysis_v2.py
+  golden:
+  - execution.tiered_slippage
   consumers: []
   status: migrated
 - api: quant_core.execution.cost.estimate_capacity
@@ -540,6 +649,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/execution/test_cost_vs_analysis_v2.py
+  golden:
+  - execution.estimate_capacity
   consumers: []
   status: migrated
 - api: quant_core.factors.cross_section.cross_rank
@@ -552,6 +663,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_vs_analysis_v2.py
+  golden:
+  - factors.cross_rank
   consumers: []
   status: migrated
 - api: quant_core.factors.cross_section.cross_zscore
@@ -564,6 +677,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_vs_analysis_v2.py
+  golden:
+  - factors.cross_zscore
   consumers: []
   status: migrated
 - api: quant_core.factors.cross_section.winsorize
@@ -576,6 +691,9 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_vs_analysis_v2.py
+  golden:
+  - factors.winsorize_mad
+  - factors.winsorize_quantile
   consumers: []
   status: migrated
 - api: quant_core.factors.cross_section.demean
@@ -587,6 +705,8 @@
   - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
   oracle: none
   oracle_tests: []
+  golden:
+  - factors.demean
   consumers: []
   status: migrated
   note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform
@@ -599,6 +719,8 @@
   - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
   oracle: none
   oracle_tests: []
+  golden:
+  - factors.quantile_bucket
   consumers: []
   status: migrated
   note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform
@@ -609,6 +731,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.vector_neut
   consumers: []
   status: migrated
 - api: quant_core.factors.group_ops.group_neutralize
@@ -618,6 +742,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.group_neutralize
   consumers: []
   status: migrated
 - api: quant_core.factors.group_ops.group_mean
@@ -627,6 +753,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.group_mean
   consumers: []
   status: migrated
 - api: quant_core.factors.group_ops.group_vector_neut
@@ -635,6 +763,8 @@
   - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
   oracle: none
   oracle_tests: []
+  golden:
+  - factors.group_vector_neut
   consumers: []
   status: migrated
   note: no differential oracle
@@ -645,6 +775,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.group_rank
   consumers: []
   status: migrated
 - api: quant_core.factors.group_ops.group_zscore
@@ -654,6 +786,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.group_zscore
   consumers: []
   status: migrated
 - api: quant_core.factors.neutralize.neutralize
@@ -662,6 +796,8 @@
   - analysis_v2/analysis_v2/factors/cross_section_ops.py::ind_neutralize
   oracle: none
   oracle_tests: []
+  golden:
+  - factors.neutralize
   consumers: []
   status: migrated
   note: CHANGELOG Batch 1 claims this ports ind_neutralize unchanged, but no differential test actually
@@ -674,6 +810,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.ts_skewness
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.ts_kurtosis
@@ -683,6 +821,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.ts_kurtosis
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.ts_ir
@@ -692,6 +832,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.ts_ir
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.ts_backfill
@@ -701,6 +843,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.ts_backfill
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.ts_regression
@@ -710,6 +854,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.ts_regression
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.normalize
@@ -719,6 +865,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.normalize
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.pasteurize
@@ -728,6 +876,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.pasteurize
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.bucket
@@ -737,6 +887,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.bucket
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.days_from_last_change
@@ -746,6 +898,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.days_from_last_change
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.last_diff_value
@@ -755,6 +909,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.last_diff_value
   consumers: []
   status: migrated
 - api: quant_core.factors.transforms.humpdecay
@@ -764,6 +920,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.humpdecay
   consumers: []
   status: migrated
 - api: quant_core.indicators.candle.body_ratio
@@ -773,6 +931,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.body_ratio
   consumers: []
   status: migrated
 - api: quant_core.indicators.candle.upper_shadow_ratio
@@ -781,6 +941,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.upper_shadow_ratio
   consumers: []
   status: migrated
 - api: quant_core.indicators.candle.lower_shadow_ratio
@@ -789,6 +951,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.lower_shadow_ratio
   consumers: []
   status: migrated
 - api: quant_core.indicators.candle.close_location_value
@@ -797,6 +961,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.close_location_value
   consumers: []
   status: migrated
 - api: quant_core.indicators.candle.high_low_ratio
@@ -805,6 +971,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.high_low_ratio
   consumers: []
   status: migrated
 - api: quant_core.indicators.candle.close_open_ratio
@@ -813,6 +981,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.close_open_ratio
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.highest
@@ -822,6 +992,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.highest
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.lowest
@@ -831,6 +1003,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.lowest
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.hhv
@@ -839,6 +1013,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.hhv
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.llv
@@ -847,6 +1023,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.llv
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.boll
@@ -856,6 +1034,10 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.boll_lower
+  - indicators.boll_mid
+  - indicators.boll_upper
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.boll_width
@@ -864,6 +1046,9 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.boll_width
+  - indicators.boll_width_relative
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.percentile_rank
@@ -873,6 +1058,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.percentile_rank
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.distance_to_high
@@ -881,6 +1068,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.distance_to_high
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.distance_to_low
@@ -889,6 +1078,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.distance_to_low
   consumers: []
   status: migrated
 - api: quant_core.indicators.channel.breakout_strength
@@ -897,6 +1088,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.breakout_strength
   consumers: []
   status: migrated
 - api: quant_core.indicators.moving.ma
@@ -906,6 +1099,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.ma
   consumers: []
   status: migrated
 - api: quant_core.indicators.moving.sma
@@ -914,6 +1109,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.sma
   consumers: []
   status: migrated
 - api: quant_core.indicators.moving.ema
@@ -923,6 +1120,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.ema
   consumers: []
   status: migrated
 - api: quant_core.indicators.moving.wma
@@ -932,6 +1131,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.wma
   consumers: []
   status: migrated
 - api: quant_core.indicators.moving.kama
@@ -941,6 +1142,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.kama
   consumers: []
   status: migrated
 - api: quant_core.indicators.oscillator.macd
@@ -950,6 +1153,10 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.macd_dea
+  - indicators.macd_dif
+  - indicators.macd_hist
   consumers: []
   status: migrated
 - api: quant_core.indicators.oscillator.rsi
@@ -959,6 +1166,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.rsi
   consumers: []
   status: migrated
 - api: quant_core.indicators.oscillator.kdj
@@ -968,6 +1177,10 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.kdj_d
+  - indicators.kdj_j
+  - indicators.kdj_k
   consumers: []
   status: migrated
 - api: quant_core.indicators.oscillator.wr
@@ -977,6 +1190,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.wr
   consumers: []
   status: migrated
 - api: quant_core.indicators.oscillator.cci
@@ -986,6 +1201,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.cci
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.bias
@@ -995,6 +1212,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.bias
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.roc
@@ -1004,6 +1223,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.roc
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.momentum
@@ -1013,6 +1234,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.momentum
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.sar
@@ -1022,6 +1245,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.sar
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.adx
@@ -1031,6 +1256,10 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.adx
+  - indicators.adx_minus_di
+  - indicators.adx_plus_di
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.dmi
@@ -1039,6 +1268,9 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.dmi_minus
+  - indicators.dmi_plus
   consumers: []
   status: migrated
 - api: quant_core.indicators.trend.ma_multi_align
@@ -1047,6 +1279,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.ma_multi_align
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ref
@@ -1056,6 +1290,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ref
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_diff
@@ -1065,6 +1301,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_diff
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_sum
@@ -1074,6 +1312,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_sum
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_std
@@ -1083,6 +1323,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_std
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_slope
@@ -1092,6 +1334,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_slope
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_rank
@@ -1101,6 +1345,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_rank
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_count
@@ -1110,6 +1356,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_count
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_all
@@ -1119,6 +1367,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_all
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.ts_any
@@ -1128,6 +1378,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_any
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.bars_since
@@ -1137,6 +1389,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.bars_since
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.bars_since_count
@@ -1146,6 +1400,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.bars_since_count
   consumers: []
   status: migrated
 - api: quant_core.indicators.ts_ops.cross
@@ -1155,6 +1411,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.cross
   consumers: []
   status: migrated
 - api: quant_core.indicators.volatility.true_range
@@ -1163,6 +1421,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.true_range
   consumers: []
   status: migrated
 - api: quant_core.indicators.volatility.atr
@@ -1172,6 +1432,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.atr
   consumers: []
   status: migrated
 - api: quant_core.indicators.volatility.atr_norm
@@ -1180,6 +1442,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.atr_norm
   consumers: []
   status: migrated
   note: known discrepancy from source (no sqrt(252) re-annualization); see CHANGELOG Batch 5
@@ -1189,6 +1453,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.parkinson
   consumers: []
   status: migrated
   note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
@@ -1198,6 +1464,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.garman_klass
   consumers: []
   status: migrated
   note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
@@ -1207,6 +1475,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.rogers_satchell
   consumers: []
   status: migrated
   note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
@@ -1217,6 +1487,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.obv
   consumers: []
   status: migrated
 - api: quant_core.indicators.volume.vwma
@@ -1226,6 +1498,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.vwma
   consumers: []
   status: migrated
 - api: quant_core.indicators.volume.mfi
@@ -1235,6 +1509,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.mfi
   consumers: []
   status: migrated
 - api: quant_core.indicators.volume.cmf
@@ -1244,6 +1520,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/indicators/test_vs_analysis_v2.py
+  golden:
+  - indicators.cmf
   consumers: []
   status: migrated
 - api: quant_core.indicators.volume.force_index
@@ -1252,6 +1530,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.force_index
   consumers: []
   status: migrated
 - api: quant_core.indicators.volume.vol_ratio
@@ -1260,6 +1540,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.vol_ratio
   consumers: []
   status: migrated
 - api: quant_core.indicators.volume.vol_ratio_cross
@@ -1268,6 +1550,8 @@
   - analysis_v2/analysis_v2/indicators/indicators.py
   oracle: none
   oracle_tests: []
+  golden:
+  - indicators.vol_ratio_cross
   consumers: []
   status: migrated
 - api: quant_core.portfolio.weights.equal_weight
@@ -1276,6 +1560,8 @@
   - analysis_v2/analysis_v2/backtesting/optimization.py
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.equal_weight
   consumers: []
   status: migrated
   note: trivial derived transform, no differential oracle
@@ -1286,6 +1572,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/portfolio/test_weights_vs_analysis_v2.py
+  golden:
+  - portfolio.inverse_volatility_weights
   consumers: []
   status: migrated
 - api: quant_core.risk.contribution.risk_contribution
@@ -1295,6 +1583,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_contribution_vs_analysis_v2.py
+  golden:
+  - risk.risk_contribution
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.ewma_covariance
@@ -1305,6 +1595,10 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  golden:
+  - risk.eigenfactor_adjust
+  - risk.ewma_covariance
+  - risk.newey_west_adjust
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.newey_west_adjust
@@ -1315,6 +1609,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  golden:
+  - risk.newey_west_adjust
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.eigenfactor_adjust
@@ -1325,6 +1621,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  golden:
+  - risk.eigenfactor_adjust
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.effective_sample_size
@@ -1335,6 +1633,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  golden:
+  - risk.effective_sample_size
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.estimate_factor_cov
@@ -1345,6 +1645,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  golden:
+  - risk.estimate_factor_cov
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.ledoit_wolf_shrinkage
@@ -1353,6 +1655,8 @@
   oracle: sklearn
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_sklearn.py
+  golden:
+  - risk.ledoit_wolf_shrinkage
   consumers: []
   status: migrated
   note: Renamed to match the textbook/sklearn Ledoit-Wolf estimator (shrinkage toward a scaled identity),
@@ -1366,6 +1670,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_pit_vs_analysis_v2.py
+  golden:
+  - timeseries.trading_days_since_first_seen
   consumers: []
   status: migrated
 - api: quant_core.timeseries.pit.mask_before_disclosure
@@ -1375,6 +1681,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_pit_vs_analysis_v2.py
+  golden:
+  - timeseries.mask_before_disclosure
   consumers: []
   status: migrated
 - api: quant_core.timeseries.pit.survivorship_summary
@@ -1384,6 +1692,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_pit_vs_analysis_v2.py
+  golden:
+  - timeseries.survivorship_summary
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.validate_ohlc
@@ -1394,6 +1704,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.validate_ohlc
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.null_key_mask
@@ -1404,6 +1716,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.null_and_duplicate_key_mask
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.duplicate_key_mask
@@ -1414,6 +1728,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.null_and_duplicate_key_mask
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.null_ratio
@@ -1424,6 +1740,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.null_ratio
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.date_range_mask
@@ -1434,6 +1752,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.date_range_mask
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.unit_sanity_mask
@@ -1444,6 +1764,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.unit_sanity_mask
   consumers: []
   status: migrated
 - api: quant_core.timeseries.validate.field_discrepancy
@@ -1454,6 +1776,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/timeseries/test_validate_vs_analysis_v2.py
+  golden:
+  - timeseries.field_discrepancy
   consumers: []
   status: migrated
 - api: quant_core.risk.covariance.project_psd
@@ -1463,6 +1787,8 @@
   - factor-portfolio-engine/src/fpe/packs/stock_target_v1/solver.py::_nearest_psd
   oracle: factor-portfolio-engine
   oracle_tests: []
+  golden:
+  - risk.project_psd
   consumers:
   - factor-portfolio-engine
   status: adopted
@@ -1479,6 +1805,9 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.legacy_alpha
+  - evaluation.legacy_beta
   consumers: []
   status: migrated
   note: Reproduces the source's mixed-ddof beta (n/(n-1) inflated) for historical result reproduction;
@@ -1490,6 +1819,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.legacy_treynor
   consumers: []
   status: migrated
   note: Uses legacy_alpha_beta's beta for historical result reproduction; see treynor_ratio for the correction.
@@ -1500,6 +1831,9 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_benchmark_vs_analysis_v2.py
+  golden:
+  - evaluation.legacy_down_capture
+  - evaluation.legacy_up_capture
   consumers: []
   status: migrated
   note: 'Reproduces the source''s abs()-on-both-sides down-capture (discards the strategy''s own return
@@ -1513,6 +1847,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  golden:
+  - evaluation.legacy_bh_adjusted
   consumers: []
   status: migrated
   note: Reproduces the source's non-monotone elementwise BH adjustment for historical result reproduction;
@@ -1524,6 +1860,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  golden:
+  - evaluation.legacy_dsr
   consumers: []
   status: migrated
   note: Reproduces the source's simplified Sharpe significance (no skew/kurtosis, returns a p-value) for
@@ -1535,6 +1873,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/evaluation/test_significance_vs_analysis_v2.py
+  golden:
+  - evaluation.legacy_newey_west
   consumers: []
   status: migrated
   note: Reproduces the source's lag-dependent-denominator (n-lag) HAC statistic for historical result
@@ -1545,6 +1885,8 @@
   - analysis_v2/analysis_v2/evaluation/statistics/robustness/pbo.py::compute_pbo
   oracle: none
   oracle_tests: []
+  golden:
+  - evaluation.split_bootstrap_overfit
   consumers: []
   status: migrated
   note: 'This is what the earlier probability_of_backtest_overfitting catalog entry actually was: analysis_v2''s
@@ -1558,6 +1900,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/risk/test_covariance_vs_analysis_v2.py
+  golden:
+  - risk.constant_correlation_shrinkage
   consumers: []
   status: migrated
   note: 'This is what the earlier ledoit_wolf_shrinkage catalog entry actually was: analysis_v2''s constant-correlation-target
@@ -1569,6 +1913,9 @@
   - analysis_v2/analysis_v2/backtesting/optimization.py::_mvo_solve
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.minimum_variance_weights
+  - portfolio.minimum_variance_weights_constrained
   consumers: []
   status: migrated
   note: Long-only min-variance QP solved via cvxpy (the 'solver' extra), not a byte-for-byte port. analysis_v2's
@@ -1584,6 +1931,8 @@
   - analysis_v2/analysis_v2/backtesting/optimization.py::mean_variance_optimization
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.mean_variance_weights
   consumers: []
   status: migrated
   note: Long-only mean-variance QP solved via cvxpy (the 'solver' extra). analysis_v2's mean_variance_optimization
@@ -1599,6 +1948,8 @@
   - analysis_v2/analysis_v2/backtesting/optimization.py::risk_parity_optimization
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.risk_budget_weights
   consumers: []
   status: migrated
   note: Long-only risk-budget/risk-parity weights via Spinu's convex reformulation, solved by cyclical coordinate
@@ -1612,6 +1963,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.maximum_sharpe_weights
   consumers: []
   status: migrated
   note: New code, not a port -- analysis_v2 has no maximum-Sharpe function. Solved via the Cornuejols & Tutuncu
@@ -1624,6 +1977,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.tracking_error_weights
   consumers: []
   status: migrated
   note: New code, not a port -- mean-variance optimization applied to the active weight (w - benchmark_weights)
@@ -1635,6 +1990,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.validate_weights
   consumers: []
   status: migrated
   note: New code, not a port -- post-hoc constraint-residual diagnostic for any weights vector (not limited
@@ -1646,6 +2003,8 @@
   oracle: scipy
   oracle_tests:
   - tests/differential/risk/test_exposure_vs_scipy.py
+  golden:
+  - risk.historical_var_cvar
   consumers: []
   status: migrated
   note: New code -- no repo has this as a standalone function. Verified by Monte Carlo convergence to the
@@ -1656,6 +2015,8 @@
   oracle: scipy
   oracle_tests:
   - tests/differential/risk/test_exposure_vs_scipy.py
+  golden:
+  - risk.historical_var_cvar
   consumers: []
   status: migrated
   note: New code. Verified by Monte Carlo convergence to the closed-form analytic CVaR/expected-shortfall
@@ -1665,6 +2026,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - risk.factor_exposure
   consumers: []
   status: migrated
   note: New code -- trivial linear algebra (weights @ exposures), hand-computed samples in tests/unit.
@@ -1673,6 +2036,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - risk.tracking_error
   consumers: []
   status: migrated
   note: New code -- ex-ante (risk-model) tracking error from a covariance matrix and static weights, distinct
@@ -1683,6 +2048,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - risk.stress_pnl_scenario_returns
   consumers: []
   status: migrated
   note: New code -- linear scenario P&L (shocks @ positions), hand-computed samples in tests/unit.
@@ -1691,6 +2058,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - risk.stress_pnl_scenario_returns
   consumers: []
   status: migrated
   note: New code -- factor-shock-to-asset-return projection (factor_shocks @ exposures.T), hand-computed
@@ -1700,6 +2069,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.target_quantities_trade_deltas
   consumers: []
   status: migrated
   note: New code -- pure arithmetic (weights*equity/(prices*multipliers)), the "目标到交易" family docs/domains/08-execution.md
@@ -1709,6 +2080,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.target_quantities_trade_deltas
   consumers: []
   status: migrated
   note: New code -- target minus current, hand-computed samples in tests/unit.
@@ -1717,6 +2090,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.round_lots
+  - market_rules.round_to_lot
   consumers: []
   status: migrated
   note: New code -- lot-size rounding with three explicit methods (toward_zero default, nearest, away_from_zero),
@@ -1726,6 +2102,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.filter_minimum_notional
   consumers: []
   status: migrated
   note: New code -- zero out trades below a notional threshold. The algorithm is Tier 1; 'minimum' itself
@@ -1735,6 +2113,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.fill_at_price_participation_fill
   consumers: []
   status: migrated
   note: New code -- a deliberately narrowed reading of docs/domains/08-execution.md's fill_at_price(order,
@@ -1746,6 +2126,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.fill_at_price_participation_fill
   consumers: []
   status: migrated
   note: New code -- same narrowing as fill_at_price; takes bar_volume directly rather than an OHLCV bar object,
@@ -1756,6 +2138,8 @@
   oracle: scipy
   oracle_tests:
   - tests/differential/evaluation/test_resampling_vs_scipy.py
+  golden:
+  - evaluation.permutation_test_mean
   consumers: []
   status: migrated
   note: Sign-flip permutation test for a sample mean of zero -- the "置换检验" ADR-0006 names alongside block
@@ -1777,6 +2161,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.cross_above
   consumers: []
   status: migrated
   note: Thin wrapper over the already-migrated indicators.ts_ops.cross (B5); no separate oracle needed since
@@ -1786,6 +2172,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.cross_below
   consumers: []
   status: migrated
   note: cross_above(right, left); same delegation as cross_above.
@@ -1794,6 +2182,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.threshold_signal
   consumers: []
   status: migrated
   note: New code. Boundary values are non-strict (0 at exact threshold); nan_policy supports 'propagate'/'raise'
@@ -1804,6 +2194,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.top_k_signal_long
+  - signals.top_k_signal_short
   consumers: []
   status: migrated
   note: New code. ties='first' default (not this package's usual 'average') so the k-count guarantee holds;
@@ -1813,6 +2206,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.long_short_quantiles
   consumers: []
   status: migrated
   note: New code. Quantile cutoffs computed from scores' own distribution (numpy.quantile), inclusive boundaries.
@@ -1821,6 +2216,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.hold_signal_exit_priority
+  - signals.hold_signal_periods
   consumers: []
   status: migrated
   note: New code. Picks one convention among several documented-as-ambiguous choices (docs/domains/04-signals.md)
@@ -1831,6 +2229,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.debounce_signal
   consumers: []
   status: migrated
   note: New code. min_gap is the minimum bar distance between two kept True signals; NaN treated as not-triggered.
@@ -1839,6 +2239,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.combine_signals_mean
+  - signals.combine_signals_vote
   consumers: []
   status: migrated
   note: New code. 'vote' (sign of weighted sum, ties -> 0) and 'mean' methods; weights default to 1.0 each
@@ -1850,6 +2253,9 @@
   oracle: short-alpha-admission
   oracle_tests:
   - tests/differential/market_rules/test_tradability_vs_short_alpha_admission.py
+  golden:
+  - market_rules.is_buyable
+  - market_rules.tolerance_band
   consumers: []
   status: migrated
   note: 'Verified exactly (hand-picked and randomized cases) against _exit_tradable(bar, side="short"). A third
@@ -1863,6 +2269,8 @@
   oracle: short-alpha-admission
   oracle_tests:
   - tests/differential/market_rules/test_tradability_vs_short_alpha_admission.py
+  golden:
+  - market_rules.is_sellable
   consumers: []
   status: migrated
   note: Verified exactly against _exit_tradable(bar, side="long"). See is_buyable's note for the jk2bt and
@@ -1872,6 +2280,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - market_rules.tradable_mask
   consumers: []
   status: migrated
   note: Dispatches to is_buyable/is_sellable by side; no separate oracle needed since it delegates entirely.
@@ -1880,6 +2290,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - market_rules.settlement_date
   consumers: []
   status: migrated
   note: New code. trade_date must itself be a session in the given calendar (raises otherwise); walking past
@@ -1889,6 +2301,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - market_rules.sellable_quantity
   consumers: []
   status: migrated
   note: New code. Sums lot quantities whose settlement_date has occurred at or before as_of; batch formation
@@ -1898,6 +2312,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - market_rules.meets_minimum
   consumers: []
   status: migrated
   note: New code. Boolean judgment (can this order be placed), distinct from execution.sizing.filter_minimum_notional's
@@ -1907,6 +2323,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - market_rules.in_session
   consumers: []
   status: migrated
   note: New code. sessions is a caller-supplied list of (start, end) timestamp pairs, inclusive both ends;
@@ -1916,6 +2334,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - market_rules.session_of
   consumers: []
   status: migrated
   note: New code. Returns the first matching session index or pd.NA; only observable tie-break is non-overlapping
@@ -1925,6 +2345,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.position_lifecycle
   consumers: []
   status: migrated
   note: New code. Average-cost costing (not FIFO), signed quantity, plain float arithmetic -- all explicit,
@@ -1937,6 +2359,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.position_lifecycle
   consumers: []
   status: migrated
   note: New code. cash_delta = quantity * amount_per_share (negative for a short position, which owes the
@@ -1946,6 +2370,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.position_lifecycle
   consumers: []
   status: migrated
   note: New code. quantity *= ratio, avg_cost /= ratio -- conserves quantity*avg_cost exactly; verified as
@@ -1955,6 +2381,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.realized_pnl_branches
   consumers: []
   status: migrated
   note: New code. Standalone exposure of the realized-P&L calculation apply_fill uses internally, for callers
@@ -1964,6 +2392,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.valuation
   consumers: []
   status: migrated
   note: New code. quantity * (price - avg_cost); trivial, hand-computed samples in tests/unit.
@@ -1972,6 +2402,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.valuation
   consumers: []
   status: migrated
   note: New code. Per-symbol unrealized_pnl over every position in an account; raises (not silently skips)
@@ -1981,6 +2413,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - accounting.valuation
   consumers: []
   status: migrated
   note: New code. cash + market value of every position at given prices.
@@ -1989,6 +2423,10 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - backtest.weights_nav
+  - backtest.weights_net_returns
+  - backtest.weights_turnover
   consumers: []
   status: migrated
   note: New code. Thin composition over evaluation.performance.cumulative_nav and the same one-way turnover
@@ -2000,6 +2438,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - backtest.rebalance_nav
+  - backtest.rebalance_turnover
   consumers: []
   status: migrated
   note: New code. Resamples target_weights to frequency (last value per bucket), forward-fills to prices'
@@ -2009,6 +2450,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - backtest.fold_events
   consumers: []
   status: migrated
   note: New code. A generic left-fold with no financial semantics of its own; verified against a manual loop
@@ -2018,6 +2461,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - backtest.compare_paths
   consumers: []
   status: migrated
   note: New code. Aligns and (by default) normalizes several equity curves to a common start value of 1.0
@@ -2027,6 +2472,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - backtest.reconciliation
   consumers: []
   status: migrated
   note: New code. Raises on an index mismatch rather than silently dropping unmatched points.
@@ -2035,6 +2482,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - timeseries.shift_sessions
   consumers: []
   status: migrated
   note: New code. Shifts each date by a signed number of trading sessions against a caller-supplied session
@@ -2045,6 +2494,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - timeseries.dynamic_universe_mask
   consumers: []
   status: migrated
   note: New code. Point-in-time membership mask over a (date, symbol) panel from explicit entry/exit date
@@ -2054,6 +2505,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - timeseries.adjust_for_splits
+  - timeseries.adjust_for_splits_two
   consumers: []
   status: migrated
   note: New code. Backward split adjustment -- divides every price strictly before an ex-date by that date's
@@ -2064,6 +2518,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - timeseries.adjust_for_dividends
   consumers: []
   status: migrated
   note: New code. Backward dividend adjustment -- multiplies every price strictly before an ex-date by (1
@@ -2073,6 +2529,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - timeseries.delisting_return
   consumers: []
   status: migrated
   note: New code. Applies a caller-supplied delisting-return assumption on a symbol's last held date rather
@@ -2083,6 +2541,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - signals.combine_alpha_outputs
   consumers: []
   status: migrated
   note: New code. Confidence-weighted average of AlphaOutput.score across a list of predictions (LEAN Algorithm
@@ -2093,6 +2553,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.historical_mean_return
   consumers: []
   status: migrated
   note: New code. Annualized simple historical mean return per asset (mean(returns) * periods_per_year);
@@ -2102,6 +2564,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.ewma_expected_return
   consumers: []
   status: migrated
   note: New code. Annualized exponentially-weighted mean return per asset; halflife and periods_per_year
@@ -2111,6 +2575,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.black_litterman
   consumers: []
   status: migrated
   note: New code. Standard closed-form Black-Litterman posterior (mu_bl = [(tau*Sigma)^-1 + P'*Omega^-1*P]^-1
@@ -2123,6 +2589,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.rank_weights
   consumers: []
   status: migrated
   note: New code. Cross-sectional rank-based score-to-weight conversion, explicitly one of several named
@@ -2133,6 +2601,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.zscore_weights
   consumers: []
   status: migrated
   note: New code. Cross-sectional z-score-based score-to-weight conversion; see rank_weights's note on why
@@ -2142,6 +2612,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.softmax_weights
   consumers: []
   status: migrated
   note: New code. Softmax score-to-weight conversion with an explicit temperature parameter (no default --
@@ -2152,6 +2624,8 @@
   oracle: scipy
   oracle_tests:
   - tests/differential/portfolio/test_hrp_vs_scipy.py
+  golden:
+  - portfolio.hrp_weights
   consumers: []
   status: migrated
   note: New code. Hierarchical Risk Parity (Lopez de Prado 2016) -- pure-NumPy single-linkage clustering
@@ -2163,6 +2637,9 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - portfolio.volatility_target
+  - portfolio.volatility_target_capped
   consumers: []
   status: migrated
   note: New code. Post-hoc uniform leverage/de-leverage of an already-solved weight vector to hit a volatility
@@ -2173,6 +2650,8 @@
   source: []
   oracle: none
   oracle_tests: []
+  golden:
+  - execution.max_participation_weights
   consumers: []
   status: migrated
   note: New code. Per-asset weight cap implied by a participation-rate budget (max_participation * adv /
@@ -2185,6 +2664,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/attribution/test_brinson_vs_analysis_v2.py
+  golden:
+  - attribution.brinson
   consumers: []
   status: migrated
   note: Brinson-Hood-Beebower attribution decomposition (allocation/selection/interaction effects) over already-aligned
@@ -2197,6 +2678,8 @@
   oracle: analysis_v2
   oracle_tests:
   - tests/differential/attribution/test_factor_vs_analysis_v2.py
+  golden:
+  - attribution.factor_return
   consumers: []
   status: migrated
   note: Time-series OLS factor-return attribution, solved via np.linalg.lstsq rather than a statsmodels dependency

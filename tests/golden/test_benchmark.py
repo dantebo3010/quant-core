@@ -10,6 +10,9 @@ from quant_core.evaluation.benchmark import (
     capture_ratios,
     downside_deviation,
     information_ratio,
+    legacy_alpha_beta,
+    legacy_capture_ratios,
+    legacy_treynor_ratio,
     recovery_time,
     relative_drawdown,
     rolling_beta,
@@ -108,3 +111,43 @@ def test_golden_recovery_time():
         rtol=RTOL,
         atol=ATOL,
     )
+
+
+# The legacy_* functions exist precisely to preserve the source repository's
+# original (and in two cases known-wrong) formulas after the corrected
+# versions replaced them -- see catalog.yaml's notes on alpha_beta and
+# capture_ratios. Anchoring them matters more than for an ordinary
+# function: their whole value is that they keep reproducing an *old*
+# number, so silent drift in them would defeat their only purpose.
+def _legacy_pair(series_factory):
+    # The strategy is deliberately correlated with the benchmark (beta
+    # around 0.9 plus idiosyncratic noise). Two independent random walks
+    # give a negative beta, and legacy_treynor_ratio short-circuits to 0.0
+    # whenever beta <= 0 -- that anchor would freeze the guard clause, not
+    # the formula it exists to preserve.
+    benchmark = series_factory(160, seed=902).pct_change().dropna()
+    noise = series_factory(160, seed=901).pct_change().dropna()
+    strategy = 0.9 * benchmark + 0.4 * noise
+    return strategy, benchmark
+
+
+def test_golden_legacy_alpha_beta(series_factory):
+    strategy, benchmark = _legacy_pair(series_factory)
+    alpha, beta = legacy_alpha_beta(
+        strategy, benchmark, periods_per_year=252, min_observations=20
+    )
+    assert_golden("evaluation.legacy_alpha", {"seed": [901, 902]}, alpha, rtol=RTOL, atol=ATOL)
+    assert_golden("evaluation.legacy_beta", {"seed": [901, 902]}, beta, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_legacy_capture_ratios(series_factory):
+    strategy, benchmark = _legacy_pair(series_factory)
+    up, down = legacy_capture_ratios(strategy, benchmark)
+    assert_golden("evaluation.legacy_up_capture", {"seed": [901, 902]}, up, rtol=RTOL, atol=ATOL)
+    assert_golden("evaluation.legacy_down_capture", {"seed": [901, 902]}, down, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_legacy_treynor_ratio(series_factory):
+    strategy, benchmark = _legacy_pair(series_factory)
+    value = legacy_treynor_ratio(strategy, benchmark, periods_per_year=252, min_observations=20)
+    assert_golden("evaluation.legacy_treynor", {"seed": [901, 902]}, value, rtol=RTOL, atol=ATOL)

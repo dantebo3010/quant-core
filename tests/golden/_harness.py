@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from tests.golden import _coverage
+
 _DATA_DIR = Path(__file__).parent / "data"
 
 
@@ -70,6 +72,7 @@ def assert_golden(name: str, inputs: object, value: object, *, rtol: float, atol
     ``QUANT_CORE_UPDATE_GOLDEN=1`` is set (never in CI). Otherwise a missing
     golden file is a failure -- golden anchors are not implicitly created.
     """
+    _coverage.record_anchor(name)
     path = _golden_path(name)
     digest = _digest(inputs)
     update = os.environ.get("QUANT_CORE_UPDATE_GOLDEN") == "1"

@@ -2,13 +2,46 @@
 
 from __future__ import annotations
 
-from quant_core.indicators.candle import body_ratio
-from quant_core.indicators.channel import boll, highest, percentile_rank
-from quant_core.indicators.moving import ema, kama, ma, wma
+from quant_core.indicators.candle import (
+    body_ratio,
+    close_location_value,
+    close_open_ratio,
+    high_low_ratio,
+    lower_shadow_ratio,
+    upper_shadow_ratio,
+)
+from quant_core.indicators.channel import (
+    boll,
+    boll_width,
+    breakout_strength,
+    distance_to_high,
+    distance_to_low,
+    hhv,
+    highest,
+    llv,
+    lowest,
+    percentile_rank,
+)
+from quant_core.indicators.moving import ema, kama, ma, sma, wma
 from quant_core.indicators.oscillator import cci, kdj, macd, rsi, wr
-from quant_core.indicators.trend import adx, bias, roc, sar
-from quant_core.indicators.volatility import atr, garman_klass_volatility, parkinson_volatility
-from quant_core.indicators.volume import cmf, mfi, obv, vwma
+from quant_core.indicators.trend import adx, bias, dmi, ma_multi_align, momentum, roc, sar
+from quant_core.indicators.volatility import (
+    atr,
+    atr_norm,
+    garman_klass_volatility,
+    parkinson_volatility,
+    rogers_satchell_volatility,
+    true_range,
+)
+from quant_core.indicators.volume import (
+    cmf,
+    force_index,
+    mfi,
+    obv,
+    vol_ratio,
+    vol_ratio_cross,
+    vwma,
+)
 from tests.golden._harness import assert_golden
 
 RTOL = 1e-10
@@ -186,6 +219,153 @@ def test_golden_body_ratio(ohlc_factory):
         "indicators.body_ratio",
         {"seed": 109},
         body_ratio(df["open"], df["high"], df["low"], df["close"]),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_sma_alias(series_factory):
+    s = series_factory(60, seed=101)
+    assert_golden("indicators.sma", {"seed": 101}, sma(s, window=10), rtol=RTOL, atol=ATOL)
+
+
+def test_golden_momentum(series_factory):
+    s = series_factory(60, seed=101)
+    assert_golden("indicators.momentum", {"seed": 101}, momentum(s, window=10), rtol=RTOL, atol=ATOL)
+
+
+def test_golden_ma_multi_align(series_factory):
+    s = series_factory(160, seed=110)
+    value = ma_multi_align(s, windows=(5, 10, 20, 60))
+    assert_golden("indicators.ma_multi_align", {"seed": 110}, value, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_dmi(ohlc_factory):
+    df = ohlc_factory(60, seed=108)
+    plus_di, minus_di = dmi(df["high"], df["low"], df["close"], window=14)
+    assert_golden("indicators.dmi_plus", {"seed": 108}, plus_di, rtol=RTOL, atol=ATOL)
+    assert_golden("indicators.dmi_minus", {"seed": 108}, minus_di, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_lowest_and_extremes(series_factory):
+    s = series_factory(60, seed=111)
+    assert_golden("indicators.lowest", {"seed": 111}, lowest(s, window=10), rtol=RTOL, atol=ATOL)
+
+
+def test_golden_hhv_llv(ohlc_factory):
+    df = ohlc_factory(60, seed=111)
+    assert_golden("indicators.hhv", {"seed": 111}, hhv(df["high"], window=10), rtol=RTOL, atol=ATOL)
+    assert_golden("indicators.llv", {"seed": 111}, llv(df["low"], window=10), rtol=RTOL, atol=ATOL)
+
+
+def test_golden_boll_width(series_factory):
+    s = series_factory(60, seed=112)
+    assert_golden(
+        "indicators.boll_width", {"seed": 112}, boll_width(s, window=20), rtol=RTOL, atol=ATOL
+    )
+    assert_golden(
+        "indicators.boll_width_relative",
+        {"seed": 112},
+        boll_width(s, window=20, relative=True),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_breakout_strength(series_factory):
+    s = series_factory(60, seed=112)
+    value = breakout_strength(s, window=20)
+    assert_golden("indicators.breakout_strength", {"seed": 112}, value, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_distance_to_high_low(series_factory):
+    s = series_factory(60, seed=112)
+    assert_golden(
+        "indicators.distance_to_high",
+        {"seed": 112},
+        distance_to_high(s, window=20),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+    assert_golden(
+        "indicators.distance_to_low",
+        {"seed": 112},
+        distance_to_low(s, window=20),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_true_range_and_atr_norm(ohlc_factory):
+    df = ohlc_factory(60, seed=113)
+    assert_golden(
+        "indicators.true_range",
+        {"seed": 113},
+        true_range(df["high"], df["low"], df["close"]),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+    assert_golden(
+        "indicators.atr_norm",
+        {"seed": 113},
+        atr_norm(df["high"], df["low"], df["close"], window=14),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_rogers_satchell_volatility(ohlc_factory):
+    df = ohlc_factory(60, seed=113)
+    value = rogers_satchell_volatility(
+        df["open"], df["high"], df["low"], df["close"], window=20, periods_per_year=252
+    )
+    assert_golden("indicators.rogers_satchell", {"seed": 113}, value, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_volume_ratios(ohlc_factory):
+    df = ohlc_factory(60, seed=114)
+    assert_golden(
+        "indicators.force_index",
+        {"seed": 114},
+        force_index(df["close"], df["volume"]),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+    assert_golden(
+        "indicators.vol_ratio", {"seed": 114}, vol_ratio(df["volume"], window=5), rtol=RTOL, atol=ATOL
+    )
+    assert_golden(
+        "indicators.vol_ratio_cross",
+        {"seed": 114},
+        vol_ratio_cross(df["volume"], short=5, long=20),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+
+
+def test_golden_candle_shapes(ohlc_factory):
+    df = ohlc_factory(60, seed=109)
+    o, h, low_, c = df["open"], df["high"], df["low"], df["close"]
+    assert_golden("indicators.close_open_ratio", {"seed": 109}, close_open_ratio(c, o), rtol=RTOL, atol=ATOL)
+    assert_golden("indicators.high_low_ratio", {"seed": 109}, high_low_ratio(h, low_), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "indicators.close_location_value",
+        {"seed": 109},
+        close_location_value(h, low_, c),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+    assert_golden(
+        "indicators.upper_shadow_ratio",
+        {"seed": 109},
+        upper_shadow_ratio(h, low_, o, c),
+        rtol=RTOL,
+        atol=ATOL,
+    )
+    assert_golden(
+        "indicators.lower_shadow_ratio",
+        {"seed": 109},
+        lower_shadow_ratio(low_, h, o, c),
         rtol=RTOL,
         atol=ATOL,
     )

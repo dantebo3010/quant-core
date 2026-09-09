@@ -1,0 +1,242 @@
+# Public signature surface of quant_core, frozen.
+#
+# Regenerate with `python scripts/check_api_snapshot.py --update`. Any diff
+# here is an API change: record it in CHANGELOG.md under the version whose
+# compatibility it affects (docs/versioning.md sections 2 and 6) in the same
+# commit that updates this file. A renamed parameter or a changed default is
+# a breaking change for keyword callers even when the numbers do not move.
+
+quant_core.accounting.__all__: AccountState, Dividend, Fill, LedgerEntry, Position, Split, apply_dividend, apply_fill, apply_split, mark_to_market, portfolio_equity, realized_pnl, unrealized_pnl
+quant_core.accounting.ledger.apply_dividend(account: AccountState, dividend: Dividend) -> tuple[AccountState, LedgerEntry]
+quant_core.accounting.ledger.apply_fill(account: AccountState, fill: Fill, fee: float) -> tuple[AccountState, LedgerEntry]
+quant_core.accounting.ledger.apply_split(account: AccountState, split: Split) -> tuple[AccountState, LedgerEntry]
+quant_core.accounting.ledger.realized_pnl(position: Position, fill: Fill) -> float
+quant_core.accounting.valuation.mark_to_market(account: AccountState, prices: dict[str, float]) -> dict[str, float]
+quant_core.accounting.valuation.portfolio_equity(account: AccountState, prices: dict[str, float]) -> float
+quant_core.accounting.valuation.unrealized_pnl(position: Position, price: float) -> float
+quant_core.attribution.__all__: brinson_attribution, factor_return_attribution
+quant_core.attribution.brinson.brinson_attribution(portfolio_weights: np.ndarray, benchmark_weights: np.ndarray, portfolio_returns: np.ndarray, benchmark_returns: np.ndarray) -> BrinsonAttributionResult
+quant_core.attribution.factor.factor_return_attribution(portfolio_returns: np.ndarray, factor_returns: np.ndarray, *, periods_per_year: float, risk_free_rate: float=0.0) -> FactorAttributionResult
+quant_core.backtest.__all__: backtest_weights, compare_paths, fold_events, rebalance_backtest, reconcile_vectorized_and_event_results
+quant_core.backtest.comparison.compare_paths(*equity_curves: pd.Series, normalize: bool=True) -> pd.DataFrame
+quant_core.backtest.comparison.reconcile_vectorized_and_event_results(vectorized: pd.Series, event_driven: pd.Series, tolerance: float) -> ReconciliationResult
+quant_core.backtest.folding.fold_events(initial_state: State, events: Iterable[Event], transition: Callable[[State, Event], tuple[State, Snapshot]]) -> tuple[State, list[Snapshot]]
+quant_core.backtest.vectorized.backtest_weights(weights: pd.DataFrame, returns: pd.DataFrame, *, lag: int=1, cost_model: Callable[[pd.Series], pd.Series] | None=None) -> BacktestResult
+quant_core.backtest.vectorized.rebalance_backtest(prices: pd.DataFrame, target_weights: pd.DataFrame, *, frequency: str, cost_model: Callable[[pd.Series], pd.Series] | None=None) -> BacktestResult
+quant_core.evaluation.__all__: alpha_beta, annualized_return, annualized_volatility, benjamini_hochberg, block_bootstrap_ic_test, block_bootstrap_mean, calmar_ratio, capture_ratios, cross_sectional_ic, cumulative_nav, deflated_sharpe_ratio, downside_deviation, drawdown_series, effective_dimension, effective_number_of_bets, greedy_correlation_dedup, ic_decay, ic_ir, ic_mean, ic_positive_ratio, ic_significance, ic_std, ic_summary, information_ratio, legacy_alpha_beta, legacy_benjamini_hochberg, legacy_capture_ratios, legacy_deflated_sharpe_significance, legacy_newey_west_tstat, legacy_treynor_ratio, log_returns, max_consecutive_losses, max_drawdown, newey_west_tstat, permutation_test_mean, probability_of_backtest_overfitting, purged_kfold_split, recovery_time, redundant_pairs, relative_drawdown, rolling_beta, sharpe_ratio, simple_returns, sortino_ratio, split_bootstrap_overfit_probability, tail_ratio, treynor_ratio, turnover, ulcer_index, walk_forward_split, win_rate
+quant_core.evaluation.benchmark.alpha_beta(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> tuple[float, float]
+quant_core.evaluation.benchmark.capture_ratios(strategy_returns: pd.Series, benchmark_returns: pd.Series) -> tuple[float, float]
+quant_core.evaluation.benchmark.downside_deviation(returns: pd.Series, *, periods_per_year: float, threshold: float=0.0) -> float
+quant_core.evaluation.benchmark.information_ratio(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float) -> tuple[float, float]
+quant_core.evaluation.benchmark.legacy_alpha_beta(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> tuple[float, float]
+quant_core.evaluation.benchmark.legacy_capture_ratios(strategy_returns: pd.Series, benchmark_returns: pd.Series) -> tuple[float, float]
+quant_core.evaluation.benchmark.legacy_treynor_ratio(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> float
+quant_core.evaluation.benchmark.recovery_time(prices: pd.Series) -> dict
+quant_core.evaluation.benchmark.relative_drawdown(strategy_returns: pd.Series, benchmark_returns: pd.Series) -> float
+quant_core.evaluation.benchmark.rolling_beta(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, window: int=60) -> pd.Series
+quant_core.evaluation.benchmark.tail_ratio(returns: pd.Series, *, lower_percentile: float=5.0, upper_percentile: float=95.0) -> float
+quant_core.evaluation.benchmark.treynor_ratio(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> float
+quant_core.evaluation.benchmark.ulcer_index(prices: pd.Series, *, window: int=14) -> float
+quant_core.evaluation.ic.cross_sectional_ic(factor: pd.DataFrame, forward_returns: pd.DataFrame, *, method: str='rank', min_observations: int) -> pd.Series
+quant_core.evaluation.ic.ic_decay(ic_series: pd.Series, *, max_lag: int=5) -> float
+quant_core.evaluation.ic.ic_ir(ic_series: pd.Series) -> float
+quant_core.evaluation.ic.ic_mean(ic_series: pd.Series) -> float
+quant_core.evaluation.ic.ic_positive_ratio(ic_series: pd.Series) -> float
+quant_core.evaluation.ic.ic_std(ic_series: pd.Series, *, ddof: int=1) -> float
+quant_core.evaluation.ic.ic_summary(ic_series: pd.Series) -> ICSummary
+quant_core.evaluation.performance.annualized_return(returns: pd.Series, *, periods_per_year: float, method: str) -> float
+quant_core.evaluation.performance.annualized_volatility(returns: pd.Series, *, periods_per_year: float, ddof: int=0) -> float
+quant_core.evaluation.performance.calmar_ratio(returns: pd.Series, *, periods_per_year: float) -> float
+quant_core.evaluation.performance.cumulative_nav(returns: pd.Series, *, initial: float=1.0) -> pd.Series
+quant_core.evaluation.performance.drawdown_series(nav: pd.Series) -> DrawdownResult
+quant_core.evaluation.performance.log_returns(prices: pd.Series, *, periods: int=1) -> pd.Series
+quant_core.evaluation.performance.max_consecutive_losses(returns: pd.Series) -> int
+quant_core.evaluation.performance.max_drawdown(returns: pd.Series, *, method: str='geometric') -> float
+quant_core.evaluation.performance.sharpe_ratio(returns: pd.Series, *, periods_per_year: float, risk_free: float=0.0, method: str='arithmetic') -> float
+quant_core.evaluation.performance.simple_returns(prices: pd.Series, *, periods: int=1) -> pd.Series
+quant_core.evaluation.performance.sortino_ratio(returns: pd.Series, *, periods_per_year: float, risk_free: float=0.0) -> float
+quant_core.evaluation.performance.turnover(weights_history: pd.DataFrame) -> float
+quant_core.evaluation.performance.win_rate(returns: pd.Series) -> float
+quant_core.evaluation.resampling.block_bootstrap_ic_test(ic_series: pd.Series, *, block_size: int=4, n_bootstrap: int=1000, rng: np.random.Generator) -> dict
+quant_core.evaluation.resampling.block_bootstrap_mean(values: np.ndarray, *, block_size: int, n_bootstrap: int, rng: np.random.Generator) -> np.ndarray
+quant_core.evaluation.resampling.permutation_test_mean(values: np.ndarray, *, n_permutations: int, rng: np.random.Generator, alternative: str='two-sided') -> dict
+quant_core.evaluation.significance.benjamini_hochberg(p_values: np.ndarray, *, alpha: float=0.1) -> dict
+quant_core.evaluation.significance.deflated_sharpe_ratio(sample: np.ndarray | pd.Series, *, n_trials: int=1, sharpe_variance: float | None=None) -> tuple[float, float]
+quant_core.evaluation.significance.ic_significance(ic_series: pd.Series) -> tuple[float, float]
+quant_core.evaluation.significance.legacy_benjamini_hochberg(p_values: np.ndarray, *, alpha: float=0.1) -> dict
+quant_core.evaluation.significance.legacy_deflated_sharpe_significance(sample: np.ndarray | pd.Series, *, n_trials: int=1) -> tuple[float, float]
+quant_core.evaluation.significance.legacy_newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None=None) -> tuple[float, float]
+quant_core.evaluation.significance.newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None=None) -> tuple[float, float]
+quant_core.evaluation.significance.probability_of_backtest_overfitting(performance: pd.DataFrame, *, n_partitions: int=8, metric: str='sharpe') -> dict
+quant_core.evaluation.significance.split_bootstrap_overfit_probability(ic_series: pd.Series, *, oos_ratio: float=0.3, n_bootstrap: int=2000, rng: np.random.Generator) -> dict
+quant_core.evaluation.similarity.effective_dimension(corr_matrix: np.ndarray) -> float
+quant_core.evaluation.similarity.effective_number_of_bets(corr_matrix: np.ndarray) -> float
+quant_core.evaluation.similarity.greedy_correlation_dedup(names: Sequence[str], series: dict[str, pd.Series], *, threshold: float, min_observations: int) -> tuple[list[str], dict[str, dict]]
+quant_core.evaluation.similarity.redundant_pairs(corr_matrix: np.ndarray, labels: Sequence[str], *, threshold: float) -> list[tuple[str, str, float]]
+quant_core.evaluation.splitting.purged_kfold_split(n: int, *, n_train: int, n_test: int, embargo: int, n_splits: int=5, purge: int=0, expanding: bool=True) -> list[SplitFold]
+quant_core.evaluation.splitting.walk_forward_split(n: int, *, min_train: int, min_test: int, n_windows: int=5, train_ratio: float=0.7, expanding: bool=True) -> list[SplitFold]
+quant_core.execution.__all__: almgren_chriss_impact, estimate_capacity, fill_at_price, filter_minimum_notional, max_participation_weights, participation_fill, participation_impact, participation_impact_series, round_lots, target_quantities, tiered_slippage, trade_deltas, turnover_cost
+quant_core.execution.cost.almgren_chriss_impact(trade_value: float, adv_20d: float, daily_volatility: float, *, eta: float=0.142, gamma: float=2.5e-06) -> float
+quant_core.execution.cost.estimate_capacity(baseline_sharpe: float, aum_scenarios: Sequence[float], sharpe_decay: Sequence[float], *, max_decay_pct: float=0.3) -> float | None
+quant_core.execution.cost.participation_impact(trade_value: float, adv: float, annualized_volatility: float, *, periods_per_year: float) -> float
+quant_core.execution.cost.participation_impact_series(trade_values: pd.Series, adv_series: pd.Series, vol_series: pd.Series, *, periods_per_year: float) -> pd.Series
+quant_core.execution.cost.tiered_slippage(adv_percentile: np.ndarray, *, tiers: Sequence[tuple[float, float]], default_bps: float) -> np.ndarray
+quant_core.execution.cost.turnover_cost(weights_before: pd.Series, weights_after: pd.Series, prices: pd.Series, adv_20d: pd.Series, volatility: pd.Series, aum: float, *, commission_bps: float=3.0, stamp_duty_bps: float=5.0) -> float
+quant_core.execution.fills.fill_at_price(quantity: float, price: float, *, available_quantity: float | None=None) -> FillResult
+quant_core.execution.fills.participation_fill(quantity: float, bar_volume: float, *, participation_rate: float) -> float
+quant_core.execution.liquidity.max_participation_weights(adv: np.ndarray, aum: float, *, max_participation: float) -> np.ndarray
+quant_core.execution.sizing.filter_minimum_notional(trades: np.ndarray, prices: np.ndarray, *, minimum: float) -> np.ndarray
+quant_core.execution.sizing.round_lots(quantities: np.ndarray, lot_sizes: np.ndarray | float, *, method: str='toward_zero') -> np.ndarray
+quant_core.execution.sizing.target_quantities(weights: np.ndarray, equity: float, prices: np.ndarray, *, multipliers: np.ndarray | None=None) -> np.ndarray
+quant_core.execution.sizing.trade_deltas(current_quantities: np.ndarray, target_quantities: np.ndarray) -> np.ndarray
+quant_core.factors.__all__: bucket, cross_rank, cross_zscore, days_from_last_change, demean, group_mean, group_neutralize, group_rank, group_vector_neut, group_zscore, humpdecay, last_diff_value, neutralize, normalize, pasteurize, quantile_bucket, ts_backfill, ts_ir, ts_kurtosis, ts_regression, ts_skewness, vector_neut, winsorize
+quant_core.factors.cross_section.cross_rank(panel: pd.DataFrame, *, method: TiesMethod='average', clip: tuple[float, float] | None=None) -> pd.DataFrame
+quant_core.factors.cross_section.cross_zscore(panel: pd.DataFrame, *, ddof: int=1, zero_variance: ZeroVariancePolicy='nan') -> pd.DataFrame
+quant_core.factors.cross_section.demean(panel: pd.DataFrame, *, by: pd.Series) -> pd.DataFrame
+quant_core.factors.cross_section.quantile_bucket(panel: pd.DataFrame, *, n_buckets: int) -> pd.DataFrame
+quant_core.factors.cross_section.winsorize(panel: pd.DataFrame, *, method: WinsorizeMethod, limits: tuple[float, float]=(0.01, 0.01), mad_n: float=3.0) -> pd.DataFrame
+quant_core.factors.group_ops.group_mean(series: pd.Series, *, group: pd.Series) -> pd.Series
+quant_core.factors.group_ops.group_neutralize(series: pd.Series, *, group: pd.Series) -> pd.Series
+quant_core.factors.group_ops.group_rank(series: pd.Series, *, group: pd.Series) -> pd.Series
+quant_core.factors.group_ops.group_vector_neut(y: pd.Series, x: pd.Series, *, group: pd.Series) -> pd.Series
+quant_core.factors.group_ops.group_zscore(series: pd.Series, *, group: pd.Series, ddof: int=1) -> pd.Series
+quant_core.factors.group_ops.vector_neut(y: pd.Series, x: pd.Series) -> pd.Series
+quant_core.factors.neutralize.neutralize(panel: pd.DataFrame, *, industry: pd.Series, min_group_size: int=10, on_insufficient: str='nan') -> pd.DataFrame
+quant_core.factors.transforms.bucket(series: pd.Series, *, n_buckets: int=5) -> pd.Series
+quant_core.factors.transforms.days_from_last_change(series: pd.Series) -> pd.Series
+quant_core.factors.transforms.humpdecay(series: pd.Series, *, hump: float=0.01) -> pd.Series
+quant_core.factors.transforms.last_diff_value(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.normalize(series: pd.Series) -> pd.Series
+quant_core.factors.transforms.pasteurize(series: pd.Series, *, lower_q: float=0.01, upper_q: float=0.99) -> pd.Series
+quant_core.factors.transforms.ts_backfill(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.ts_ir(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.ts_kurtosis(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.ts_regression(y: pd.Series, x: pd.Series, *, window: int, lag: int=0, rettype: int) -> pd.Series
+quant_core.factors.transforms.ts_skewness(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.__all__: adx, atr, atr_norm, bars_since, bars_since_count, bias, body_ratio, boll, boll_width, breakout_strength, cci, close_location_value, close_open_ratio, cmf, cross, distance_to_high, distance_to_low, dmi, ema, force_index, garman_klass_volatility, hhv, high_low_ratio, highest, kama, kdj, llv, lower_shadow_ratio, lowest, ma, ma_multi_align, macd, mfi, momentum, obv, parkinson_volatility, percentile_rank, ref, roc, rogers_satchell_volatility, rsi, sar, sma, true_range, ts_all, ts_any, ts_count, ts_diff, ts_rank, ts_slope, ts_std, ts_sum, upper_shadow_ratio, vol_ratio, vol_ratio_cross, vwma, wma, wr
+quant_core.indicators.candle.body_ratio(open_: pd.Series, high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series
+quant_core.indicators.candle.close_location_value(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series
+quant_core.indicators.candle.close_open_ratio(close: pd.Series, open_: pd.Series) -> pd.Series
+quant_core.indicators.candle.high_low_ratio(high: pd.Series, low: pd.Series) -> pd.Series
+quant_core.indicators.candle.lower_shadow_ratio(low: pd.Series, high: pd.Series, open_: pd.Series, close: pd.Series) -> pd.Series
+quant_core.indicators.candle.upper_shadow_ratio(high: pd.Series, low: pd.Series, open_: pd.Series, close: pd.Series) -> pd.Series
+quant_core.indicators.channel.boll(close: pd.Series, *, window: int=20, num_std: float=2.0) -> tuple[pd.Series, pd.Series, pd.Series]
+quant_core.indicators.channel.boll_width(close: pd.Series, *, window: int=20, num_std: float=2.0, relative: bool=False) -> pd.Series
+quant_core.indicators.channel.breakout_strength(close: pd.Series, *, window: int=20) -> pd.Series
+quant_core.indicators.channel.distance_to_high(close: pd.Series, *, window: int=20) -> pd.Series
+quant_core.indicators.channel.distance_to_low(close: pd.Series, *, window: int=20) -> pd.Series
+quant_core.indicators.channel.hhv(high: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.channel.highest(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.channel.llv(low: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.channel.lowest(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.channel.percentile_rank(close: pd.Series, *, window: int=20) -> pd.Series
+quant_core.indicators.moving.ema(series: pd.Series, *, span: int) -> pd.Series
+quant_core.indicators.moving.kama(close: pd.Series, *, window: int=20) -> pd.Series
+quant_core.indicators.moving.ma(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.moving.sma(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.moving.wma(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.oscillator.cci(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=14) -> pd.Series
+quant_core.indicators.oscillator.kdj(high: pd.Series, low: pd.Series, close: pd.Series, *, n: int=9, m1: int=3, m2: int=3) -> tuple[pd.Series, pd.Series, pd.Series]
+quant_core.indicators.oscillator.macd(close: pd.Series, *, fast: int=12, slow: int=26, signal: int=9) -> tuple[pd.Series, pd.Series, pd.Series]
+quant_core.indicators.oscillator.rsi(close: pd.Series, *, window: int=14) -> pd.Series
+quant_core.indicators.oscillator.wr(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=14) -> pd.Series
+quant_core.indicators.trend.adx(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=14) -> tuple[pd.Series, pd.Series, pd.Series]
+quant_core.indicators.trend.bias(close: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.trend.dmi(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=14) -> tuple[pd.Series, pd.Series]
+quant_core.indicators.trend.ma_multi_align(close: pd.Series, *, windows: tuple[int, ...]=(5, 10, 20, 60)) -> pd.Series
+quant_core.indicators.trend.momentum(close: pd.Series, *, window: int=10) -> pd.Series
+quant_core.indicators.trend.roc(close: pd.Series, *, window: int=12) -> pd.Series
+quant_core.indicators.trend.sar(high: pd.Series, low: pd.Series, *, af_start: float=0.02, af_increment: float=0.02, af_max: float=0.2) -> pd.Series
+quant_core.indicators.ts_ops.bars_since(condition: pd.Series) -> pd.Series
+quant_core.indicators.ts_ops.bars_since_count(condition: pd.Series) -> pd.Series
+quant_core.indicators.ts_ops.cross(x: pd.Series, y: pd.Series) -> pd.Series
+quant_core.indicators.ts_ops.ref(series: pd.Series, *, periods: int) -> pd.Series
+quant_core.indicators.ts_ops.ts_all(condition: pd.Series, *, window: int, min_periods: int=1) -> pd.Series
+quant_core.indicators.ts_ops.ts_any(condition: pd.Series, *, window: int, min_periods: int=1) -> pd.Series
+quant_core.indicators.ts_ops.ts_count(condition: pd.Series, *, window: int, min_periods: int=1) -> pd.Series
+quant_core.indicators.ts_ops.ts_diff(series: pd.Series, *, periods: int=1) -> pd.Series
+quant_core.indicators.ts_ops.ts_rank(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.ts_ops.ts_slope(series: pd.Series, *, window: int) -> pd.Series
+quant_core.indicators.ts_ops.ts_std(series: pd.Series, *, window: int, ddof: int=1, min_periods: int | None=None) -> pd.Series
+quant_core.indicators.ts_ops.ts_sum(series: pd.Series, *, window: int, min_periods: int | None=None) -> pd.Series
+quant_core.indicators.volatility.atr(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=14) -> pd.Series
+quant_core.indicators.volatility.atr_norm(high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=14) -> pd.Series
+quant_core.indicators.volatility.garman_klass_volatility(open_: pd.Series, high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=20, periods_per_year: float | None) -> pd.Series
+quant_core.indicators.volatility.parkinson_volatility(high: pd.Series, low: pd.Series, *, window: int=20, periods_per_year: float | None) -> pd.Series
+quant_core.indicators.volatility.rogers_satchell_volatility(open_: pd.Series, high: pd.Series, low: pd.Series, close: pd.Series, *, window: int=20, periods_per_year: float | None) -> pd.Series
+quant_core.indicators.volatility.true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series
+quant_core.indicators.volume.cmf(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, *, window: int=20) -> pd.Series
+quant_core.indicators.volume.force_index(close: pd.Series, volume: pd.Series) -> pd.Series
+quant_core.indicators.volume.mfi(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, *, window: int=14) -> pd.Series
+quant_core.indicators.volume.obv(close: pd.Series, volume: pd.Series) -> pd.Series
+quant_core.indicators.volume.vol_ratio(volume: pd.Series, *, window: int=5) -> pd.Series
+quant_core.indicators.volume.vol_ratio_cross(volume: pd.Series, *, short: int=5, long: int=20) -> pd.Series
+quant_core.indicators.volume.vwma(close: pd.Series, volume: pd.Series, *, window: int=20) -> pd.Series
+quant_core.market_rules.__all__: in_session, is_buyable, is_sellable, meets_minimum, round_to_lot, sellable_quantity, session_of, settlement_date, tradable_mask
+quant_core.market_rules.sessions.in_session(timestamps, sessions: list[tuple]) -> np.ndarray | bool
+quant_core.market_rules.sessions.session_of(timestamps, sessions: list[tuple]) -> pd.Series
+quant_core.market_rules.settlement.sellable_quantity(lots, *, as_of, settlement_days: int, sessions: np.ndarray) -> float
+quant_core.market_rules.settlement.settlement_date(trade_date, *, settlement_days: int, sessions: np.ndarray)
+quant_core.market_rules.sizing.meets_minimum(quantities: np.ndarray, prices: np.ndarray, *, minimum_value: float) -> np.ndarray
+quant_core.market_rules.tradability.is_buyable(close: np.ndarray, *, up_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit_up: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
+quant_core.market_rules.tradability.is_sellable(close: np.ndarray, *, down_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit_down: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
+quant_core.market_rules.tradability.tradable_mask(close: np.ndarray, *, side: str, up_limit: np.ndarray | None=None, down_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
+quant_core.portfolio.__all__: WeightValidationResult, equal_weight, inverse_volatility_weights, maximum_sharpe_weights, mean_variance_weights, minimum_variance_weights, risk_budget_weights, tracking_error_weights, validate_weights
+quant_core.portfolio.diagnostics.validate_weights(weights: np.ndarray, *, weight_bounds: tuple[float, float]=(0.0, 1.0), budget: float=1.0, group_membership: np.ndarray | None=None, group_bounds: dict[object, tuple[float, float]] | None=None, previous_weights: np.ndarray | None=None, turnover_limit: float | None=None, tolerance: float=1e-06) -> WeightValidationResult
+quant_core.portfolio.expected_returns.black_litterman_posterior(market_weights: np.ndarray, covariance: np.ndarray, *, risk_aversion: float, views_matrix: np.ndarray, views_returns: np.ndarray, views_uncertainty: np.ndarray, tau: float) -> np.ndarray
+quant_core.portfolio.expected_returns.ewma_expected_return(returns: np.ndarray, *, halflife: float, periods_per_year: float) -> np.ndarray
+quant_core.portfolio.expected_returns.historical_mean_return(returns: np.ndarray, *, periods_per_year: float) -> np.ndarray
+quant_core.portfolio.hrp.hierarchical_risk_parity_weights(covariance: np.ndarray) -> OptimizationResult
+quant_core.portfolio.optimization.maximum_sharpe_weights(expected_returns: np.ndarray, covariance: np.ndarray, *, risk_free: float=0.0, weight_bounds: tuple[float, float]=(0.0, 1.0), group_membership: np.ndarray | None=None, group_bounds: dict[object, tuple[float, float]] | None=None, exposure_matrix: np.ndarray | None=None, exposure_bounds: dict[int, tuple[float, float]] | None=None, previous_weights: np.ndarray | None=None, turnover_limit: float | None=None, max_weights: np.ndarray | None=None) -> OptimizationResult
+quant_core.portfolio.optimization.mean_variance_weights(expected_returns: np.ndarray, covariance: np.ndarray, *, risk_aversion: float, weight_bounds: tuple[float, float]=(0.0, 1.0), group_membership: np.ndarray | None=None, group_bounds: dict[object, tuple[float, float]] | None=None, exposure_matrix: np.ndarray | None=None, exposure_bounds: dict[int, tuple[float, float]] | None=None, previous_weights: np.ndarray | None=None, turnover_limit: float | None=None, turnover_penalty: float | None=None, max_weights: np.ndarray | None=None) -> OptimizationResult
+quant_core.portfolio.optimization.minimum_variance_weights(covariance: np.ndarray, *, weight_bounds: tuple[float, float]=(0.0, 1.0), group_membership: np.ndarray | None=None, group_bounds: dict[object, tuple[float, float]] | None=None, exposure_matrix: np.ndarray | None=None, exposure_bounds: dict[int, tuple[float, float]] | None=None, previous_weights: np.ndarray | None=None, turnover_limit: float | None=None, max_weights: np.ndarray | None=None) -> OptimizationResult
+quant_core.portfolio.optimization.risk_budget_weights(covariance: np.ndarray, *, budgets: np.ndarray | None=None, max_iterations: int=100, tolerance: float=1e-10) -> OptimizationResult
+quant_core.portfolio.optimization.tracking_error_weights(expected_returns: np.ndarray, covariance: np.ndarray, benchmark_weights: np.ndarray, *, risk_aversion: float, weight_bounds: tuple[float, float]=(0.0, 1.0), group_membership: np.ndarray | None=None, group_bounds: dict[object, tuple[float, float]] | None=None, previous_weights: np.ndarray | None=None, turnover_limit: float | None=None, exposure_matrix: np.ndarray | None=None, exposure_bounds: dict[int, tuple[float, float]] | None=None, max_weights: np.ndarray | None=None) -> OptimizationResult
+quant_core.portfolio.scaling.volatility_target_weights(weights: np.ndarray, covariance: np.ndarray, *, target_volatility: float, max_leverage: float | None=None) -> np.ndarray
+quant_core.portfolio.scoring.rank_weights(scores: pd.Series, *, long_only: bool=True) -> np.ndarray
+quant_core.portfolio.scoring.softmax_weights(scores: pd.Series, *, temperature: float=1.0) -> np.ndarray
+quant_core.portfolio.scoring.zscore_weights(scores: pd.Series, *, long_short: bool=True) -> np.ndarray
+quant_core.portfolio.weights.equal_weight(n: int) -> np.ndarray
+quant_core.portfolio.weights.inverse_volatility_weights(vols: np.ndarray) -> np.ndarray
+quant_core.risk.__all__: constant_correlation_shrinkage, effective_sample_size, eigenfactor_adjust, estimate_factor_cov, ewma_covariance, factor_exposure, historical_cvar, historical_var, ledoit_wolf_shrinkage, newey_west_adjust, project_psd, risk_contribution, scenario_returns, stress_pnl, tracking_error
+quant_core.risk.contribution.risk_contribution(weights: np.ndarray, cov: np.ndarray) -> tuple[float, np.ndarray, np.ndarray]
+quant_core.risk.covariance.constant_correlation_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, float]
+quant_core.risk.covariance.effective_sample_size(n: int, *, halflife: float) -> int
+quant_core.risk.covariance.eigenfactor_adjust(cov: pd.DataFrame, *, n_periods: int, rng: np.random.Generator, n_simulations: int=1000, scale: float=1.4) -> pd.DataFrame
+quant_core.risk.covariance.estimate_factor_cov(factor_returns: pd.DataFrame, *, rng: np.random.Generator, halflife_vol: float=42.0, halflife_corr: float=200.0, newey_west_lags: int=5, apply_eigenfactor_adjustment: bool=True, eigenfactor_simulations: int=1000, eigenfactor_scale: float=1.4) -> pd.DataFrame
+quant_core.risk.covariance.ewma_covariance(factor_returns: pd.DataFrame, *, halflife_vol: float=42.0, halflife_corr: float=200.0) -> pd.DataFrame
+quant_core.risk.covariance.ledoit_wolf_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, float]
+quant_core.risk.covariance.newey_west_adjust(factor_returns: pd.DataFrame, cov: pd.DataFrame, *, halflife_vol: float=42.0, max_lags: int=5) -> pd.DataFrame
+quant_core.risk.covariance.project_psd(matrix: np.ndarray, *, floor: float=1e-12) -> np.ndarray
+quant_core.risk.exposure.factor_exposure(weights: np.ndarray, exposures: np.ndarray) -> np.ndarray
+quant_core.risk.exposure.historical_cvar(returns: np.ndarray, *, level: float=0.95) -> float
+quant_core.risk.exposure.historical_var(returns: np.ndarray, *, level: float=0.95) -> float
+quant_core.risk.exposure.scenario_returns(exposures: np.ndarray, factor_shocks: np.ndarray) -> np.ndarray
+quant_core.risk.exposure.stress_pnl(positions: np.ndarray, shocks: np.ndarray) -> float | np.ndarray
+quant_core.risk.exposure.tracking_error(weights: np.ndarray, benchmark_weights: np.ndarray, covariance: np.ndarray) -> float
+quant_core.signals.__all__: AlphaOutput, combine_alpha_outputs, combine_signals, cross_above, cross_below, debounce_signal, hold_signal, long_short_quantiles, threshold_signal, top_k_signal
+quant_core.signals.alpha.combine_alpha_outputs(outputs: list[AlphaOutput]) -> float
+quant_core.signals.combination.combine_signals(signals: list[pd.Series], weights: list[float] | None=None, method: str='vote') -> pd.Series
+quant_core.signals.crossover.cross_above(left: pd.Series, right: pd.Series) -> pd.Series
+quant_core.signals.crossover.cross_below(left: pd.Series, right: pd.Series) -> pd.Series
+quant_core.signals.holding.debounce_signal(signal: pd.Series, min_gap: int) -> pd.Series
+quant_core.signals.holding.hold_signal(entries: pd.Series, exits: pd.Series | None=None, periods: int | None=None) -> pd.Series
+quant_core.signals.ranking.long_short_quantiles(scores: pd.Series, long_quantile: float, short_quantile: float) -> pd.Series
+quant_core.signals.ranking.top_k_signal(scores: pd.Series, k: int, *, long: bool=True, ties: str='first') -> pd.Series
+quant_core.signals.threshold.threshold_signal(values: pd.Series, *, lower: float | None=None, upper: float | None=None, nan_policy: str='propagate') -> pd.Series
+quant_core.timeseries.__all__: adjust_for_dividends, adjust_for_splits, date_range_mask, delisting_return, duplicate_key_mask, dynamic_universe_mask, field_discrepancy, mask_before_disclosure, null_key_mask, null_ratio, shift_sessions, survivorship_summary, trading_days_since_first_seen, unit_sanity_mask, validate_ohlc
+quant_core.timeseries.calendar.shift_sessions(dates, *, periods: int, sessions: np.ndarray)
+quant_core.timeseries.pit.mask_before_disclosure(frame: pd.DataFrame, columns: list[str], *, as_of: pd.Series, disclosure_date: pd.Series) -> pd.DataFrame
+quant_core.timeseries.pit.survivorship_summary(dates: pd.Series, symbols: pd.Series, *, returns: pd.Series | None=None, medium_risk_threshold: float, high_risk_threshold: float) -> dict
+quant_core.timeseries.pit.trading_days_since_first_seen(dates: pd.Series, symbols: pd.Series) -> pd.Series
+quant_core.timeseries.universe.adjust_for_dividends(prices: pd.Series, dividends: dict) -> pd.Series
+quant_core.timeseries.universe.adjust_for_splits(prices: pd.Series, splits: dict) -> pd.Series
+quant_core.timeseries.universe.delisting_return(*, recovery_rate: float) -> float
+quant_core.timeseries.universe.dynamic_universe_mask(memberships: list[tuple[str, object, object | None]], dates: pd.DatetimeIndex) -> pd.DataFrame
+quant_core.timeseries.validate.date_range_mask(dates: pd.Series, *, min_date: pd.Timestamp, max_date: pd.Timestamp) -> pd.Series
+quant_core.timeseries.validate.duplicate_key_mask(frame: pd.DataFrame, key_columns: list[str]) -> pd.Series
+quant_core.timeseries.validate.field_discrepancy(a: float, b: float, *, abs_tol: float, rel_tol: float) -> tuple[float, float, bool]
+quant_core.timeseries.validate.null_key_mask(frame: pd.DataFrame, key_columns: list[str]) -> pd.Series
+quant_core.timeseries.validate.null_ratio(series: pd.Series) -> float
+quant_core.timeseries.validate.unit_sanity_mask(values: pd.Series, *, floor: float) -> pd.Series
+quant_core.timeseries.validate.validate_ohlc(open_: pd.Series, high: pd.Series, low: pd.Series, close: pd.Series) -> dict

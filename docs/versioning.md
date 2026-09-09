@@ -70,6 +70,52 @@
 - 锚点文件不因格式化、重构或性能优化而更新；
 - 浮点比较使用显式容差并写明依据，不使用"调到能过"为止的容差。
 
+### 5.1 覆盖映射是自动推导的，不是手写的
+
+"每个公共数值函数至少一个锚点"曾经只是一句承诺：锚点名（`indicators.ma`、
+`evaluation.ann_ret_geo`）是自由字符串，跟函数名没有机械对应关系，因此没有任何东西
+能回答"这 100 个锚点覆盖了 222 个公共函数中的哪些"。实际答案是 123 个（B22 测量）。
+
+现在这个映射由测试运行本身产生，不靠人维护：
+
+1. 设置 `QUANT_CORE_GOLDEN_COVERAGE=<file>` 跑 `tests/golden`，
+   `tests/golden/_coverage.py` 记录每个测试里**测试体直接调用**的公共函数，以及紧随其后
+   冻结的锚点，输出 `{api: [anchor, ...]}`；
+   - 只记录测试体直接发起的调用：一个公共函数在另一个公共函数内部被调用，不算它自己的
+     输出被冻结；
+   - 连续的一组调用归属于紧随其后的一组锚点，因此 `macd` 的 dif/dea/hist 三个锚点都算它的。
+2. 该映射写入 `docs/migration/catalog.yaml` 的 `golden` 字段（**生成物，不手改**）；
+3. `scripts/check_catalog.py` 的 check D/E 在 CI 中把它变成门禁：
+   - **D（总是运行）**：每个条目至少一个锚点；每个锚点有对应的冻结文件；每个冻结文件都被
+     某个条目认领；冻结值不得退化——全 NaN，或多元素结果每个元素都相同的锚点，
+     检测不到任何漂移，等于没有锚点；
+   - **E（需要 `--golden-manifest`）**：catalog 里声明的映射必须等于运行时观察到的映射，
+     声明和事实不允许分叉。
+
+退化锚点不是假想问题：B22 之前 `indicators.bars_since` 和 `indicators.cross` 各自冻结的是
+一整条 0——前者的条件用了 `价格 > 0`（合成价格恒为正），后者用了两条互不相交的随机游走。
+两个锚点都通过 CI，但都不可能失败。
+
+`UNOWNED_ANCHORS` 与 `CONSTANT_ANCHOR_OK`（在 `scripts/check_catalog.py` 中，带理由）
+是 D 的两处显式豁免，不是配置项：新增一条要写清为什么这个锚点没有公共函数所有者，或者
+为什么它的输出按定义就是常数。
+
+## 5.2 API 快照
+
+`docs/api-snapshot.txt` 冻结公共**签名**面：每个公共函数的参数、默认值、keyword-only 边界和
+返回标注，以及每个包 `__init__` 的 `__all__` 导出名单。签名变化不改变任何数字，因此第 5 节的
+锚点和第 2 节的语义条目都不会发现它——但对按关键字调用 core 的业务仓库来说，改名一个参数或
+翻转一个默认值就是破坏性变更。
+
+快照由 AST 生成（不 import 包，也不会被重写 `__signature__` 的装饰器骗过）：
+
+```bash
+python scripts/check_api_snapshot.py            # CI 中运行，任何 diff 即失败
+python scripts/check_api_snapshot.py --update   # 有意变更时重新生成
+```
+
+更新快照必须与 CHANGELOG 中对应条目同一提交。
+
 ## 6. 废弃流程
 
 1. 新 API 与旧 API 并存，旧 API 发出 `DeprecationWarning`，说明替代者；

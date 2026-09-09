@@ -1,0 +1,22 @@
+{
+  "inputs_digest": "9d0fe6b89add497a",
+  "value": {
+    "__type__": "series",
+    "index": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "values": [
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  }
+}

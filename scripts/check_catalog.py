@@ -22,17 +22,35 @@ Three checks, escalating in what they need to actually run:
      via an environment variable (see ``CONSUMER_REPO_ENV``); same
      skip-and-report behaviour as B (``--require consumers``).
 
+  D. Every catalog entry names at least one golden anchor, every named
+     anchor has a frozen file under ``tests/golden/data/``, every frozen
+     file is claimed by some entry, and no frozen value is degenerate (an
+     anchor over an all-NaN or all-identical multi-element result freezes
+     nothing and cannot detect drift). This is what turns
+     docs/versioning.md section 5's "每个公共数值函数至少一个锚点" from a
+     promise into a gate. Always runs; needs nothing but this checkout.
+
+  E. The ``golden`` mapping is not merely declared but observed: given the
+     coverage map a golden run emits (``QUANT_CORE_GOLDEN_COVERAGE``, see
+     tests/golden/_coverage.py), the catalog's api -> anchors mapping must
+     equal the one recorded while the tests actually ran. Only runs when
+     ``--golden-manifest`` names that file; same skip-and-report behaviour
+     as B/C (``--require golden``).
+
 Usage:
-    python scripts/check_catalog.py                       # check A only, always
-    ANALYSIS_V2_PATH=... python scripts/check_catalog.py   # A + B for analysis_v2
+    python scripts/check_catalog.py                       # A + D, always
+    ANALYSIS_V2_PATH=... python scripts/check_catalog.py   # + B for analysis_v2
     python scripts/check_catalog.py --require source consumers   # fail (not skip)
                                                                   # if B/C can't run
+    python scripts/check_catalog.py --golden-manifest cov.json --require golden
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -42,6 +60,26 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "quant_core"
 CATALOG_PATH = ROOT / "docs" / "migration" / "catalog.yaml"
+GOLDEN_DATA = ROOT / "tests" / "golden" / "data"
+
+# Golden anchors that deliberately belong to no public function, with why.
+# Check D's "every frozen file is claimed" rule would otherwise force either
+# a fake catalog entry or the deletion of a useful anchor.
+UNOWNED_ANCHORS = {
+    "evaluation.normal_cdf": "quant_core.evaluation._stats, a private helper the public "
+    "significance functions all route through -- worth freezing on its own, but it is not "
+    "part of the public surface check A enumerates",
+    "evaluation.normal_ppf": "same as evaluation.normal_cdf",
+    "evaluation.t_cdf_df10": "same as evaluation.normal_cdf",
+}
+
+# Functions whose output is constant *by definition*, so check D's
+# "a constant anchor cannot detect drift" rule does not apply: the constant
+# IS the thing being frozen.
+CONSTANT_ANCHOR_OK = {
+    "portfolio.equal_weight": "equal_weight(n) is 1/n in every slot by construction; a "
+    "varying fixture would mean the function is broken",
+}
 
 # repo name (as it appears in a catalog entry's `source`/`consumers` list,
 # e.g. "analysis_v2/...", consumers: ["short-alpha-admission"]) -> the env
@@ -193,16 +231,111 @@ def check_c(entries: list[dict], require: bool) -> list[str]:
     return errors
 
 
+def golden_path(anchor: str) -> Path:
+    """Same anchor-name -> file mapping tests/golden/_harness.py uses."""
+    return GOLDEN_DATA / f"{anchor.replace('.', '/')}.json"
+
+
+def _frozen_values(record: object) -> list[float] | None:
+    """Flatten a frozen golden value to a list of numbers, or ``None`` when
+    it is not a numeric payload this check knows how to inspect."""
+    if isinstance(record, dict) and record.get("__type__") == "series":
+        return list(record["values"])
+    if isinstance(record, dict) and record.get("__type__") == "dataframe":
+        return [v for row in record["values"] for v in row]
+    if isinstance(record, list):
+        return record if all(isinstance(v, (int, float, type(None))) for v in record) else None
+    return None
+
+
+def check_d(entries: list[dict]) -> list[str]:
+    errors: list[str] = []
+    claimed: set[str] = set()
+
+    for e in entries:
+        anchors = e.get("golden")
+        if not anchors:
+            errors.append(
+                f"{e['api']}: no golden anchor -- docs/versioning.md section 5 requires at "
+                "least one per public numeric function"
+            )
+            continue
+        for anchor in anchors:
+            claimed.add(anchor)
+            path = golden_path(anchor)
+            if not path.exists():
+                errors.append(f"{e['api']}: golden anchor {anchor!r} has no file at {path}")
+                continue
+            values = _frozen_values(json.loads(path.read_text())["value"])
+            if values is None or anchor in CONSTANT_ANCHOR_OK:
+                continue
+            present = [v for v in values if v is not None and not math.isnan(v)]
+            if not present:
+                errors.append(f"{anchor}: frozen value is entirely NaN -- it cannot detect drift")
+            elif len(values) > 1 and len(set(present)) == 1 and len(present) == len(values):
+                errors.append(
+                    f"{anchor}: every element of the frozen value is {present[0]!r} -- a "
+                    "constant anchor cannot detect drift; give the test a fixture that "
+                    "actually varies"
+                )
+
+    for path in sorted(GOLDEN_DATA.rglob("*.json")):
+        anchor = ".".join(path.relative_to(GOLDEN_DATA).with_suffix("").parts)
+        if anchor not in claimed and anchor not in UNOWNED_ANCHORS:
+            errors.append(
+                f"golden file {path} is claimed by no catalog entry -- either add it to "
+                "the owning function's `golden:` list or delete the stale file"
+            )
+
+    return errors
+
+
+def check_e(entries: list[dict], manifest_path: str | None, require: bool) -> list[str]:
+    if not manifest_path:
+        msg = "check E skipped: no --golden-manifest given (run the golden suite with "
+        msg += "QUANT_CORE_GOLDEN_COVERAGE set to produce one)"
+        if require:
+            return [msg]
+        print(f"SKIP: {msg}")
+        return []
+
+    recorded = json.loads(Path(manifest_path).read_text())
+    declared = {e["api"]: sorted(e.get("golden") or []) for e in entries}
+    errors: list[str] = []
+
+    for api, anchors in sorted(declared.items()):
+        observed = sorted(recorded.get(api, []))
+        if observed == anchors:
+            continue
+        if not observed:
+            errors.append(
+                f"{api}: catalog claims golden anchors {anchors} but the golden run never "
+                "called this function directly before freezing a value"
+            )
+        else:
+            errors.append(f"{api}: catalog golden {anchors} != observed {observed}")
+
+    for api in sorted(set(recorded) - set(declared)):
+        errors.append(f"{api}: exercised by a golden test but absent from the catalog")
+
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--require",
         nargs="*",
-        choices=["source", "consumers"],
+        choices=["source", "consumers", "golden"],
         default=[],
-        help="treat a skipped check B ('source') or C ('consumers') as a failure "
-        "instead of a skip -- use this in a CI job that is supposed to have the "
-        "relevant repo(s) checked out.",
+        help="treat a skipped check B ('source'), C ('consumers') or E ('golden') as a "
+        "failure instead of a skip -- use this in a CI job that is supposed to have the "
+        "relevant repo(s) checked out or the golden manifest available.",
+    )
+    parser.add_argument(
+        "--golden-manifest",
+        help="path to the api -> anchors map a golden run writes when "
+        "QUANT_CORE_GOLDEN_COVERAGE is set; enables check E.",
     )
     args = parser.parse_args()
 
@@ -210,6 +343,8 @@ def main() -> int:
     errors = check_a(entries)
     errors += check_b(entries, require="source" in args.require)
     errors += check_c(entries, require="consumers" in args.require)
+    errors += check_d(entries)
+    errors += check_e(entries, args.golden_manifest, require="golden" in args.require)
 
     if errors:
         print(f"\ncatalog check FAILED ({len(errors)} problem(s)):", file=sys.stderr)

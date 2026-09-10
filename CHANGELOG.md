@@ -113,6 +113,78 @@ Not fixed in this round -- tracked so they are not lost, per
   than on a `quant_core`-chosen convention. Pinning it explicitly is itself a
   numerical-semantics change and needs its own major-version-scoped
   evaluation, not a silent fix bundled into infrastructure work.
+- `evaluation.significance.split_bootstrap_overfit_probability`'s
+  `probability` field does not appear to measure what its name promises --
+  found while adding this function's own oracle test (see "Batch 30" below
+  and [docs/numerical-comparison.md](docs/numerical-comparison.md)). Its
+  null-case expectation is ~0.25, not ~0.5, and it stays near that same
+  ~0.25 even for an enormous, unambiguous IS-vs-OOS gap. Not fixed here:
+  redefining what the field measures is its own numerical-semantics change.
+
+### Batch 30 — public oracle coverage for 84 of the 97 `oracle: none` functions
+
+`docs/migration/catalog.yaml` recorded 97 public functions with no coded
+oracle at all. This batch installed TA-Lib, empyrical-reloaded, and
+statsmodels as real (not merely declared) oracles, added a `manual` oracle
+label for functions no third-party library computes under any name
+(checked instead against an independently hand-derived reference,
+computed via a mechanically different code path), and wrote a coded
+differential test for every function where an independent expected result
+exists per [ADR-0006](docs/decisions/0006-admission-tiers.md)'s
+deterministic-Tier-1 bar:
+
+- **`indicators`** (22/22): TA-Lib for 14 (`true_range`, `atr_norm`, `sma`,
+  `hhv`, `llv`, `boll_width`, `dmi`, plus a second public confirmation of
+  the already-oracled `atr`); the published Parkinson/Garman-Klass/
+  Rogers-Satchell formulas for the 3 volatility estimators; independent
+  hand-derived formulas for the remaining 5.
+- **`evaluation`** (12/12): empyrical for 7 (`simple_returns`,
+  `cumulative_nav`, `drawdown_series`, `log_returns`, `capture_ratios`,
+  `treynor_ratio`, `max_consecutive_losses`); hand-derived/invariant checks
+  for 5 (`ic_positive_ratio`, `ic_summary`, `block_bootstrap_mean`, and the
+  two PBO-family functions -- see the findings below).
+- **`factors`** (7/7): statsmodels OLS for `neutralize` (closing a
+  previously-unverified claim from Batch 15); hand-derived formulas for
+  the other 6.
+- **`risk`** (4/4), **`timeseries`** (5/5), **`accounting`** (7/7): all
+  hand-derived (linear algebra, calendar/split/dividend arithmetic,
+  bookkeeping identities given the module's fixed average-cost
+  convention).
+- **`portfolio`** (14/14): closed-form KKT/tangency-portfolio solutions
+  (independently derived via `np.linalg.inv`/`solve`, wide bounds so the
+  QP/SOCP box constraint doesn't bind) for the 5 cvxpy-based optimizers;
+  `risk_budget_weights` checked against its own first-order condition
+  (fractional risk contribution equals target budget) rather than
+  re-running its coordinate descent; hand-derived formulas for the
+  remaining 8, including the Black-Litterman posterior.
+- **`execution`** (5/7), **`market_rules`** (4/6), **`backtest`** (3/5),
+  **`signals`** (2/9): the genuinely Tier-1 mechanical algorithms within
+  these otherwise Tier-2 modules (sizing/lot-rounding arithmetic,
+  calendar/interval lookups, the deterministic half of `backtest`,
+  `cross_above`/`cross_below`), each hand-derived.
+
+**13 entries stay `oracle: none` deliberately** -- genuine Tier-2 semantic
+conventions (tie-breaks, entry/exit priority, NaN policy) where ADR-0006's
+bar is two real consumers, not a formula; see
+[docs/numerical-comparison.md](docs/numerical-comparison.md) for the full
+list and reasoning.
+
+**Real divergences found and documented, not silently fixed**: `true_range`/
+`atr` disagree with TA-Lib at bar 0 by a boundary convention, which then
+decays geometrically through `atr`'s warm-up (fully explained, not just
+observed); `boll_width` differs from TA-Lib's `BBANDS` by a constant
+population-vs-sample-stddev factor; `dmi` differs from TA-Lib during
+warm-up because of a different Wilder-smoothing seed; `capture_ratios`
+uses a genuinely different aggregation method than empyrical's
+`up_capture`/`down_capture`, not a mere convention tweak; `simple_returns`
+matches empyrical's values but not its shape; `close_location_value` is
+not the textbook Chaikin CLV formula (an exact affine reparameterization
+of it, not a different quantity); and
+`split_bootstrap_overfit_probability`'s `probability` field appears
+insensitive to the actual severity of IS-vs-OOS degradation (see "Known
+open numerical-semantics questions" above). Full detail, measured
+magnitudes, and reproduction instructions in
+[docs/numerical-comparison.md](docs/numerical-comparison.md).
 
 ## Governance and infrastructure (this round, no numerical-semantics impact)
 

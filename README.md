@@ -152,6 +152,7 @@ docstrings, code comments, and public API itself are in English throughout.
 - [Versioning and numerical semantics](docs/versioning.md)
 - [Implementation roadmap](docs/roadmap.md)
 - [Open-source project comparisons](docs/references.md)
+- [Numerical comparison: quant-core vs. public libraries](docs/numerical-comparison.md)
 - [Domain implementation survey: observe first, design the API second](docs/research/domain-implementation-survey.md)
 - [Migration inventory: from legacy repositories to quant-core](docs/migration/inventory.md)
 - [Migration technical plan](docs/migration/plan.md)

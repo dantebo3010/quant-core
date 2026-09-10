@@ -69,7 +69,7 @@ def combine_factors(
         used_weights = raw_weights
 
     result = full_like(panels[0], 0.0)
-    for name, panel in zip(names, panels):
+    for name, panel in zip(names, panels, strict=True):
         result = result + used_weights[name] * panel
     return result
 

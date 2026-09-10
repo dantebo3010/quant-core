@@ -42,8 +42,12 @@ def hold_signal(
         raise ValueError("hold_signal: entries and exits must share the same index")
 
     held = np.zeros(len(entries), dtype=bool)
-    entries_arr = entries.fillna(False).to_numpy(dtype=bool)
-    exits_arr = exits.fillna(False).to_numpy(dtype=bool) if exits is not None else None
+    # .where(), not .fillna(): see quant_core.indicators.ts_ops.bars_since
+    # for why (avoids a pandas FutureWarning with identical output values).
+    entries_arr = entries.where(entries.notna(), False).to_numpy(dtype=bool)
+    exits_arr = (
+        exits.where(exits.notna(), False).to_numpy(dtype=bool) if exits is not None else None
+    )
 
     is_held = False
     bars_since_entry = 0

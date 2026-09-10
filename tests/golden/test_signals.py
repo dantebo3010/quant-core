@@ -31,15 +31,31 @@ def test_golden_crossovers(series_factory):
     fast = series_factory(80, seed=1001)
     slow = fast.rolling(10).mean()
     assert_golden(
-        "signals.cross_above", {"seed": 1001}, cross_above(fast, slow).astype(float), rtol=RTOL, atol=ATOL
+        "signals.cross_above",
+        {"seed": 1001},
+        cross_above(fast, slow).astype(float),
+        rtol=RTOL,
+        atol=ATOL,
     )
     assert_golden(
-        "signals.cross_below", {"seed": 1001}, cross_below(fast, slow).astype(float), rtol=RTOL, atol=ATOL
+        "signals.cross_below",
+        {"seed": 1001},
+        cross_below(fast, slow).astype(float),
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 
 def test_golden_threshold_signal(series_factory):
-    values = series_factory(60, seed=1002, holes=True).pct_change()
+    # fill_method=None is explicit here (not pandas' historical
+    # 'pad' default) so a hole in the price series propagates as a NaN
+    # return instead of silently padding through the missing price --
+    # and so this fixture's holes stay a NaN return regardless of which
+    # supported pandas version runs the test (pandas has carried a
+    # deprecation warning on the implicit default since well before this
+    # project's declared floor; leaving it implicit would make the test
+    # itself pandas-version-dependent rather than quant_core).
+    values = series_factory(60, seed=1002, holes=True).pct_change(fill_method=None)
     value = threshold_signal(values, lower=-0.01, upper=0.01)
     assert_golden("signals.threshold_signal", {"seed": 1002}, value, rtol=RTOL, atol=ATOL)
 

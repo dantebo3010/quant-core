@@ -1,0 +1,14 @@
+# Exact floor versions from pyproject.toml's [project] dependencies list.
+#
+# ci.yml's "test" job (matrix `deps: minimum`) installs against this file
+# to prove the *declared* lower bound actually installs and passes --
+# not just that whatever pip resolves today (which floats to the newest
+# release satisfying ">=") happens to. Without this, "numpy>=1.26" is an
+# untested claim: nothing ever runs against numpy 1.26 itself.
+#
+# Bump a pin here only in the same commit that bumps the matching lower
+# bound in pyproject.toml's dependencies list, and say why in CHANGELOG.md
+# if the reason is "the old floor no longer actually works" (as pandas's
+# was -- see the pandas floor comment in pyproject.toml).
+numpy==1.26.4
+pandas==2.2.0

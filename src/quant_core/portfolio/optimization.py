@@ -590,7 +590,7 @@ def risk_budget_weights(
     converged = False
     iterations = 0
     max_move = float("nan")
-    for iterations in range(1, max_iterations + 1):
+    for iterations in range(1, max_iterations + 1):  # noqa: B007 -- read after the loop below
         y_prev = y.copy()
         for i in range(n):
             off_diag_term = sigma[i] @ y - diag[i] * y[i]

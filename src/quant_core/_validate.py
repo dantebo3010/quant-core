@@ -50,7 +50,7 @@ def require_aligned(*panels: Panel, names: Sequence[str] = ()) -> None:
     labels = list(names) if names else [f"arg{i}" for i in range(len(panels))]
     first = panels[0]
     first_is_frame = isinstance(first, pd.DataFrame)
-    for label, p in zip(labels[1:], panels[1:]):
+    for label, p in zip(labels[1:], panels[1:], strict=True):
         if isinstance(p, pd.DataFrame) != first_is_frame:
             raise AlignmentError(
                 f"{labels[0]} is a {type(first).__name__} but {label} is a "

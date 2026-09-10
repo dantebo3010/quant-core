@@ -35,7 +35,7 @@ def test_top_k_signal_ties_min_can_exceed_k():
 def test_top_k_signal_ignores_nan():
     scores = pd.Series([np.nan, 3.0, 2.0, 1.0])
     result = top_k_signal(scores, 4, long=True)
-    assert result.iloc[0] == False
+    assert not result.iloc[0]
     assert result.sum() == 3
 
 

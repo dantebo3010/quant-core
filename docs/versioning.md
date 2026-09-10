@@ -47,6 +47,11 @@
 
 ## 4. CHANGELOG 要求
 
+`CHANGELOG.md` 是面向调用方的摘要，按版本和影响分类；逐批次的完整施工记录（每条决策的
+详细推理）在 [`docs/development-log.md`](development-log.md)。数值语义变更的条目本身
+必须记在 `CHANGELOG.md`（可以链接到 development-log.md 里对应批次以获取完整背景），不能
+只写在 development-log.md 里——调用方不应该需要读完整施工日志才能发现自己受影响。
+
 数值语义变更的条目必须回答四个问题，缺一不可：
 
 ```markdown

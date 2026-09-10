@@ -174,7 +174,7 @@ def test_column_independent(panel_ohlc_factory, case: Case, seed: int) -> None:
         if isinstance(panel_result, tuple):
             assert isinstance(series_result, tuple)
             assert len(panel_result) == len(series_result)
-            for panel_part, series_part in zip(panel_result, series_result):
+            for panel_part, series_part in zip(panel_result, series_result, strict=True):
                 _assert_matches(panel_part[symbol], series_part)
         else:
             _assert_matches(panel_result[symbol], series_result)

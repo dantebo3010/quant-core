@@ -24,5 +24,5 @@ def test_cross_above_first_bar_is_false_not_nan():
     left = pd.Series([5.0, 1.0])
     right = pd.Series([1.0, 5.0])
     result = cross_above(left, right)
-    assert result.iloc[0] == False
+    assert not result.iloc[0]
     assert not np.isnan(result.iloc[0])

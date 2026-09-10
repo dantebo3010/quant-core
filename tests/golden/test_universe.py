@@ -35,7 +35,9 @@ def test_golden_adjust_for_splits():
     # A 2-for-1 on the 7th bar: the raw series halves there by construction,
     # so a correct backward adjustment makes the adjusted series continuous.
     value = adjust_for_splits(_prices(), {_DATES[6]: 2.0})
-    assert_golden("timeseries.adjust_for_splits", {"ratio": 2.0, "at": 6}, value, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "timeseries.adjust_for_splits", {"ratio": 2.0, "at": 6}, value, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_adjust_for_splits_compounding():

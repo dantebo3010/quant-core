@@ -31,9 +31,13 @@ ATOL = 1e-12
 
 def test_golden_normal_cdf_ppf():
     xs = [-2.0, -1.0, 0.0, 1.0, 2.0]
-    assert_golden("evaluation.normal_cdf", {"xs": xs}, [normal_cdf(x) for x in xs], rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.normal_cdf", {"xs": xs}, [normal_cdf(x) for x in xs], rtol=RTOL, atol=ATOL
+    )
     ps = [0.05, 0.25, 0.5, 0.75, 0.95]
-    assert_golden("evaluation.normal_ppf", {"ps": ps}, [normal_ppf(p) for p in ps], rtol=1e-8, atol=ATOL)
+    assert_golden(
+        "evaluation.normal_ppf", {"ps": ps}, [normal_ppf(p) for p in ps], rtol=1e-8, atol=ATOL
+    )
 
 
 def test_golden_t_cdf():
@@ -45,18 +49,34 @@ def test_golden_t_cdf():
 
 def test_golden_ic_significance():
     ic_series = pd.Series(np.random.default_rng(501).normal(0.05, 0.1, size=60))
-    assert_golden("evaluation.ic_significance", {"seed": 501}, list(ic_significance(ic_series)), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.ic_significance",
+        {"seed": 501},
+        list(ic_significance(ic_series)),
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def test_golden_newey_west():
     ic_series = pd.Series(np.random.default_rng(502).normal(0.03, 0.08, size=80))
-    assert_golden("evaluation.newey_west", {"seed": 502}, list(newey_west_tstat(ic_series)), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.newey_west",
+        {"seed": 502},
+        list(newey_west_tstat(ic_series)),
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def test_golden_deflated_sharpe():
     values = np.random.default_rng(503).normal(0.02, 0.05, size=100)
     assert_golden(
-        "evaluation.dsr", {"seed": 503}, list(deflated_sharpe_ratio(values, n_trials=20)), rtol=RTOL, atol=ATOL
+        "evaluation.dsr",
+        {"seed": 503},
+        list(deflated_sharpe_ratio(values, n_trials=20)),
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 
@@ -70,7 +90,11 @@ def test_golden_benjamini_hochberg():
     p = np.random.default_rng(505).uniform(0, 1, size=20)
     result = benjamini_hochberg(p, alpha=0.1)
     assert_golden(
-        "evaluation.bh_adjusted", {"seed": 505}, result["adjusted_p_values"].tolist(), rtol=RTOL, atol=ATOL
+        "evaluation.bh_adjusted",
+        {"seed": 505},
+        result["adjusted_p_values"].tolist(),
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 
@@ -78,7 +102,11 @@ def test_golden_block_bootstrap_ic_test():
     ic_series = pd.Series(np.random.default_rng(506).normal(0.03, 0.1, size=60))
     result = block_bootstrap_ic_test(ic_series, n_bootstrap=100, rng=np.random.default_rng(1))
     assert_golden(
-        "evaluation.block_bootstrap_p", {"seed": 506}, result["bootstrap_p_value"], rtol=1e-6, atol=1e-6
+        "evaluation.block_bootstrap_p",
+        {"seed": 506},
+        result["bootstrap_p_value"],
+        rtol=1e-6,
+        atol=1e-6,
     )
 
 
@@ -141,7 +169,11 @@ def test_golden_legacy_newey_west_tstat():
 def test_golden_legacy_deflated_sharpe_significance():
     sharpe, p_value = legacy_deflated_sharpe_significance(_sample_values(), n_trials=10)
     assert_golden(
-        "evaluation.legacy_dsr", {"seed": 506, "n_trials": 10}, [sharpe, p_value], rtol=RTOL, atol=ATOL
+        "evaluation.legacy_dsr",
+        {"seed": 506, "n_trials": 10},
+        [sharpe, p_value],
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 

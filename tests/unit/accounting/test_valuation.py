@@ -17,7 +17,9 @@ def test_unrealized_pnl_short_position():
 
 
 def test_mark_to_market_multiple_positions():
-    account = AccountState(cash=0.0, positions={"AAA": Position(100.0, 10.0), "BBB": Position(-50.0, 5.0)})
+    account = AccountState(
+        cash=0.0, positions={"AAA": Position(100.0, 10.0), "BBB": Position(-50.0, 5.0)}
+    )
     result = mark_to_market(account, {"AAA": 12.0, "BBB": 4.0})
     assert result == {"AAA": pytest.approx(200.0), "BBB": pytest.approx(50.0)}
 

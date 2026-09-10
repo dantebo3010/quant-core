@@ -15,22 +15,41 @@ from quant_core.execution.cost import (
 
 
 def test_participation_impact_hand_computed():
-    result = participation_impact(trade_value=100_000, adv=1_000_000, annualized_volatility=0.25, periods_per_year=252)
+    result = participation_impact(
+        trade_value=100_000, adv=1_000_000, annualized_volatility=0.25, periods_per_year=252
+    )
     daily_vol = 0.25 / np.sqrt(252)
     expected = daily_vol * np.sqrt(0.1)
     assert result == pytest.approx(expected)
 
 
 def test_participation_impact_full_participation_clipped_at_1():
-    result = participation_impact(trade_value=2_000_000, adv=1_000_000, annualized_volatility=0.25, periods_per_year=252)
+    result = participation_impact(
+        trade_value=2_000_000, adv=1_000_000, annualized_volatility=0.25, periods_per_year=252
+    )
     daily_vol = 0.25 / np.sqrt(252)
     assert result == pytest.approx(daily_vol)
 
 
 def test_participation_impact_non_positive_adv_or_trade_value_is_zero():
-    assert participation_impact(trade_value=100, adv=0, annualized_volatility=0.2, periods_per_year=252) == 0.0
-    assert participation_impact(trade_value=0, adv=100, annualized_volatility=0.2, periods_per_year=252) == 0.0
-    assert participation_impact(trade_value=-1, adv=100, annualized_volatility=0.2, periods_per_year=252) == 0.0
+    assert (
+        participation_impact(
+            trade_value=100, adv=0, annualized_volatility=0.2, periods_per_year=252
+        )
+        == 0.0
+    )
+    assert (
+        participation_impact(
+            trade_value=0, adv=100, annualized_volatility=0.2, periods_per_year=252
+        )
+        == 0.0
+    )
+    assert (
+        participation_impact(
+            trade_value=-1, adv=100, annualized_volatility=0.2, periods_per_year=252
+        )
+        == 0.0
+    )
 
 
 def test_participation_impact_series_matches_scalar_elementwise():
@@ -39,7 +58,9 @@ def test_participation_impact_series_matches_scalar_elementwise():
     vol = pd.Series([0.25, 0.30])
     result = participation_impact_series(trade_values, adv, vol, periods_per_year=252)
     for i in range(2):
-        expected = participation_impact(trade_values.iloc[i], adv.iloc[i], vol.iloc[i], periods_per_year=252)
+        expected = participation_impact(
+            trade_values.iloc[i], adv.iloc[i], vol.iloc[i], periods_per_year=252
+        )
         assert result.iloc[i] == pytest.approx(expected)
 
 
@@ -87,7 +108,9 @@ def test_turnover_cost_hand_computed_fixed_cost_only_when_adv_missing():
     adv = pd.Series({"a": 0.0})
     vol = pd.Series({"a": 0.02})
     aum = 1_000_000.0
-    result = turnover_cost(w_before, w_after, prices, adv, vol, aum, commission_bps=3.0, stamp_duty_bps=5.0)
+    result = turnover_cost(
+        w_before, w_after, prices, adv, vol, aum, commission_bps=3.0, stamp_duty_bps=5.0
+    )
     trade_value = 0.1 * aum
     fixed_cost = (3.0 + 5.0) / 10000.0
     expected = trade_value / aum * 10000 * fixed_cost
@@ -138,7 +161,9 @@ def test_tiered_slippage_exact_threshold_boundary_included():
 
 
 def test_estimate_capacity_first_scenario_already_below_threshold():
-    result = estimate_capacity(baseline_sharpe=1.0, aum_scenarios=[1e6, 2e6], sharpe_decay=[0.5, 0.3], max_decay_pct=0.3)
+    result = estimate_capacity(
+        baseline_sharpe=1.0, aum_scenarios=[1e6, 2e6], sharpe_decay=[0.5, 0.3], max_decay_pct=0.3
+    )
     assert result == pytest.approx(1e6)
 
 
@@ -154,5 +179,7 @@ def test_estimate_capacity_interpolates():
 
 
 def test_estimate_capacity_no_breach_returns_none():
-    result = estimate_capacity(baseline_sharpe=1.0, aum_scenarios=[1e6, 2e6], sharpe_decay=[0.9, 0.85], max_decay_pct=0.3)
+    result = estimate_capacity(
+        baseline_sharpe=1.0, aum_scenarios=[1e6, 2e6], sharpe_decay=[0.9, 0.85], max_decay_pct=0.3
+    )
     assert result is None

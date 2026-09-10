@@ -74,7 +74,11 @@ def test_golden_max_drawdown_both_methods(series_factory):
     prices = series_factory(120, seed=304)
     returns = prices.pct_change().dropna()
     assert_golden(
-        "evaluation.mdd_geo", {"seed": 304}, max_drawdown(returns, method="geometric"), rtol=RTOL, atol=ATOL
+        "evaluation.mdd_geo",
+        {"seed": 304},
+        max_drawdown(returns, method="geometric"),
+        rtol=RTOL,
+        atol=ATOL,
     )
     assert_golden(
         "evaluation.mdd_arith",
@@ -104,7 +108,9 @@ def test_golden_simple_and_log_returns(series_factory):
     assert_golden(
         "evaluation.simple_returns", {"seed": 310}, simple_returns(prices), rtol=RTOL, atol=ATOL
     )
-    assert_golden("evaluation.log_returns", {"seed": 310}, log_returns(prices), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.log_returns", {"seed": 310}, log_returns(prices), rtol=RTOL, atol=ATOL
+    )
     assert_golden(
         "evaluation.simple_returns_5d",
         {"seed": 310},

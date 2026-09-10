@@ -30,9 +30,11 @@ def _digest(obj: object) -> str:
 
 def _to_jsonable(value: object) -> object:
     if isinstance(value, pd.Series):
-        return {"__type__": "series", "index": [str(i) for i in value.index], "values": [
-            None if pd.isna(v) else float(v) for v in value.to_numpy()
-        ]}
+        return {
+            "__type__": "series",
+            "index": [str(i) for i in value.index],
+            "values": [None if pd.isna(v) else float(v) for v in value.to_numpy()],
+        }
     if isinstance(value, pd.DataFrame):
         return {
             "__type__": "dataframe",
@@ -113,14 +115,26 @@ def assert_golden(name: str, inputs: object, value: object, *, rtol: float, atol
     if isinstance(value, pd.Series) and isinstance(expected, pd.Series):
         assert len(value) == len(expected), "golden length mismatch"
         np.testing.assert_allclose(
-            value.to_numpy(dtype=float), expected.to_numpy(dtype=float),
-            rtol=rtol, atol=atol, equal_nan=True,
+            value.to_numpy(dtype=float),
+            expected.to_numpy(dtype=float),
+            rtol=rtol,
+            atol=atol,
+            equal_nan=True,
         )
     elif isinstance(value, pd.DataFrame) and isinstance(expected, pd.DataFrame):
         assert value.shape == expected.shape, "golden shape mismatch"
         np.testing.assert_allclose(
-            value.to_numpy(dtype=float), expected.to_numpy(dtype=float),
-            rtol=rtol, atol=atol, equal_nan=True,
+            value.to_numpy(dtype=float),
+            expected.to_numpy(dtype=float),
+            rtol=rtol,
+            atol=atol,
+            equal_nan=True,
         )
     else:
-        np.testing.assert_allclose(np.asarray(value, dtype=float), np.asarray(expected, dtype=float), rtol=rtol, atol=atol, equal_nan=True)
+        np.testing.assert_allclose(
+            np.asarray(value, dtype=float),
+            np.asarray(expected, dtype=float),
+            rtol=rtol,
+            atol=atol,
+            equal_nan=True,
+        )

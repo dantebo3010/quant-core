@@ -47,16 +47,18 @@ def hold_signal(
         meaning as "hold for N more bars" and would otherwise be
         silently coerced into whatever the comparison happens to do.
     """
-    if periods is not None and (
-        not np.isfinite(periods) or periods < 1 or periods != int(periods)
-    ):
+    if periods is not None and (not np.isfinite(periods) or periods < 1 or periods != int(periods)):
         raise ValueError(f"hold_signal: periods must be a positive integer, got {periods!r}")
     if exits is not None and not entries.index.equals(exits.index):
         raise ValueError("hold_signal: entries and exits must share the same index")
 
     held = np.zeros(len(entries), dtype=bool)
-    entries_arr = entries.fillna(False).to_numpy(dtype=bool)
-    exits_arr = exits.fillna(False).to_numpy(dtype=bool) if exits is not None else None
+    # .where(), not .fillna(): see quant_core.indicators.ts_ops.bars_since
+    # for why (avoids a pandas FutureWarning with identical output values).
+    entries_arr = entries.where(entries.notna(), False).to_numpy(dtype=bool)
+    exits_arr = (
+        exits.where(exits.notna(), False).to_numpy(dtype=bool) if exits is not None else None
+    )
 
     is_held = False
     bars_since_entry = 0

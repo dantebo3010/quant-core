@@ -134,6 +134,8 @@ def permutation_test_mean(
         Matches scipy.stats's convention and default ("two-sided"), which
         this function's differential test checks against directly.
 
+    Notes
+    -----
     NaN values are dropped before computing the observed mean and before
     permuting (matching this package's other resampling functions'
     treatment of missing data).

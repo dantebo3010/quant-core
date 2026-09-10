@@ -123,7 +123,9 @@ def null_ratio(series: pd.Series) -> float:
     return float(series.isna().sum() / len(series))
 
 
-def date_range_mask(dates: pd.Series, *, min_date: pd.Timestamp, max_date: pd.Timestamp) -> pd.Series:
+def date_range_mask(
+    dates: pd.Series, *, min_date: pd.Timestamp, max_date: pd.Timestamp
+) -> pd.Series:
     """Boolean mask of rows where ``dates`` falls outside
     ``[min_date, max_date]`` (inclusive bounds; a value strictly before
     ``min_date`` or strictly after ``max_date`` is flagged). Unparseable
@@ -167,7 +169,9 @@ def unit_sanity_mask(values: pd.Series, *, floor: float) -> pd.Series:
     return (vals > 0) & (vals < floor)
 
 
-def field_discrepancy(a: float, b: float, *, abs_tol: float, rel_tol: float) -> tuple[float, float, bool]:
+def field_discrepancy(
+    a: float, b: float, *, abs_tol: float, rel_tol: float
+) -> tuple[float, float, bool]:
     """Compare two same-field values from different sources for
     cross-source data-quality auditing.
 

@@ -26,7 +26,10 @@ def test_permutation_test_mean_matches_scipy(alternative, seed):
     values = rng_data.normal(0.02, 0.05, size=25)
 
     got = permutation_test_mean(
-        values, n_permutations=20_000, rng=np.random.default_rng(100 + seed), alternative=alternative
+        values,
+        n_permutations=20_000,
+        rng=np.random.default_rng(100 + seed),
+        alternative=alternative,
     )
     want = scipy_stats.permutation_test(
         (values,),

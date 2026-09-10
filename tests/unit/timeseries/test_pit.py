@@ -81,7 +81,9 @@ def test_mask_before_disclosure_multiple_columns():
 def test_survivorship_summary_hand_computed_no_delisted():
     dates = pd.Series(pd.to_datetime(["2024-01-01", "2024-01-02"] * 2))
     symbols = pd.Series(["A", "A", "B", "B"])
-    result = survivorship_summary(dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10)
+    result = survivorship_summary(
+        dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10
+    )
     assert result["n_total_symbols"] == 2
     assert result["n_active_symbols"] == 2
     assert result["n_potentially_delisted"] == 0
@@ -91,7 +93,9 @@ def test_survivorship_summary_hand_computed_no_delisted():
 def test_survivorship_summary_identifies_delisted_symbol():
     dates = pd.Series(pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-01"]))
     symbols = pd.Series(["A", "A", "B"])  # B only appears on day 1, A on both
-    result = survivorship_summary(dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10)
+    result = survivorship_summary(
+        dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10
+    )
     assert result["n_total_symbols"] == 2
     assert result["n_active_symbols"] == 1
     assert result["n_potentially_delisted"] == 1
@@ -102,7 +106,9 @@ def test_survivorship_summary_risk_levels():
     # 3 total symbols, 1 delisted -> ratio 0.333 -> high (> 0.10)
     dates = pd.Series(pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-02", "2024-01-01"]))
     symbols = pd.Series(["A", "A", "B", "C"])
-    result = survivorship_summary(dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10)
+    result = survivorship_summary(
+        dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10
+    )
     assert result["n_potentially_delisted"] == 1
     assert result["risk"] == "high"
 
@@ -131,10 +137,17 @@ def test_survivorship_summary_uncaptured_zero_return():
 def test_survivorship_summary_no_returns_gives_none():
     dates = pd.Series(pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-01"]))
     symbols = pd.Series(["A", "A", "B"])
-    result = survivorship_summary(dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10)
+    result = survivorship_summary(
+        dates, symbols, medium_risk_threshold=0.05, high_risk_threshold=0.10
+    )
     assert result["last_return_captured"]["B"] is None
 
 
 def test_survivorship_summary_empty_raises():
     with pytest.raises(ValueError):
-        survivorship_summary(pd.Series([], dtype="datetime64[ns]"), pd.Series([], dtype=object), medium_risk_threshold=0.05, high_risk_threshold=0.10)
+        survivorship_summary(
+            pd.Series([], dtype="datetime64[ns]"),
+            pd.Series([], dtype=object),
+            medium_risk_threshold=0.05,
+            high_risk_threshold=0.10,
+        )

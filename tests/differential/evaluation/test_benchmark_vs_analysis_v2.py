@@ -103,7 +103,9 @@ def test_rolling_beta_matches_source(risk_benchmark, seed):
     strat, bench = _strat_bench(seed, n=150)
     got = rolling_beta(strat, bench, window=60)
     want = risk_benchmark.calculate_rolling_beta(strat, bench, 60)
-    np.testing.assert_allclose(got.to_numpy(dtype=float), want.to_numpy(dtype=float), equal_nan=True)
+    np.testing.assert_allclose(
+        got.to_numpy(dtype=float), want.to_numpy(dtype=float), equal_nan=True
+    )
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

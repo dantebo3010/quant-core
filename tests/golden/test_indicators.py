@@ -110,7 +110,11 @@ def test_golden_cci(ohlc_factory):
 def test_golden_atr(ohlc_factory):
     df = ohlc_factory(60, seed=104)
     assert_golden(
-        "indicators.atr", {"seed": 104}, atr(df["high"], df["low"], df["close"]), rtol=RTOL, atol=ATOL
+        "indicators.atr",
+        {"seed": 104},
+        atr(df["high"], df["low"], df["close"]),
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 
@@ -130,7 +134,9 @@ def test_golden_garman_klass(ohlc_factory):
     assert_golden(
         "indicators.garman_klass",
         {"seed": 104},
-        garman_klass_volatility(df["open"], df["high"], df["low"], df["close"], periods_per_year=252),
+        garman_klass_volatility(
+            df["open"], df["high"], df["low"], df["close"], periods_per_year=252
+        ),
         rtol=RTOL,
         atol=ATOL,
     )
@@ -138,7 +144,9 @@ def test_golden_garman_klass(ohlc_factory):
 
 def test_golden_obv(ohlc_factory):
     df = ohlc_factory(60, seed=105)
-    assert_golden("indicators.obv", {"seed": 105}, obv(df["close"], df["volume"]), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "indicators.obv", {"seed": 105}, obv(df["close"], df["volume"]), rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_vwma(ohlc_factory):
@@ -186,7 +194,11 @@ def test_golden_highest(series_factory):
 def test_golden_percentile_rank(series_factory):
     s = series_factory(60, seed=106)
     assert_golden(
-        "indicators.percentile_rank", {"seed": 106}, percentile_rank(s, window=20), rtol=RTOL, atol=ATOL
+        "indicators.percentile_rank",
+        {"seed": 106},
+        percentile_rank(s, window=20),
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 
@@ -231,7 +243,9 @@ def test_golden_sma_alias(series_factory):
 
 def test_golden_momentum(series_factory):
     s = series_factory(60, seed=101)
-    assert_golden("indicators.momentum", {"seed": 101}, momentum(s, window=10), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "indicators.momentum", {"seed": 101}, momentum(s, window=10), rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_ma_multi_align(series_factory):
@@ -332,7 +346,11 @@ def test_golden_volume_ratios(ohlc_factory):
         atol=ATOL,
     )
     assert_golden(
-        "indicators.vol_ratio", {"seed": 114}, vol_ratio(df["volume"], window=5), rtol=RTOL, atol=ATOL
+        "indicators.vol_ratio",
+        {"seed": 114},
+        vol_ratio(df["volume"], window=5),
+        rtol=RTOL,
+        atol=ATOL,
     )
     assert_golden(
         "indicators.vol_ratio_cross",
@@ -346,8 +364,12 @@ def test_golden_volume_ratios(ohlc_factory):
 def test_golden_candle_shapes(ohlc_factory):
     df = ohlc_factory(60, seed=109)
     o, h, low_, c = df["open"], df["high"], df["low"], df["close"]
-    assert_golden("indicators.close_open_ratio", {"seed": 109}, close_open_ratio(c, o), rtol=RTOL, atol=ATOL)
-    assert_golden("indicators.high_low_ratio", {"seed": 109}, high_low_ratio(h, low_), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "indicators.close_open_ratio", {"seed": 109}, close_open_ratio(c, o), rtol=RTOL, atol=ATOL
+    )
+    assert_golden(
+        "indicators.high_low_ratio", {"seed": 109}, high_low_ratio(h, low_), rtol=RTOL, atol=ATOL
+    )
     assert_golden(
         "indicators.close_location_value",
         {"seed": 109},

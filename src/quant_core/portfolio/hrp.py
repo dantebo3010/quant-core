@@ -31,7 +31,7 @@ def _cluster_order(distance: np.ndarray) -> list[int]:
     """
     n = distance.shape[0]
     members: dict[int, list[int]] = {i: [i] for i in range(n)}
-    children: dict[int, tuple[int, int] | None] = {i: None for i in range(n)}
+    children: dict[int, tuple[int, int] | None] = dict.fromkeys(range(n))
     pair_distance = {(i, j): float(distance[i, j]) for i in range(n) for j in range(i + 1, n)}
     alive = set(range(n))
     next_id = n

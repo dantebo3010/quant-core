@@ -62,7 +62,9 @@ def cross_sectional_ic(
     require_dataframe(factor, "factor")
     require_dataframe(forward_returns, "forward_returns")
     if method not in ("rank", "pearson"):
-        raise ValueError(f"cross_sectional_ic: unknown method {method!r}, expected 'rank' or 'pearson'")
+        raise ValueError(
+            f"cross_sectional_ic: unknown method {method!r}, expected 'rank' or 'pearson'"
+        )
 
     common_dates = factor.index.intersection(forward_returns.index)
     common_symbols = factor.columns.intersection(forward_returns.columns)

@@ -32,7 +32,9 @@ def test_golden_effective_dimension():
 def test_golden_effective_number_of_bets():
     corr = _random_corr(602, 6)
     result = effective_number_of_bets(corr)
-    assert_golden("evaluation.effective_number_of_bets", {"seed": [602]}, result, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.effective_number_of_bets", {"seed": [602]}, result, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_redundant_pairs():
@@ -61,6 +63,10 @@ def test_golden_greedy_correlation_dedup():
             series[name] = pd.Series(base + rng.normal(0, 0.01, size=n), index=dates)
         else:
             series[name] = pd.Series(rng.normal(size=n), index=dates)
-    selected, _redundant = greedy_correlation_dedup(names, series, threshold=0.7, min_observations=10)
+    selected, _redundant = greedy_correlation_dedup(
+        names, series, threshold=0.7, min_observations=10
+    )
     indices = [float(names.index(s)) for s in selected]
-    assert_golden("evaluation.greedy_correlation_dedup", {"seed": [604]}, indices, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.greedy_correlation_dedup", {"seed": [604]}, indices, rtol=RTOL, atol=ATOL
+    )

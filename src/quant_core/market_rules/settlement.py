@@ -32,9 +32,7 @@ def settlement_date(trade_date, *, settlement_days: int, sessions: np.ndarray):
         ``sessions``.
     """
     if settlement_days < 0 or settlement_days != int(settlement_days):
-        raise ValueError(
-            f"settlement_days must be a non-negative integer, got {settlement_days!r}"
-        )
+        raise ValueError(f"settlement_days must be a non-negative integer, got {settlement_days!r}")
     sessions_arr = np.asarray(sessions)
     is_scalar = np.ndim(trade_date) == 0
     trade_date_arr = np.atleast_1d(np.asarray(trade_date))

@@ -28,9 +28,7 @@ def main() -> int:
                 continue
             resolved = (document.parent / path_text).resolve()
             if not resolved.exists():
-                errors.append(
-                    f"{document.relative_to(ROOT)}: missing local link {raw_target!r}"
-                )
+                errors.append(f"{document.relative_to(ROOT)}: missing local link {raw_target!r}")
 
     if errors:
         print("\n".join(errors), file=sys.stderr)

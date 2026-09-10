@@ -106,15 +106,28 @@ def test_purged_kfold_split_matches_source_fold_boundaries(
         return _StubResult()
 
     config = types_module.PurgedWalkForwardConfig(
-        n_splits=n_splits, n_train=n_train, n_test=n_test, embargo=embargo, purge=purge, expanding=expanding
+        n_splits=n_splits,
+        n_train=n_train,
+        n_test=n_test,
+        embargo=embargo,
+        purge=purge,
+        expanding=expanding,
     )
     wf_module.purged_walk_forward_backtest(ohlcv, factor, config, recording_backtest_fn)
 
     want = [
         SplitFold(tr_s, tr_e, te_s, te_e)
-        for (tr_kind, tr_s, tr_e), (te_kind, te_s, te_e) in zip(calls[0::2], calls[1::2])
+        for (tr_kind, tr_s, tr_e), (te_kind, te_s, te_e) in zip(
+            calls[0::2], calls[1::2], strict=True
+        )
     ]
     got = purged_kfold_split(
-        n, n_train=n_train, n_test=n_test, embargo=embargo, purge=purge, n_splits=n_splits, expanding=expanding
+        n,
+        n_train=n_train,
+        n_test=n_test,
+        embargo=embargo,
+        purge=purge,
+        n_splits=n_splits,
+        expanding=expanding,
     )
     assert got == want

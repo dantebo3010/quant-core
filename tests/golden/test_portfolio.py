@@ -44,7 +44,13 @@ def test_golden_equal_weight():
 def test_golden_inverse_volatility_weights():
     vols = np.array([0.1, 0.2, 0.15, 0.3, 0.05])
     result = inverse_volatility_weights(vols)
-    assert_golden("portfolio.inverse_volatility_weights", {"vols": [0.1, 0.2, 0.15, 0.3, 0.05]}, list(result), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "portfolio.inverse_volatility_weights",
+        {"vols": [0.1, 0.2, 0.15, 0.3, 0.05]},
+        list(result),
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def _golden_covariance(seed, k):
@@ -58,8 +64,11 @@ def test_golden_minimum_variance_weights():
     sigma = _golden_covariance(801, k=5)
     result = minimum_variance_weights(sigma)
     assert_golden(
-        "portfolio.minimum_variance_weights", {"seed": [801]}, list(result.weights),
-        rtol=SOLVER_RTOL, atol=SOLVER_ATOL,
+        "portfolio.minimum_variance_weights",
+        {"seed": [801]},
+        list(result.weights),
+        rtol=SOLVER_RTOL,
+        atol=SOLVER_ATOL,
     )
 
 
@@ -70,8 +79,11 @@ def test_golden_mean_variance_weights():
     mu = rng.uniform(-0.05, 0.05, size=4)
     result = mean_variance_weights(mu, sigma, risk_aversion=2.5)
     assert_golden(
-        "portfolio.mean_variance_weights", {"seed": [802]}, list(result.weights),
-        rtol=SOLVER_RTOL, atol=SOLVER_ATOL,
+        "portfolio.mean_variance_weights",
+        {"seed": [802]},
+        list(result.weights),
+        rtol=SOLVER_RTOL,
+        atol=SOLVER_ATOL,
     )
 
 
@@ -82,7 +94,11 @@ def test_golden_risk_budget_weights():
     budgets = raw / raw.sum()
     result = risk_budget_weights(sigma, budgets=budgets)
     assert_golden(
-        "portfolio.risk_budget_weights", {"seed": [803]}, list(result.weights), rtol=RTOL, atol=ATOL,
+        "portfolio.risk_budget_weights",
+        {"seed": [803]},
+        list(result.weights),
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 
@@ -93,8 +109,11 @@ def test_golden_maximum_sharpe_weights():
     mu = rng.uniform(0.01, 0.1, size=4)
     result = maximum_sharpe_weights(mu, sigma)
     assert_golden(
-        "portfolio.maximum_sharpe_weights", {"seed": [804]}, list(result.weights),
-        rtol=SOLVER_RTOL, atol=SOLVER_ATOL,
+        "portfolio.maximum_sharpe_weights",
+        {"seed": [804]},
+        list(result.weights),
+        rtol=SOLVER_RTOL,
+        atol=SOLVER_ATOL,
     )
 
 
@@ -106,8 +125,11 @@ def test_golden_tracking_error_weights():
     benchmark = rng.dirichlet(np.ones(4))
     result = tracking_error_weights(mu, sigma, benchmark, risk_aversion=2.0)
     assert_golden(
-        "portfolio.tracking_error_weights", {"seed": [805]}, list(result.weights),
-        rtol=SOLVER_RTOL, atol=SOLVER_ATOL,
+        "portfolio.tracking_error_weights",
+        {"seed": [805]},
+        list(result.weights),
+        rtol=SOLVER_RTOL,
+        atol=SOLVER_ATOL,
     )
 
 
@@ -125,8 +147,11 @@ def test_golden_minimum_variance_weights_with_group_and_turnover_constraints():
         turnover_limit=0.3,
     )
     assert_golden(
-        "portfolio.minimum_variance_weights_constrained", {"seed": [806]}, list(result.weights),
-        rtol=SOLVER_RTOL, atol=SOLVER_ATOL,
+        "portfolio.minimum_variance_weights_constrained",
+        {"seed": [806]},
+        list(result.weights),
+        rtol=SOLVER_RTOL,
+        atol=SOLVER_ATOL,
     )
 
 
@@ -186,9 +211,7 @@ def test_golden_volatility_target_weights():
     weights = np.array([0.3, 0.25, 0.2, 0.15, 0.1])
     value = volatility_target_weights(weights, sigma, target_volatility=0.10)
     assert_golden("portfolio.volatility_target", {"seed": 813}, list(value), rtol=RTOL, atol=ATOL)
-    capped = volatility_target_weights(
-        weights, sigma, target_volatility=0.10, max_leverage=0.5
-    )
+    capped = volatility_target_weights(weights, sigma, target_volatility=0.10, max_leverage=0.5)
     assert_golden(
         "portfolio.volatility_target_capped", {"seed": 813}, list(capped), rtol=RTOL, atol=ATOL
     )
@@ -196,7 +219,13 @@ def test_golden_volatility_target_weights():
 
 def test_golden_score_to_weight_maps():
     scores = pd.Series([2.0, -1.0, 0.5, 3.0, -2.5], index=list("abcde"))
-    assert_golden("portfolio.rank_weights", {"scores": list(scores)}, list(rank_weights(scores)), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "portfolio.rank_weights",
+        {"scores": list(scores)},
+        list(rank_weights(scores)),
+        rtol=RTOL,
+        atol=ATOL,
+    )
     assert_golden(
         "portfolio.softmax_weights",
         {"scores": list(scores)},

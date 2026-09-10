@@ -130,11 +130,30 @@ def test_golden_ts_argmax_argmin(series_factory):
 
 
 def test_golden_ts_corr_cov(series_factory):
+    # ts_corr/ts_cov delegate directly to pandas' own rolling().corr()/
+    # .cov() (see their docstrings) rather than computing the rolling
+    # moments with quant_core's own arithmetic. That delegated C
+    # implementation's summation order is not guaranteed bit-stable
+    # across pandas/numpy/BLAS builds, so this anchor uses a looser,
+    # explicitly justified rtol than the module default (RTOL = 1e-10)
+    # -- widened once, from an observed ~2e-10 relative drift on a
+    # pandas/numpy combination other than the one that recorded the
+    # fixture, not tuned per-CI-run. Every other anchor in this file
+    # computes its own arithmetic and keeps the tighter default.
+    corr_cov_rtol = 1e-8
     x = series_factory(60, seed=610)
     y = series_factory(60, seed=611)
     assert_golden(
-        "indicators.ts_corr", {"seed": [610, 611]}, ts_corr(x, y, window=10), rtol=RTOL, atol=ATOL
+        "indicators.ts_corr",
+        {"seed": [610, 611]},
+        ts_corr(x, y, window=10),
+        rtol=corr_cov_rtol,
+        atol=ATOL,
     )
     assert_golden(
-        "indicators.ts_cov", {"seed": [610, 611]}, ts_cov(x, y, window=10), rtol=RTOL, atol=ATOL
+        "indicators.ts_cov",
+        {"seed": [610, 611]},
+        ts_cov(x, y, window=10),
+        rtol=corr_cov_rtol,
+        atol=ATOL,
     )

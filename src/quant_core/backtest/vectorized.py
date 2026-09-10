@@ -17,7 +17,9 @@ from quant_core._validate import require_finite, require_non_empty, require_non_
 from quant_core.evaluation.performance import cumulative_nav
 
 
-def _validate_cost_model_output(costs: object, turnover_series: pd.Series, *, fn_name: str) -> pd.Series:
+def _validate_cost_model_output(
+    costs: object, turnover_series: pd.Series, *, fn_name: str
+) -> pd.Series:
     """A ``cost_model`` is caller-supplied code; validate its output the
     same way any other public boundary validates an input, rather than
     trusting it to have the right shape, index, sign, and finiteness.

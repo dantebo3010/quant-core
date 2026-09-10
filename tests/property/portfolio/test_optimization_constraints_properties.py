@@ -50,7 +50,9 @@ def test_minimum_variance_weights_group_bounds_hold_under_validate_weights(seed)
     membership = np.array(["a"] * 3 + ["b"] * 3)
     group_bounds = {"a": (0.2, 0.5), "b": (0.5, 0.8)}
     result = minimum_variance_weights(sigma, group_membership=membership, group_bounds=group_bounds)
-    validation = validate_weights(result.weights, group_membership=membership, group_bounds=group_bounds)
+    validation = validate_weights(
+        result.weights, group_membership=membership, group_bounds=group_bounds
+    )
     assert validation.is_feasible
 
 

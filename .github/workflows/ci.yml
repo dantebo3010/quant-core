@@ -4,8 +4,26 @@ on:
   push:
   pull_request:
 
+# Least-privilege default: every job only reads the repo (checkout,
+# install, test). No job in this workflow pushes commits, comments on
+# PRs, or publishes a package, so none needs anything broader than the
+# GITHUB_TOKEN's read-only default.
+permissions:
+  contents: read
+
+# Cancel a still-running run for the same branch/PR once a new push
+# supersedes it, instead of burning runner time on a commit nobody will
+# look at the result of.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  core:
+  # Everything that only needs to run once, on one Python version, one
+  # dependency resolution: static analysis and the doc/catalog/snapshot
+  # consistency gates. See the `test` job below for the part of this that
+  # actually needs to vary by Python/numpy/pandas version.
+  static-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,12 +32,13 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -e ".[dev]"
       - run: ruff check src tests scripts
-      - run: pytest tests/unit tests/property tests/golden tests/integration -v
+      - run: ruff format --check src tests scripts
+      - run: mypy src/quant_core
       - name: dependency leak probe
         run: |
           python -c "
           import quant_core, sys
-          heavy = ('scipy', 'statsmodels', 'sklearn', 'pydantic', 'duckdb', 'pyarrow', 'dotenv', 'cvxpy')
+          heavy = ('scipy', 'statsmodels', 'sklearn', 'pydantic', 'duckdb', 'pyarrow', 'dotenv', 'cvxpy', 'talib', 'empyrical')
           leaked = [m for m in sys.modules if m.startswith(heavy)]
           assert not leaked, leaked
           "
@@ -29,10 +48,72 @@ jobs:
       - name: public signature surface matches docs/api-snapshot.txt
         run: python scripts/check_api_snapshot.py
 
+  # The cross-version safety net: every numeric-semantics promise in
+  # docs/versioning.md is only as good as the range of numpy/pandas/Python
+  # it has actually been exercised against. Before this job existed, CI
+  # only ever ran the newest numpy/pandas pip could resolve on Python
+  # 3.11 -- pyproject.toml's stated floors (numpy>=1.26, pandas>=2.2) had
+  # never actually been installed in CI, and in practice did not work:
+  # pandas 2.1.x (the floor before this job's own minimum-deps run caught
+  # it) rejects rebalance_backtest's "ME" frequency alias outright. `deps:
+  # minimum` installs the exact pins in constraints/minimum-deps.txt;
+  # `deps: latest` is whatever pip resolves today, which also stands in
+  # for "the newest pandas 2.x", since the declared upper bound
+  # (pandas<3) is itself load-bearing -- see the comment on that bound in
+  # pyproject.toml.
+  #
+  # numpy 1.26.4 and pandas 2.2.0 predate Python 3.13's release and were
+  # never built for it (no cp313 wheel), so `minimum` is only combined
+  # with 3.11/3.12; 3.13 is exercised at `latest` only.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+        deps: [latest]
+        include:
+          - python-version: "3.11"
+            deps: minimum
+          - python-version: "3.12"
+            deps: minimum
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: install (latest resolvable versions)
+        if: matrix.deps == 'latest'
+        run: python -m pip install -e ".[dev]"
+      - name: install (pinned to the declared floor)
+        if: matrix.deps == 'minimum'
+        run: python -m pip install -e ".[dev]" -c constraints/minimum-deps.txt
+      - run: pytest tests/unit tests/property tests/golden tests/integration -v
+
+  # Smoke-checks the mkdocs+mkdocstrings site scaffold (mkdocs.yml,
+  # docs/reference/*.md) actually builds and every mkdocstrings directive
+  # resolves against the real package -- not run with --strict: several
+  # doc files link to CHANGELOG.md at the repo root (correct for GitHub's
+  # own file browser, which is their primary read path today) or to
+  # anchors mkdocs' own slugifier renders differently for CJK headings,
+  # neither of which is a broken *site* in any way --strict would need to
+  # fail the build over. A separate job (not folded into static-checks)
+  # since the `docs` extra pulls a heavier dependency set than the rest
+  # of static analysis needs. Not yet deployed anywhere -- see CHANGELOG.md.
+  docs-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[docs]"
+      - run: mkdocs build -d /tmp/quant-core-site
+
   # Turns docs/versioning.md section 5's "每个公共数值函数至少一个锚点" into
   # a gate. This needs its own job because it must run the *whole* golden
   # suite in one process: the map tests/golden/_coverage.py records is only
-  # complete if no golden test was skipped, and the `core` job deliberately
+  # complete if no golden test was skipped, and this job deliberately
   # never installs cvxpy (it proves the zero-dependency import path), which
   # skips the solver-backed portfolio anchors.
   golden-coverage:
@@ -132,7 +213,7 @@ jobs:
           fi
       # minimum_variance_weights / mean_variance_weights are gated behind
       # the optional 'solver' extra (cvxpy) and importorskip in
-      # tests/unit, tests/property and tests/golden -- the `core` job
+      # tests/unit, tests/property and tests/golden -- the `test` job
       # deliberately never installs cvxpy (it proves the zero-dependency
       # path), so this is the only job that actually exercises them.
       - name: run solver-dependent portfolio tests

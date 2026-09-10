@@ -28,7 +28,9 @@ ATOL = 1e-12
 
 
 def test_golden_participation_impact():
-    result = participation_impact(trade_value=250_000.0, adv=3_000_000.0, annualized_volatility=0.3, periods_per_year=252)
+    result = participation_impact(
+        trade_value=250_000.0, adv=3_000_000.0, annualized_volatility=0.3, periods_per_year=252
+    )
     assert_golden(
         "execution.participation_impact",
         {"trade_value": 250000.0, "adv": 3000000.0, "vol": 0.3},
@@ -39,7 +41,9 @@ def test_golden_participation_impact():
 
 
 def test_golden_almgren_chriss_impact():
-    result = almgren_chriss_impact(trade_value=250_000.0, adv_20d=3_000_000.0, daily_volatility=0.018)
+    result = almgren_chriss_impact(
+        trade_value=250_000.0, adv_20d=3_000_000.0, daily_volatility=0.018
+    )
     assert_golden(
         "execution.almgren_chriss_impact",
         {"trade_value": 250000.0, "adv_20d": 3000000.0, "daily_vol": 0.018},
@@ -93,7 +97,9 @@ def test_golden_target_quantities_and_trade_deltas():
     target = target_quantities(weights, 100_000.0, prices)
     delta = trade_deltas(current, target)
     flat = [float(x) for x in target] + [float(x) for x in delta]
-    assert_golden("execution.target_quantities_trade_deltas", {"seed": [802]}, flat, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "execution.target_quantities_trade_deltas", {"seed": [802]}, flat, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_round_lots():
@@ -112,7 +118,11 @@ def test_golden_filter_minimum_notional():
     prices = rng.uniform(1.0, 100.0, size=8)
     result = filter_minimum_notional(trades, prices, minimum=20.0)
     assert_golden(
-        "execution.filter_minimum_notional", {"seed": [804]}, [float(x) for x in result], rtol=RTOL, atol=ATOL
+        "execution.filter_minimum_notional",
+        {"seed": [804]},
+        [float(x) for x in result],
+        rtol=RTOL,
+        atol=ATOL,
     )
 
 

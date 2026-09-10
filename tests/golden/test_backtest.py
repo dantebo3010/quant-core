@@ -57,13 +57,17 @@ def test_golden_backtest_weights_with_costs():
     result = backtest_weights(
         _targets(prices), returns, lag=1, cost_model=lambda turnover: turnover * 0.0030
     )
-    assert_golden("backtest.weights_net_returns", {"seed": 1201}, result.net_returns, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "backtest.weights_net_returns", {"seed": 1201}, result.net_returns, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_rebalance_backtest_monthly():
     prices = _prices()
     result = rebalance_backtest(prices, _targets(prices), frequency="ME")
-    assert_golden("backtest.rebalance_nav", {"seed": 1201, "freq": "ME"}, result.nav, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "backtest.rebalance_nav", {"seed": 1201, "freq": "ME"}, result.nav, rtol=RTOL, atol=ATOL
+    )
     assert_golden(
         "backtest.rebalance_turnover",
         {"seed": 1201, "freq": "ME"},

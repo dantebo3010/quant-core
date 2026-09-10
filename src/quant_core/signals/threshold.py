@@ -35,7 +35,9 @@ def threshold_signal(
         if values.isna().any():
             raise ValueError("threshold_signal: values contains NaN and nan_policy='raise'")
     elif nan_policy != "propagate":
-        raise ValueError(f"threshold_signal: unknown nan_policy {nan_policy!r}, expected 'propagate' or 'raise'")
+        raise ValueError(
+            f"threshold_signal: unknown nan_policy {nan_policy!r}, expected 'propagate' or 'raise'"
+        )
 
     result = pd.Series(0.0, index=values.index)
     if upper is not None:

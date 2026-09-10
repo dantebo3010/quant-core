@@ -151,7 +151,12 @@ def bars_since(condition: Panel) -> Panel:
     a fixed threshold behave the same way.
     """
     require_series_or_dataframe(condition, "condition")
-    cond_bool = condition.fillna(False).astype(bool)
+    # .where(), not .fillna(): an object-dtype boolean-with-NaN column
+    # downcast through .fillna(False).astype(bool) triggers pandas'
+    # "Downcasting object dtype arrays on .fillna" FutureWarning (fillna
+    # itself performs the deprecated implicit downcast); .where() reaches
+    # the identical values through a code path that was never affected.
+    cond_bool = condition.where(condition.notna(), False).astype(bool)
     idx = row_positions_like(condition).astype(float)
     true_idx = idx.where(cond_bool, other=np.nan)
     last_true = true_idx.ffill()
@@ -167,7 +172,7 @@ def bars_since_count(condition: Panel) -> Panel:
     # seen so far; at each False bar the cumsum-at-that-bar is forward
     # filled as the running "baseline" to subtract back off, so the
     # difference is exactly the length of the run since the last False.
-    truth = condition.fillna(False).astype(bool)
+    truth = condition.where(condition.notna(), False).astype(bool)
     cumsum = truth.cumsum()
     baseline = cumsum.where(~truth, other=np.nan).ffill().fillna(0)
     return cumsum - baseline

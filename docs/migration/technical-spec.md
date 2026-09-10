@@ -101,7 +101,7 @@ src/quant_core/
 
 ```toml
 [project]
-dependencies = ["numpy>=1.26", "pandas>=2.1"]
+dependencies = ["numpy>=1.26", "pandas>=2.2"]
 
 [project.optional-dependencies]
 solver = ["cvxpy>=1.4"]

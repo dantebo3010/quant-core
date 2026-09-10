@@ -97,7 +97,9 @@ def validate_weights(
         for group_id, (lo, hi) in group_bounds.items():
             mask = membership == group_id
             if not mask.any():
-                raise ValueError(f"group_bounds has group {group_id!r} not present in group_membership")
+                raise ValueError(
+                    f"group_bounds has group {group_id!r} not present in group_membership"
+                )
             group_total = float(w[mask].sum())
             violation = max(0.0, lo - group_total, group_total - hi)
             group_violations[group_id] = violation

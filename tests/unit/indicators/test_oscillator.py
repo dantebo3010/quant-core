@@ -35,9 +35,7 @@ def test_macd_histogram_equals_twice_dif_minus_dea(series_factory):
     s = series_factory(100, seed=4)
     dif, dea, hist = macd(s)
     valid = hist.dropna().index
-    np.testing.assert_allclose(
-        hist.loc[valid].to_numpy(), ((dif - dea) * 2).loc[valid].to_numpy()
-    )
+    np.testing.assert_allclose(hist.loc[valid].to_numpy(), ((dif - dea) * 2).loc[valid].to_numpy())
 
 
 def test_kdj_j_equals_3k_minus_2d(ohlc_factory):

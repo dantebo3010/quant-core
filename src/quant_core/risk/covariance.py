@@ -245,7 +245,9 @@ def estimate_factor_cov(
     ``True``.
     """
     cov = ewma_covariance(factor_returns, halflife_vol=halflife_vol, halflife_corr=halflife_corr)
-    cov = newey_west_adjust(factor_returns, cov, halflife_vol=halflife_vol, max_lags=newey_west_lags)
+    cov = newey_west_adjust(
+        factor_returns, cov, halflife_vol=halflife_vol, max_lags=newey_west_lags
+    )
     if apply_eigenfactor_adjustment:
         n_obs = len(factor_returns.dropna(how="all"))
         n_periods = effective_sample_size(n_obs, halflife=halflife_vol)
@@ -292,9 +294,7 @@ def ledoit_wolf_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, float]:
     beta_sum = float(np.sum(squared.T @ squared))
     delta_sum = float(np.sum((centered.T @ centered) ** 2) / n_samples**2)
     beta = (beta_sum / n_samples - delta_sum) / (n_features * n_samples)
-    delta = (
-        delta_sum - 2.0 * mu * empirical_trace.sum() + n_features * mu**2
-    ) / n_features
+    delta = (delta_sum - 2.0 * mu * empirical_trace.sum() + n_features * mu**2) / n_features
     beta = min(beta, delta)
     shrinkage = 0.0 if delta <= 0 or beta <= 0 else float(beta / delta)
 
@@ -317,9 +317,9 @@ def constant_correlation_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, f
     """
     n, p = returns.shape
     if p <= 1:
-        return returns.cov().values, 0.0
+        return returns.cov().to_numpy(), 0.0
 
-    sample_cov = returns.cov().values
+    sample_cov = returns.cov().to_numpy()
 
     var_vector = np.diag(sample_cov)
     if np.max(var_vector) < 1e-12:
@@ -332,7 +332,7 @@ def constant_correlation_shrinkage(returns: pd.DataFrame) -> tuple[np.ndarray, f
     target = np.outer(std_vector, std_vector) * avg_corr
     np.fill_diagonal(target, var_vector)
 
-    returns_centered = returns.values - returns.values.mean(axis=0)
+    returns_centered = returns.to_numpy() - returns.to_numpy().mean(axis=0)
 
     pi_sum = 0.0
     for i in range(p):

@@ -1,6 +1,6 @@
 # Numerical comparison: quant-core vs. public libraries
 
-This document is the output of one differential-testing pass (Batch 30):
+This document is the output of one differential-testing pass (Batch 31):
 taking the 97 public functions `docs/migration/catalog.yaml` recorded as
 `oracle: none` and, for each one where an independent expected result
 exists (per [ADR-0006](decisions/0006-admission-tiers.md)'s deterministic

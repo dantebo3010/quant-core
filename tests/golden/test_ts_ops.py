@@ -6,15 +6,21 @@ from quant_core.indicators.ts_ops import (
     bars_since,
     bars_since_count,
     cross,
+    dma,
     ref,
     ts_all,
     ts_any,
+    ts_argmax,
+    ts_argmin,
+    ts_corr,
     ts_count,
+    ts_cov,
     ts_diff,
     ts_rank,
     ts_slope,
     ts_std,
     ts_sum,
+    ts_zscore,
 )
 from tests.golden._harness import assert_golden
 
@@ -30,7 +36,9 @@ def test_golden_ts_sum_std(series_factory):
 
 def test_golden_ts_slope(series_factory):
     s = series_factory(60, seed=602)
-    assert_golden("indicators.ts_slope", {"seed": 602}, ts_slope(s, window=10), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "indicators.ts_slope", {"seed": 602}, ts_slope(s, window=10), rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_ts_rank(series_factory):
@@ -62,7 +70,9 @@ def test_golden_cross(series_factory):
     # the previous anchor froze an all-False series.
     x = series_factory(60, seed=605)
     y = x.rolling(10).mean()
-    assert_golden("indicators.cross", {"seed": [605, 606]}, cross(x, y).astype(float), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "indicators.cross", {"seed": [605, 606]}, cross(x, y).astype(float), rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_ref_and_ts_diff(series_factory):
@@ -77,11 +87,54 @@ def test_golden_boolean_rolling_ops(series_factory):
     s = series_factory(60, seed=602)
     condition = s > s.rolling(10).mean()
     assert_golden(
-        "indicators.ts_all", {"seed": 602}, ts_all(condition, window=5).astype(float), rtol=RTOL, atol=ATOL
+        "indicators.ts_all",
+        {"seed": 602},
+        ts_all(condition, window=5).astype(float),
+        rtol=RTOL,
+        atol=ATOL,
     )
     assert_golden(
-        "indicators.ts_any", {"seed": 602}, ts_any(condition, window=5).astype(float), rtol=RTOL, atol=ATOL
+        "indicators.ts_any",
+        {"seed": 602},
+        ts_any(condition, window=5).astype(float),
+        rtol=RTOL,
+        atol=ATOL,
     )
     assert_golden(
         "indicators.ts_count", {"seed": 602}, ts_count(condition, window=5), rtol=RTOL, atol=ATOL
+    )
+
+
+def test_golden_dma(series_factory):
+    s = series_factory(60, seed=607)
+    assert_golden("indicators.dma_scalar", {"seed": 607}, dma(s, alpha=0.3), rtol=RTOL, atol=ATOL)
+    alpha = (s.pct_change().abs().clip(upper=0.9) + 0.05).fillna(0.5)
+    assert_golden("indicators.dma_array", {"seed": 607}, dma(s, alpha=alpha), rtol=RTOL, atol=ATOL)
+
+
+def test_golden_ts_zscore(series_factory):
+    s = series_factory(60, seed=608)
+    assert_golden(
+        "indicators.ts_zscore", {"seed": 608}, ts_zscore(s, window=10), rtol=RTOL, atol=ATOL
+    )
+
+
+def test_golden_ts_argmax_argmin(series_factory):
+    s = series_factory(60, seed=609)
+    assert_golden(
+        "indicators.ts_argmax", {"seed": 609}, ts_argmax(s, window=10), rtol=RTOL, atol=ATOL
+    )
+    assert_golden(
+        "indicators.ts_argmin", {"seed": 609}, ts_argmin(s, window=10), rtol=RTOL, atol=ATOL
+    )
+
+
+def test_golden_ts_corr_cov(series_factory):
+    x = series_factory(60, seed=610)
+    y = series_factory(60, seed=611)
+    assert_golden(
+        "indicators.ts_corr", {"seed": [610, 611]}, ts_corr(x, y, window=10), rtol=RTOL, atol=ATOL
+    )
+    assert_golden(
+        "indicators.ts_cov", {"seed": [610, 611]}, ts_cov(x, y, window=10), rtol=RTOL, atol=ATOL
     )

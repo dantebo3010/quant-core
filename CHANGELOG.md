@@ -2,6 +2,444 @@
 
 ## 0.1.0.dev0 (unreleased)
 
+### Batch 29 — end-to-end verification against real, registered analysis_v2 factor classes
+
+Requested as a pre-migration verification pass, one tier stronger than
+anything F1–F4 (Batch 24–27) did. Every existing differential test in
+this repo compares quant_core against analysis_v2's *pure function*
+modules (`quant_lab`, `expression/functions.py`, `expression/
+phase2_ops.py`, `core/utils.py`) — genuine independent implementations,
+but not necessarily the exact code path any real, registered factor
+calls. `tests/differential/end_to_end/test_real_analysis_v2_factors.py`
+goes one tier further: it imports the actual
+`@FactorRegistry.register`-decorated `FactorBase` subclass, drives its
+real `compute()` through `analysis_v2`'s own `DataSourceContext` +
+`MockDataSource` exactly as a production run would, and only then
+compares the result against quant_core fed the identical underlying data.
+A new `require_analysis_v2_mock_data_source()` helper in
+`tests/differential/_oracles.py` sets that up (`MockDataSource` verified
+deterministic per symbol: a larger fetch's tail exactly reproduces a
+smaller fetch's values).
+
+**Survey**: a systematic scan of `analysis_v2/factors/` for registered
+factor classes computing one of 20 formula categories (the ones F1–F4
+ported) with no extra business logic layered on top found clean matches
+for 18 of them and confirmed one has no registered consumer at all
+(Parabolic SAR — `indicators.sar()` exists but nothing in `factors/`
+calls it). 18 end-to-end tests now run the real factor and compare:
+`MA5`/`MA20`/`MA60`, `EMA12`/`EMA26`, `RSI6`/`RSI14`, `MACD`, `ATR14`,
+`BOLL`, `KDJ`, `ROC6`, `BIAS5` (all `factors/technical.py`, all call
+`analysis_v2/indicators/indicators.py` directly — the exact module F1's
+`indicators` was originally ported from, now verified through a real
+registered caller rather than just the module itself), `reversal_5y`
+(`factors/momentum.py::Reversal5YTrueFactor`, an unmodified
+`-close.pct_change(504)`), `liquidity_amihud_ma20`
+(`factors/defense_liquidity_ext.py`, a two-class composition — the daily
+leg and the rolling mean are two separate registered factors chained
+together), `cpv_pv_corr` (`factors/jk2bt.py::CPVPVCorrFactor` — its
+`compute()` body is a plain rolling correlation; a cross-sectional
+rank+negation mentioned only in its docstring is not actually in the
+method), `total_operating_revenue_ttm`
+(`factors/financials/profitability.py`, delegates to `core/utils.py::
+calc_ttm` — the exact function `cumulative_to_quarterly` +
+`trailing_twelve_months` were split out of), and `inc_revenue_yoy`
+(`factors/financials/growth.py`, delegates to `financials/_utils.py::
+_calc_yoy_growth`).
+
+**Two real artifacts this surfaced, worked around rather than papered
+over with a looser tolerance**:
+
+1. EMA-family functions (`ema`, `macd`, `atr`, `kdj` — anything built on
+   `.ewm()`) are not comparable across two *different-length* fetch
+   windows even though both computations are correct: an EMA's value at
+   a given date technically depends, with exponentially decaying but
+   never-zero weight, on every bar before it, so seeding the recursion
+   from a different starting point than the real factor used produces a
+   small but real numerical difference (observed: EMA ~1e-7 relative,
+   Wilder-smoothed ATR ~0.65% relative — small, but well outside a tight
+   tolerance, and *not* a formula bug in either implementation). Fixed by
+   fetching the *exact* window the real factor's own `fetch_count`
+   formula computes (`analysis_v2/core/config.py::WARMUP_MARGIN = 50`,
+   `max(count + 50, 250)`) rather than a generous superset — once both
+   recursions start from the identical seed, they match to `rtol=1e-8`.
+2. `LiquidityAmihudMa20Factor.compute()` passes its own `count` down into
+   the inner `LiquidityAmihudExtFactor.compute(..., count=count)` *before*
+   taking the rolling mean, so the daily `|ret|/amount` leg is trimmed to
+   `count` rows first and the `rolling(20, min_periods=5)` then runs over
+   that already-trimmed series — for the leading `window - min_periods =
+   15` rows of the output, that rolling window is edge-truncated by the
+   trim boundary rather than reaching into fuller history. A real artifact
+   of the composed factor's own implementation (trim-then-roll instead of
+   roll-then-trim), not a quant_core question; those 15 rows are excluded
+   from the comparison, documented at the call site.
+
+Every other quantity compared to `rtol=1e-8` on the full overlap (no
+special-casing needed) — `ma`, `rsi`, `boll`, `roc`, `bias`, `ts_corr`,
+`reversal`, `cumulative_to_quarterly`+`trailing_twelve_months`, and
+`year_over_year` are all built from plain rolling/shift operations with
+no cross-window-dependence, so an over-fetched superset window reproduces
+the real factor's own (shorter) window's values exactly wherever both
+have one.
+
+No source changes; no new public functions. 349 differential tests pass
+(331 existing + 18 new) against a real `analysis_v2` checkout; the full
+unit/property/golden suite (1603 tests), ruff, mypy and the
+dependency-leak probe all pass unmodified.
+
+### Batch 28 (F6) — closing audit and doc backfill for the factor-core plan
+
+No source changes. `docs/migration/factor-core-plan.md`'s batches F1–F4
+(Batch 24–27) each already updated `docs/api-snapshot.txt` and
+`docs/migration/catalog.yaml` in their own commit rather than deferring
+it to this closing batch, so F6's only remaining substance is: confirm
+nothing drifted, and backfill the two domain docs that predate the plan.
+
+**Audit** (all green; the four pre-existing failures noted below are not
+new): `ruff`, `mypy`, the full `unit`/`property`/`golden` suite, the
+dependency-leak probe, the full `differential` suite against a real
+`analysis_v2` checkout (331 passed), `check_api_snapshot.py`,
+`check_catalog.py`'s checks A/D (always-on) and B (source paths, run
+against the real `analysis_v2` checkout) and E (golden-coverage mapping,
+run against a fresh `QUANT_CORE_GOLDEN_COVERAGE` manifest). Check E
+surfaces 4 pre-existing gaps unrelated to this plan (`portfolio.
+optimization.{maximum_sharpe_weights,mean_variance_weights,
+minimum_variance_weights,tracking_error_weights}`'s golden anchors were
+never called by name from a golden test, predating Batch 24) — flagged
+here since this was the first time this batch of checks was run since
+that gap was introduced, not fixed as out of scope for this plan.
+
+**Docs**: `docs/domains/02-indicators.md` and `03-factors.md` — both
+predate the plan and still described the pre-B24 state (Series-only
+functions, "候选/部分实现" framing). Updated to name the actual current
+functions and axis-polymorphism contract, and `03-factors.md` now says
+precisely which of its 40 functions are axis-polymorphic (17, all F2–F4
+additions) versus DataFrame-mandatory (`cross_section.py`/`neutralize.py`,
+6) versus still Series-only (`group_ops.py` and the pre-F3 half of
+`transforms.py`, 17 — B1/B8 legacy, not in F1–F4's scope). `docs/
+roadmap.md` gains a paragraph recording B24–B27. `factor-core-plan.md`'s
+own header now says F1–F4 are done and F5 is decided against, and its
+section 8 "three things to confirm" is rewritten as a record of the
+answers the user gave (2026-09-09) rather than an open question — R6 (no
+real `analysis_v2` consumer yet) stays flagged open, since that is
+explicitly section 9's out-of-scope follow-up, not something this plan's
+own batches were meant to close.
+
+### Batch 27 (F4) — report-period arithmetic: cumulative_to_quarterly, trailing_twelve_months, year_over_year
+
+Fourth and, per `docs/migration/factor-core-plan.md`, final batch before
+handing the migration back to `analysis_v2` (F5 -- the 292 named
+Alpha101/Alpha191 formulas -- was decided against in that plan's D3: ship
+the operators, leave the named formulas in the business repo, since
+`analysis_v2`'s own implementation cannot serve as their oracle). Three
+new functions in a new module, `quant_core.factors.fundamental`, covering
+the one determinstic slice of financial-statement handling the plan's
+section 3.3 carved out: **the arithmetic of report-period accounting is
+Tier 1 (given which rows start a new cumulative cycle, or how many
+periods make a year, the computation has one answer); which rows those
+are is Tier 2** (PIT field semantics, left to the caller/`analysis_v2`).
+
+- `cumulative_to_quarterly(cumulative, *, is_period_start)` — de-cumulates
+  a within-fiscal-year cumulative series (the China A-share convention:
+  Q1 standalone, Q2 = H1-to-date, Q3 = 9M-to-date, Q4 = full-year) into
+  each period's own discrete contribution. Extracted from
+  `analysis_v2/core/utils.py::calc_ttm`'s internal de-cumulation step,
+  with one deliberate change: the source infers "Q1" from
+  `report_date.month == 3`; this function takes an explicit
+  `is_period_start` boolean mask instead, so the diff-with-reset
+  arithmetic carries no hardcoded fiscal-calendar assumption (a
+  non-calendar fiscal year, or a non-quarterly report cadence, both just
+  need a different mask). Since the source does not expose this step on
+  its own, it is differential-tested via the composition
+  `trailing_twelve_months(cumulative_to_quarterly(x, is_period_start=is_q1))`
+  against `calc_ttm(x)` directly — and, as a property test in its own
+  right, checked to exactly recover synthetic discrete quarterly values
+  from their own running sum, for every symbol and every year
+  (`tests/property/factors/test_fundamental_properties.py`).
+- `trailing_twelve_months(quarterly)` — the other half of `calc_ttm`: a
+  strict rolling 4-quarter sum of already-discrete values. Not
+  parameterized (no `min_periods` override, unlike most rolling functions
+  in this package) — a partial-window sum is not a trailing-twelve-months
+  figure, and the window is 4 by definition, not a choice.
+- `year_over_year(values, *, periods_per_year, zero_denominator="nan")` —
+  growth versus the same period one year ago, ported from
+  `analysis_v2/factors/financials/_utils.py::_calc_yoy_growth`.
+  `periods_per_year` has no default (the source hardcoded `shift(4)`
+  without saying so). The division delegates to
+  `factors.construction.value_ratio`, reusing its `zero_denominator`
+  policy rather than inventing a second one — the one documented
+  divergence from the source is that this compares the shifted value to
+  *exactly* zero, not `safe_divide`'s `abs(x) <= 1e-12` near-zero
+  threshold; real financial data essentially never lands in that gap.
+
+`tests/conftest.py` gains `quarterly_panel_factory`, building a
+synthetic China-A-share-style report panel (`discrete`, `cumulative`,
+`is_q1`, each date x symbol) reused across all three functions' unit,
+property, differential and golden tests. All three differential-test
+against the real `analysis_v2` source; axis-polymorphism
+(`f(panel)[col] == f(panel[col])`) is covered the same way as every batch
+since B24. `docs/api-snapshot.txt` gains 3 signatures;
+`docs/migration/catalog.yaml` gains 3 entries under batch B27, each with a
+golden anchor.
+
+### Batch 26 (F3) — remaining Tonghuashun/WorldQuant operators: dma, ts_zscore, ts_argmax/argmin, ts_corr/cov, decay_linear, ts_product, ts_av_diff, quantile, vec_avg/sum/min/max
+
+Third batch of `docs/migration/factor-core-plan.md`. A full scan of
+`analysis_v2/factors/expression/functions.py` (901 lines) and
+`phase2_ops.py` (304 lines) — the two files B7/B8/B24/B25 have already
+drawn most of `quant_core.indicators.ts_ops` and
+`quant_core.factors.transforms`/`group_ops` from — turned up 14 more
+functions with no existing equivalent. Everything else in those two files
+is either already ported under a different name (`SMA`/`MA` → `moving.ma`,
+`HHV`/`LLV` → `channel.hhv`/`llv`, `RSI`/`MACD`/`ATR`/`OBV`/`BBANDS`/`CCI`/
+`ADX`/`KDJ`/`WR`/`WMA`/`VWMA` → the matching `quant_core.indicators`
+function, `rank`/`zscore`/`group_rank`/`group_zscore` → `cross_section`/
+`group_ops`, `boll_upper`/`_lower`/`_mid` → `channel.boll`), a one-line
+numpy wrap not worth a dedicated public function (`MAX`/`MIN`/`ABS`/
+`SQRT`/`LN`/`POW`/`sign`/`exp`/`tanh`/`sigmoid`/`clip`/`where`/
+`sign_power`/`power`/`IF`/`BETWEEN`/`UP`/`DOWN`), or out of scope
+(`trade_when` is a strategy-construction rule, not a math primitive).
+
+New, all axis-polymorphic (`Panel`, decision D1):
+
+- `indicators.ts_ops.dma(series, *, alpha)` — dynamic/time-varying-alpha
+  EMA. A scalar `alpha` delegates to `series.ewm()`; a Panel `alpha` runs
+  the row-by-row recursion vectorized over `(n_rows, n_symbols)` arrays,
+  same treatment as `kama`/`sar` in B24 (checked element-for-element
+  against the source before adopting). One deliberate divergence: a Panel
+  `alpha` must match `series`'s shape exactly (`require_aligned`) — the
+  source indexed a same-length-assumed array with no shape check at all,
+  silently misaligning or index-erroring on a mismatch instead of raising.
+- `indicators.ts_ops.ts_zscore(series, *, window)`,
+  `ts_argmax`/`ts_argmin(series, *, window)`,
+  `ts_corr`/`ts_cov(x, y, *, window)` — straightforward rolling ops; `pandas`
+  already generalizes `.rolling().corr()`/`.cov()` and
+  `.rolling().apply(..., raw=True)` per column, so these needed no
+  rewrite beyond widened types. `ts_argmax`/`ts_argmin` keep the source's
+  own indexing convention (position from the start of the window) rather
+  than the more common WorldQuant "bars since the extreme" convention —
+  documented explicitly since the two are easy to confuse.
+- `factors.transforms.decay_linear(series, *, window)` (WorldQuant linear
+  decay), `ts_product(series, *, window)`, `ts_av_diff(series, *, window)`,
+  `quantile(series, *, q, window=None)` — the last has two modes:
+  `window=None` (default) is a single per-column threshold over the whole
+  series broadcast down every row, `window=<int>` is a rolling quantile.
+- `factors.combine.vec_avg/vec_sum/vec_min/vec_max(*series_args)` — a
+  variadic elementwise reduce across N aligned Series/DataFrames. The
+  source computed all four as
+  `pd.concat(args, axis=1).{mean,sum,min,max}(axis=1)`, which is *only*
+  correct when every argument is a plain Series — for two or more
+  DataFrame arguments it flattens their columns together instead of
+  reducing position-wise, the exact hazard already fixed for
+  `true_range` and the candle shadow-ratio functions in B24. Reimplemented
+  as a genuine N-ary stack-and-reduce (`combine._stack` + `np.nanmean`/
+  `nansum`/`nanmin`/`nanmax` along the new leading axis), verified to
+  reproduce the source's formula exactly on the Series inputs it was
+  written for. One numpy wrinkle handled explicitly: `np.nanmin`/`nanmax`
+  raise a `RuntimeWarning` on an all-NaN slice that `np.errstate` does
+  *not* suppress (it is emitted via Python's `warnings` module, not the
+  C-level floating-point-error mechanism) — an all-NaN position is an
+  expected input here (every argument missing for one symbol on one
+  date), not a warning-worthy anomaly, so it is suppressed via
+  `warnings.catch_warnings()` instead.
+
+All 14 differential-test against the real `analysis_v2` source
+(`tests/differential/indicators/test_ts_ops_vs_analysis_v2.py`,
+`tests/differential/factors/test_phase2_vs_analysis_v2.py`,
+`tests/differential/factors/test_transforms_f3_vs_analysis_v2.py`), and
+carry the same axis-polymorphism property coverage as every batch since
+B24 (`tests/property/indicators/test_axis_polymorphism.py`'s CASES table
+and coverage guard now include all 6 `ts_ops` additions, plus a dedicated
+test for `dma`'s Panel-alpha path since CASES only carries static kwargs;
+`tests/property/factors/test_f3_axis_polymorphism.py` covers the other 8).
+`docs/api-snapshot.txt` gains 14 signatures; `docs/migration/catalog.yaml`
+gains 14 entries under batch B26, each with a golden anchor.
+
+### Batch 25 (F2) — factor construction primitives: momentum, reversal, realized_volatility, amihud_illiquidity, value_ratio, combine_factors
+
+Second batch of `docs/migration/factor-core-plan.md`. `quant_core.factors`
+had cross-sectional operators (rank/zscore/winsorize/neutralize) and
+time-series transforms, but none of the actual factor-construction
+primitives `docs/domains/03-factors.md` lists as candidates. Six new
+public functions, all axis-polymorphic (`Panel`, decision D1) like
+`quant_core.indicators`:
+
+- `factors.construction.momentum(close, *, window, skip=0)` — an N-period
+  return factor, with an optional "skip the most recent N bars" parameter
+  for the academic 12-1 convention. At `skip=0` this matches
+  `quant_lab.momentum.momentum` (analysis_v2, `close.pct_change(window)`)
+  exactly, differentially verified — with one deliberate, documented
+  divergence: a zero price `window` bars ago produces NaN here rather
+  than `pct_change`'s `inf`, since nothing downstream can use an infinity
+  and every other function in this module already treats a zero
+  denominator as "not a valid ratio" (see `value_ratio` below). This
+  never fires on real (positive) price data. `skip` has no source
+  counterpart and is verified by hand-computed samples only.
+- `factors.construction.reversal(close, *, window)` —
+  `-momentum(close, window=window)`. Matches `quant_lab.momentum.reversal`.
+- `factors.construction.realized_volatility(returns, *, window, ddof,
+  periods_per_year)` — rolling `returns.std(ddof=ddof)`, optionally
+  annualized. Takes already-computed returns (composable with any return
+  definition) rather than deriving them from a price series itself, unlike
+  the source. Matches `quant_lab.volatility.volatility(close, n)` when fed
+  `close.pct_change()` with `ddof=1, periods_per_year=None` (the source's
+  own choices — pandas' default ddof, and it never annualizes this
+  factor).
+- `factors.construction.amihud_illiquidity(returns, turnover_value, *,
+  window)` — Amihud (2002) illiquidity: rolling mean of `|return| /
+  turnover_value`, scaled by 1e9 to match the source's convenient range
+  for a CNY-denominated `amount`. Matches
+  `quant_lab.volatility.amihud_illiquidity`.
+- `factors.construction.value_ratio(numerator, denominator, *,
+  zero_denominator="nan")` — the shared shape behind value factors like
+  earnings yield or book-to-market: a plain ratio with an explicit
+  zero-denominator policy (`"nan"` / `"zero"` / `"raise"`, a new
+  `ZeroDenominatorPolicy` type alias — the same nan/zero/raise shape as
+  `cross_zscore`'s existing `ZeroVariancePolicy`, but named separately
+  since "zero variance" and "zero denominator" are different questions
+  that happen to share an answer shape). No source counterpart (first-tier
+  deterministic arithmetic per ADR-0006); verified by hand-computed
+  samples covering all three policies.
+- `factors.combine.combine_factors(factors, *, weights=None,
+  normalize=True)` — a pure weighted-sum primitive
+  (`docs/domains/03-factors.md`: "只计算组合值，不根据历史效果自动选择权重").
+  No source counterpart; verified by hand-computed samples.
+
+All four ported functions (`momentum`, `reversal`, `realized_volatility`,
+`amihud_illiquidity`) differential-test cleanly against
+`analysis_v2/factors/quant_lab/{momentum,volatility}.py` with no per-symbol
+adapter, because `quant_lab` is already wide-panel-native — unlike the rest
+of `analysis_v2`'s `factors/` (one `FactorBase` subclass per named factor,
+see `docs/migration/factor-core-plan.md` section 2.1/2.2), it is exactly
+the kind of small, dependency-free, panel-in-panel-out module this batch is
+meant to absorb.
+
+Every function's axis-polymorphism (`f(panel)[col] == f(panel[col])`) is
+covered in `tests/property/factors/test_construction_properties.py`,
+alongside the differential and hand-computed unit tests. `docs/api-
+snapshot.txt` gains the 6 new signatures; `docs/migration/catalog.yaml`
+gains 6 entries under batch B25, each with a golden anchor
+(`docs/versioning.md` section 5).
+
+### Batch 24 (F1) — axis-polymorphic indicators: panel support without a parallel API
+
+The first batch of `docs/migration/factor-core-plan.md` (the stateless
+factor-core plan, decision D1). Factors are panel (date x symbol)
+computations; every existing `quant_core.indicators` function was
+single-series only. Rather than add a parallel panel-shaped API (doubling
+the surface, and risking the two paths silently disagreeing the way
+`analysis_v2`'s `compute()`/`compute_batch()` split does today, see that
+plan's section 3), all 58 public `indicators` functions now accept a wide
+(date x symbol) `pd.DataFrame` wherever they previously required a
+`pd.Series` — same function, same code path, column-independent by
+construction: `f(panel)[col] == f(panel[col])` for every column. That
+invariant is now a standing test,
+`tests/property/indicators/test_axis_polymorphism.py`, run against all 58
+functions (2 seeds each) plus a coverage guard that fails if a future
+indicator is added without an entry there. A new `panel_ohlc_factory`
+fixture in `tests/conftest.py` builds the multi-symbol OHLCV panels it
+uses.
+
+**Interface change, not a numerical-semantics one, for every existing
+Series caller** (docs/versioning.md section 2): 39 of the 58 functions
+needed no logic change at all — `.rolling()`, `.ewm()`, elementwise
+arithmetic, `.where()`, `.shift()` and `.rolling().apply(..., raw=True)`
+already operate per column on a DataFrame — only their type annotations
+widened from `pd.Series` to the new `quant_core._typing.Panel` alias
+(`pd.Series | pd.DataFrame`). Every unit, property, golden and (against a
+real `analysis_v2` checkout) differential test that existed before this
+batch still passes unmodified, confirming the Series path is untouched.
+Per the versioning table this is still recorded as an interface change
+(a required parameter's accepted type changed) rather than a patch, since
+the table's "implementation-only, patch" row is reserved for changes with
+no observable difference in what a caller may legally pass in.
+
+**A new internal module, `quant_core/_panel.py`**, collects the handful of
+spots pandas does not already generalize on its own: wrapping a raw
+ndarray computed via `.to_numpy()` back into the caller's shape
+(`wrap_like`), a constant-filled result matching a panel's shape
+(`full_like`), a 0..n-1 row-position panel for functions like `bars_since`
+that need to compare row indices (`row_positions_like`), elementwise
+max/min across several inputs that ignore NaN unless every argument is
+NaN at that position (`elementwise_max`/`elementwise_min` — this is *not*
+`np.maximum`/`np.minimum`, which propagate NaN, and *not*
+`pd.concat(..., axis=1).max(axis=1)`, which is what the source functions
+actually used and which silently flattens a DataFrame argument's columns
+together instead of comparing panels position-wise), and broadcasting a
+per-column boolean reduction like `close.isna().all()` back across every
+row (`broadcast_column_reduction`). `_validate.py` gains
+`require_series_or_dataframe` and `require_aligned` — the latter is new
+safety net, not a widened existing check: nothing previously verified
+that e.g. `mfi`'s four Series arguments shared an index before combining
+them, and every multi-argument indicator now calls it.
+
+**19 of the 58 needed a real rewrite** because they used `.iloc[i]` scalar
+indexing, an explicit Python loop, or a 1-d-only `np.diff`/`np.cumsum`
+call:
+
+- `moving.kama` and `trend.sar`'s row-by-row recursions now run as one
+  vectorized step per row over `(n_rows, n_symbols)` arrays instead of a
+  Python call per symbol (a bare Series is treated as a single-column
+  panel and squeezed back at the end). Both were checked element-for-
+  element against the prior scalar implementation on random synthetic
+  data before being adopted, in addition to the existing unit/golden/
+  differential suites passing unmodified.
+- `ts_ops.bars_since` and `ts_ops.bars_since_count` were rewritten as
+  pandas method chains (`.where()`/`.ffill()`/`.cumsum()`) instead of a
+  `np.maximum.accumulate` 1-d-only trick and an explicit Python loop,
+  respectively — both naturally column-independent, and faster even on
+  the single-series path.
+- `candle.upper_shadow_ratio`/`lower_shadow_ratio` and
+  `volatility.true_range` used `pd.concat([...], axis=1).max(axis=1)` to
+  take an elementwise max/min of two or three *inputs* — meaningless once
+  more than one of those inputs can itself be a multi-column panel. These
+  now use `elementwise_max`/`elementwise_min` from `_panel.py` above.
+- `macd`, `rsi`, `kdj`, `wr`, `roc`, `adx` and `ma_multi_align` each built
+  their result via `pd.Series(np.where(...), index=...)` or
+  `pd.Series(value, index=...)`, which is wrong-shaped for a DataFrame
+  input; they now use `wrap_like`/`full_like`.
+- `volatility.parkinson_volatility`/`garman_klass_volatility`/
+  `rogers_satchell_volatility` validated `(high < low).any()` as a plain
+  Python `if` — for a DataFrame this raises `ValueError: The truth value
+  of a Series is ambiguous` instead of checking anything, since `.any()`
+  without an axis reduces to one bool per column, not one bool overall.
+  Now `_panel.reduce_any`.
+
+**One narrow, deliberate numerical-semantics change**, inside that last
+group: `volume.obv` previously checked `close.isna().all() or
+volume.isna().all()` (returning an all-NaN Series with no validation at
+all) *before* checking `(volume < 0).any()` (raising `ValueError`) — so an
+input with `close` entirely NaN and `volume` containing a genuine negative
+value silently returned all-NaN instead of raising. That ordering cannot
+be preserved column-independently for a panel (a column-by-column early
+return is not a vectorizable short-circuit), and the natural
+NaN-propagating computation already reproduces the *return value* of the
+old early return once the negative-volume check is out of the way (a
+signed cumulative sum over an all-NaN column is itself all-NaN — verified
+empirically, not just by construction), so the early return was dropped
+and the negative-volume check now always runs first. No existing test
+exercised this combination; `volume.mfi` and `volume.force_index` have the
+same-looking early-return removed too, but were confirmed to have no
+observable behavior difference for *any* input (`force_index`'s check
+order was already negative-then-nan, so nothing changed there; `mfi` has
+no negative check to reorder against, and its NaN early return is
+reproduced by natural propagation for every input, not just the untested
+corner case).
+
+**Not a numerical-semantics change, despite touching the same lines**:
+`elementwise_max`/`elementwise_min` use `np.fmax`/`np.fmin` rather than
+`np.maximum`/`np.minimum` specifically *because* the original
+`pd.concat(...).max(axis=1)` skips NaN (ignores a NaN argument unless
+every argument is NaN at that position) — `np.fmax`/`fmin` reproduce that
+skip-NaN behavior exactly; `np.maximum`/`np.minimum` would have silently
+changed `true_range`'s and the two candle shadow-ratio functions' output
+on every row where `close.shift(1)` (or `open_`/`close`) is NaN, which the
+existing golden/differential suite caught immediately during development.
+
+No public function was added, renamed, or removed — `docs/api-snapshot.txt`
+changes only in the 58 widened parameter/return-type annotations (recorded
+in the same commit, as this section's own rule requires), and
+`docs/migration/catalog.yaml`'s 222 entries are unaffected.
+
 ### Batch 23 — first real consumer for B18/B19: an A-share ledger backtest, and what it found
 
 Batch 18 admitted `signals`, `market_rules`, `accounting` and `backtest` as

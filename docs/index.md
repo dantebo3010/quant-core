@@ -29,6 +29,7 @@
 - [迁移清单](migration/inventory.md)
 - [迁移技术方案](migration/plan.md)
 - [详细技术方案](migration/technical-spec.md)
+- [因子无状态核心：技术方案](migration/factor-core-plan.md)
 
 ## 架构决策
 

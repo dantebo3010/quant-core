@@ -25,6 +25,20 @@ B19 补上了用户在同一轮对话里另行提出、当时未处理的策略�
 流动性/ADV 约束、成本感知优化）、`execution.liquidity`（ADV 参与率上限公式）。详见
 CHANGELOG.md Batch 19 条目。
 
+B24–B27（[factor-core-plan.md](migration/factor-core-plan.md) 的 F1–F4）把因子计算的无状态
+部分补齐：B24 让 `indicators` 全部 58 个既有函数轴多态化（接受 `pd.Series` 或宽面板，
+`f(panel)[col] == f(panel[col])`），不新增公开函数；B25 新增 6 个因子构造原语
+（`momentum`/`reversal`/`realized_volatility`/`amihud_illiquidity`/`value_ratio`/
+`combine_factors`）；B26 扫完 `analysis_v2` 表达式引擎两个源文件剩余的 14 个算子
+（`dma`/`ts_zscore`/`ts_argmax`/`ts_argmin`/`ts_corr`/`ts_cov`/`decay_linear`/`ts_product`/
+`ts_av_diff`/`quantile`/`vec_avg`/`vec_sum`/`vec_min`/`vec_max`）；B27 新增
+`factors.fundamental`（`cumulative_to_quarterly`/`trailing_twelve_months`/
+`year_over_year`，报表期确定型算术，PIT 字段语义留给调用方）。该计划的 F5（292 个具名
+Alpha101/Alpha191 公式）已在计划文档 D3 决定不做——公式本身留在业务仓库，这四批已经把它们
+会用到的算子全部准备好。`indicators`/`factors` 的候选能力清单（[02](domains/02-indicators.md)/
+[03](domains/03-factors.md)）已按此回填；`factors` 内 `group_ops.py` 与部分 `transforms.py`
+函数是 B1/B8 遗留，尚未轴多态化，不在 F1–F4 范围内。
+
 Phase 1/2 完成情况见前一版说明（`risk`/`portfolio` 的全部函数、`evaluation` 的
 `permutation_test_mean`）。Phase 3 的 `execution` 目标到交易与参考成交函数已完成；`accounting`
 现已实现（平均成本记账法，非 FIFO；float 而非 Decimal——两者都是本次显式拍板的选择，非默认

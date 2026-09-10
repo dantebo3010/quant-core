@@ -3,38 +3,36 @@
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 
+from quant_core._typing import Panel
 from quant_core.indicators.moving import ma
 
 
-def highest(series: pd.Series, *, window: int) -> pd.Series:
+def highest(series: Panel, *, window: int) -> Panel:
     """Rolling maximum."""
     if window < 1:
         raise ValueError(f"highest: window must be >= 1, got {window}")
     return series.rolling(window=window).max()
 
 
-def lowest(series: pd.Series, *, window: int) -> pd.Series:
+def lowest(series: Panel, *, window: int) -> Panel:
     """Rolling minimum."""
     if window < 1:
         raise ValueError(f"lowest: window must be >= 1, got {window}")
     return series.rolling(window=window).min()
 
 
-def hhv(high: pd.Series, *, window: int) -> pd.Series:
+def hhv(high: Panel, *, window: int) -> Panel:
     """Highest High Value (alias of :func:`highest` for a high-price series)."""
     return highest(high, window=window)
 
 
-def llv(low: pd.Series, *, window: int) -> pd.Series:
+def llv(low: Panel, *, window: int) -> Panel:
     """Lowest Low Value (alias of :func:`lowest` for a low-price series)."""
     return lowest(low, window=window)
 
 
-def boll(
-    close: pd.Series, *, window: int = 20, num_std: float = 2.0
-) -> tuple[pd.Series, pd.Series, pd.Series]:
+def boll(close: Panel, *, window: int = 20, num_std: float = 2.0) -> tuple[Panel, Panel, Panel]:
     """Bollinger Bands. Returns (upper, mid, lower)."""
     mid = ma(close, window=window)
     std = close.rolling(window=window).std()
@@ -44,8 +42,8 @@ def boll(
 
 
 def boll_width(
-    close: pd.Series, *, window: int = 20, num_std: float = 2.0, relative: bool = False
-) -> pd.Series:
+    close: Panel, *, window: int = 20, num_std: float = 2.0, relative: bool = False
+) -> Panel:
     """Bollinger Band width. relative=True gives (upper-lower)/mid."""
     upper, mid, lower = boll(close, window=window, num_std=num_std)
     width = upper - lower
@@ -54,7 +52,7 @@ def boll_width(
     return width
 
 
-def percentile_rank(close: pd.Series, *, window: int = 20) -> pd.Series:
+def percentile_rank(close: Panel, *, window: int = 20) -> Panel:
     """Percentile rank of the latest value within its trailing window, in
     [0, 100]."""
 
@@ -69,19 +67,19 @@ def percentile_rank(close: pd.Series, *, window: int = 20) -> pd.Series:
     return close.rolling(window, min_periods=1).apply(_pr, raw=True)
 
 
-def distance_to_high(close: pd.Series, *, window: int = 20) -> pd.Series:
+def distance_to_high(close: Panel, *, window: int = 20) -> Panel:
     """(rolling_high - close) / rolling_high."""
     rolling_high = close.rolling(window, min_periods=1).max()
     return (rolling_high - close) / rolling_high.replace(0, np.nan)
 
 
-def distance_to_low(close: pd.Series, *, window: int = 20) -> pd.Series:
+def distance_to_low(close: Panel, *, window: int = 20) -> Panel:
     """(close - rolling_low) / rolling_low."""
     rolling_low = close.rolling(window, min_periods=1).min()
     return (close - rolling_low) / rolling_low.replace(0, np.nan)
 
 
-def breakout_strength(close: pd.Series, *, window: int = 20) -> pd.Series:
+def breakout_strength(close: Panel, *, window: int = 20) -> Panel:
     """close / highest(close.shift(1), window - 1)."""
     if window < 2:
         raise ValueError(f"breakout_strength: window must be >= 2, got {window}")

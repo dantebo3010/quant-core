@@ -8,54 +8,57 @@ primary series argument, per docs/api-design.md.
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 
-from quant_core._validate import require_series
+from quant_core._panel import full_like, wrap_like
+from quant_core._typing import Panel
+from quant_core._validate import require_series_or_dataframe
 
 
-def ma(series: pd.Series, *, window: int) -> pd.Series:
+def ma(series: Panel, *, window: int) -> Panel:
     """Simple moving average.
 
     Parameters
     ----------
-    series : pd.Series
+    series : pd.Series | pd.DataFrame
+        A single price series, or a wide (date x symbol) panel of them --
+        computed independently per column.
     window : int
         Rolling window size, >= 1.
 
     Returns
     -------
-    pd.Series
-        Same index as ``series``. First ``window - 1`` values are NaN.
+    pd.Series | pd.DataFrame
+        Same shape as ``series``. First ``window - 1`` values are NaN.
     """
-    require_series(series)
+    require_series_or_dataframe(series)
     if window < 1:
         raise ValueError(f"ma: window must be >= 1, got {window}")
     return series.rolling(window=window).mean()
 
 
-def sma(series: pd.Series, *, window: int) -> pd.Series:
+def sma(series: Panel, *, window: int) -> Panel:
     """Alias for :func:`ma`."""
     return ma(series, window=window)
 
 
-def ema(series: pd.Series, *, span: int) -> pd.Series:
+def ema(series: Panel, *, span: int) -> Panel:
     """Exponential moving average (``adjust=False``, i.e. the recursive form).
 
     Parameters
     ----------
-    series : pd.Series
+    series : pd.Series | pd.DataFrame
     span : int
         EMA span, >= 1. alpha = 2 / (span + 1).
     """
-    require_series(series)
+    require_series_or_dataframe(series)
     if span < 1:
         raise ValueError(f"ema: span must be >= 1, got {span}")
     return series.ewm(span=span, adjust=False).mean()
 
 
-def wma(series: pd.Series, *, window: int) -> pd.Series:
+def wma(series: Panel, *, window: int) -> Panel:
     """Linearly weighted moving average (most recent value weighted highest)."""
-    require_series(series)
+    require_series_or_dataframe(series)
     if window < 1:
         raise ValueError(f"wma: window must be >= 1, got {window}")
     clean = series.replace([np.inf, -np.inf], np.nan)
@@ -65,31 +68,39 @@ def wma(series: pd.Series, *, window: int) -> pd.Series:
     )
 
 
-def kama(close: pd.Series, *, window: int = 20) -> pd.Series:
+def kama(close: Panel, *, window: int = 20) -> Panel:
     """Kaufman's Adaptive Moving Average.
 
     Parameters
     ----------
-    close : pd.Series
+    close : pd.Series | pd.DataFrame
     window : int
         Efficiency-ratio lookback window, default 20.
     """
-    require_series(close, "close")
+    require_series_or_dataframe(close, "close")
     c = close.to_numpy(dtype=float)
-    n = len(c)
+    n = c.shape[0]
     if n < window:
-        return pd.Series(np.nan, index=close.index)
+        return full_like(close, np.nan)
+    # c[:1] is the row-0 slice: shape (1,) for a Series, (1, n_symbols) for a
+    # panel -- either way the shape np.diff's `prepend` needs to match c on
+    # every axis but 0.
+    prepend = c[:1]
     change = np.abs(c[window:] - c[: n - window])
-    abs_diff = np.abs(np.diff(c, prepend=c[0]))
-    volatility = np.cumsum(abs_diff)
+    abs_diff = np.abs(np.diff(c, axis=0, prepend=prepend))
+    volatility = np.cumsum(abs_diff, axis=0)
     vol_diff = volatility[window:] - volatility[: n - window]
     er = change / (vol_diff + 1e-12)
     fast_sc = 2.0 / 3.0
     slow_sc = 2.0 / 31.0
     smoothing = er * (fast_sc - slow_sc) + slow_sc
     smoothing_sq = smoothing * smoothing
-    kama_arr = np.full(n, np.nan)
+    kama_arr = np.full_like(c, np.nan, dtype=float)
     kama_arr[window - 1] = c[window - 1]
+    # Recursion is row-by-row but, for a panel, each column's recursion is
+    # independent of the others -- the loop below updates every column of
+    # row i from row i-1 in one vectorized step, not one Python call per
+    # symbol.
     for i in range(window, n):
         kama_arr[i] = kama_arr[i - 1] + smoothing_sq[i - window] * (c[i] - kama_arr[i - 1])
-    return pd.Series(kama_arr, index=close.index)
+    return wrap_like(kama_arr, close)

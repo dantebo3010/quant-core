@@ -113,3 +113,72 @@ def ohlc_factory():
     valid high >= max(open, close) >= min(open, close) >= low relationship.
     """
     return _make_ohlc
+
+
+def _make_panel_ohlc(n_dates: int, n_symbols: int, *, seed: int = 0) -> dict[str, pd.DataFrame]:
+    """Deterministic multi-symbol OHLCV panel: ``n_symbols`` independent
+    :func:`_make_ohlc` single-symbol frames (each internally valid,
+    high >= max(open, close) >= min(open, close) >= low), concatenated into
+    one wide (date x symbol) panel per field, all five fields sharing the
+    same DatetimeIndex and symbol columns."""
+    symbols = [f"S{i:03d}" for i in range(n_symbols)]
+    frames = [_make_ohlc(n_dates, seed=seed + i) for i in range(n_symbols)]
+    return {
+        field: pd.concat([frame[field] for frame in frames], axis=1, keys=symbols)
+        for field in ("open", "high", "low", "close", "volume")
+    }
+
+
+@pytest.fixture
+def panel_ohlc_factory():
+    """Returns a callable building a deterministic multi-symbol OHLCV panel:
+    ``make(n_dates, n_symbols, *, seed) -> {"open": DataFrame, "high": ...,
+    "low": ..., "close": ..., "volume": ...}``, each date x symbol, every
+    symbol internally OHLC-valid (see :func:`_make_ohlc`).
+    """
+    return _make_panel_ohlc
+
+
+def _make_quarterly_panel(
+    n_years: int, n_symbols: int, *, seed: int = 0
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Deterministic synthetic China-A-share-style quarterly report panel.
+
+    Report dates are the standard quarter-end months (Mar/Jun/Sep/Dec) for
+    ``n_years`` consecutive years. ``discrete`` is each quarter's own
+    (independently random, positive) contribution; ``cumulative`` is the
+    within-fiscal-year running sum of ``discrete`` reset every Q1 -- the
+    China A-share cumulative-reporting convention
+    (docs/migration/factor-core-plan.md batch F4) -- so
+    ``cumulative_to_quarterly(cumulative, is_period_start=is_q1)`` should
+    recover ``discrete`` exactly. ``is_q1`` is True at every March row.
+    """
+    rng = np.random.default_rng(seed)
+    month_days = {3: 31, 6: 30, 9: 30, 12: 31}
+    dates = pd.DatetimeIndex(
+        sorted(
+            pd.Timestamp(year=2015 + y, month=m, day=d)
+            for y in range(n_years)
+            for m, d in month_days.items()
+        )
+    )
+    symbols = [f"S{i:03d}" for i in range(n_symbols)]
+    discrete = pd.DataFrame(
+        rng.uniform(1.0, 10.0, size=(len(dates), n_symbols)), index=dates, columns=symbols
+    )
+    cumulative = discrete.groupby(dates.year).cumsum()
+    is_q1 = pd.DataFrame(
+        np.broadcast_to((dates.month == 3)[:, None], discrete.shape).copy(),
+        index=dates,
+        columns=symbols,
+    )
+    return discrete, cumulative, is_q1
+
+
+@pytest.fixture
+def quarterly_panel_factory():
+    """Returns a callable building a deterministic quarterly report panel:
+    ``make(n_years, n_symbols, *, seed) -> (discrete, cumulative, is_q1)``,
+    each date x symbol -- see :func:`_make_quarterly_panel`.
+    """
+    return _make_quarterly_panel

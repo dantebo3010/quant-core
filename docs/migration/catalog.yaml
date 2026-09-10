@@ -2713,3 +2713,315 @@
     (matching the treatment already given to evaluation.benchmark.alpha_beta). The source's _MIN_OBS_FOR_REGRESSION=20
     threshold and all-zero-on-failure fallback are not reproduced (docs/versioning.md section 7) -- an underdetermined
     regression raises here instead.
+- api: quant_core.factors.construction.momentum
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/momentum.py::momentum
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.momentum
+  consumers: []
+  status: migrated
+  note: Matches quant_lab.momentum.momentum (close.pct_change(window)) at skip=0. Adds an optional skip parameter
+    (the academic "12-1" convention) with no source counterpart, verified by hand-computed samples only. Deliberate
+    divergence from pct_change -- a zero price window bars ago produces NaN here, not pct_change's inf -- never fires
+    on real price data.
+- api: quant_core.factors.construction.reversal
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/momentum.py::reversal
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.reversal
+  consumers: []
+  status: migrated
+  note: '-momentum(close, window=window). Matches quant_lab.momentum.reversal.'
+- api: quant_core.factors.construction.realized_volatility
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/volatility.py::volatility
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.realized_volatility
+  consumers: []
+  status: migrated
+  note: Takes already-computed returns rather than deriving them from close internally (unlike the source); matches
+    quant_lab.volatility.volatility(close, n) when called with close.pct_change() and ddof=1, periods_per_year=None
+    (the source hardcodes pandas' default ddof and never annualizes this factor).
+- api: quant_core.factors.construction.amihud_illiquidity
+  batch: B25
+  source:
+  - analysis_v2/analysis_v2/factors/quant_lab/volatility.py::amihud_illiquidity
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_construction_vs_analysis_v2.py
+  golden:
+  - factors.amihud_illiquidity
+  consumers: []
+  status: migrated
+  note: Amihud (2002) illiquidity, rolling mean of |return| / dollar turnover x 1e9 -- the 1e9 scale matches the
+    source's convenient-range choice for a CNY-denominated amount. Takes already-computed returns rather than
+    deriving them from close internally.
+- api: quant_core.factors.construction.value_ratio
+  batch: B25
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - factors.value_ratio
+  consumers: []
+  status: migrated
+  note: No source counterpart -- a plain ratio with an explicit zero-denominator policy (nan/zero/raise), the shared
+    shape for value factors like earnings yield or book-to-market. Verified by hand-computed samples covering all
+    three policies.
+- api: quant_core.factors.combine.combine_factors
+  batch: B25
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - factors.combine_factors
+  consumers: []
+  status: migrated
+  note: No source counterpart -- a pure weighted-sum primitive (docs/domains/03-factors.md's combine_factors
+    candidate). Does not select weights from historical performance. Verified by hand-computed samples.
+- api: quant_core.indicators.ts_ops.dma
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::DMA
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.dma_scalar
+  - indicators.dma_array
+  consumers: []
+  status: migrated
+  note: Dynamic/time-varying-alpha EMA. Scalar alpha delegates to series.ewm(); Panel alpha runs the row-by-row
+    recursion vectorized over (n_rows, n_symbols) arrays, checked element-for-element against the source before
+    adopting (same discipline as kama/sar, B24). Unlike the source, a Panel alpha must match series's shape exactly
+    (require_aligned) -- the source indexed a same-length-assumed array with no shape check, silently misaligning
+    or index-erroring on a mismatch instead of raising.
+- api: quant_core.indicators.ts_ops.ts_zscore
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_zscore
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_zscore
+  consumers: []
+  status: migrated
+  note: Rolling z-score with a +1e-10 denominator floor (the source's own choice, kept as-is -- same pattern as
+    factors.transforms.ts_ir). Loose warm-up (min_periods=1).
+- api: quant_core.indicators.ts_ops.ts_argmax
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_argmax
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_argmax
+  consumers: []
+  status: migrated
+  note: Position of the trailing window's maximum, counting from the start of the window -- matches the source
+    exactly, which is not the more common WorldQuant "days since max" ts_argmax convention.
+- api: quant_core.indicators.ts_ops.ts_argmin
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_argmin
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_argmin
+  consumers: []
+  status: migrated
+  note: See ts_argmax's note -- same indexing convention.
+- api: quant_core.indicators.ts_ops.ts_corr
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_corr
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_corr
+  consumers: []
+  status: migrated
+  note: Rolling Pearson correlation between two series; pandas' own DataFrame.rolling().corr(other) is already
+    column-independent for a panel. Loose warm-up (min_periods=1).
+- api: quant_core.indicators.ts_ops.ts_cov
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_cov
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/indicators/test_ts_ops_vs_analysis_v2.py
+  golden:
+  - indicators.ts_cov
+  consumers: []
+  status: migrated
+  note: Rolling covariance between two series. Loose warm-up (min_periods=1).
+- api: quant_core.factors.transforms.decay_linear
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::decay_linear
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_transforms_f3_vs_analysis_v2.py
+  golden:
+  - factors.decay_linear
+  consumers: []
+  status: migrated
+  note: Linearly weighted trailing average (WorldQuant "decay_linear"), weights [1..n] within each window. The
+    source has an optional numba-accelerated path; this port always uses the pandas rolling-apply path, which the
+    source itself falls back to when numba is unavailable, so the two agree numerically.
+- api: quant_core.factors.transforms.ts_product
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_product
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_transforms_f3_vs_analysis_v2.py
+  golden:
+  - factors.ts_product
+  consumers: []
+  status: migrated
+  note: Rolling product, loose warm-up (min_periods=1).
+- api: quant_core.factors.transforms.ts_av_diff
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/functions.py::ts_av_diff
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_transforms_f3_vs_analysis_v2.py
+  golden:
+  - factors.ts_av_diff
+  consumers: []
+  status: migrated
+  note: 'series - ts_mean(series, window). Loose warm-up (min_periods=1).'
+- api: quant_core.factors.transforms.quantile
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py::quantile
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.quantile_no_window
+  - factors.quantile_rolling
+  consumers: []
+  status: migrated
+  note: Two modes -- window=None (default) is a single per-column threshold over the whole series, broadcast down
+    every row; an int window is a rolling quantile instead (min_periods=1). Matches the source in both modes.
+- api: quant_core.factors.combine.vec_avg
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py::vec_avg
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.vec_avg
+  consumers: []
+  status: migrated
+  note: Elementwise mean across N aligned Series/DataFrames, ignoring NaN unless every argument is NaN. Reimplemented
+    from the source's pd.concat(args, axis=1).mean(axis=1), which is only correct when every argument is a plain
+    Series -- for two or more DataFrame arguments it flattens their columns together instead of reducing
+    position-wise (the same hazard fixed for true_range et al. in B24). Uses a genuine N-ary stack-and-reduce
+    instead (quant_core.factors.combine._stack), verified to match the source's formula exactly for the Series case
+    it was written for.
+- api: quant_core.factors.combine.vec_sum
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py::vec_sum
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.vec_sum
+  consumers: []
+  status: migrated
+  note: See vec_avg's note. A position where every argument is NaN sums to 0.0, not NaN (matches pandas' own
+    skipna-sum treatment of an all-missing row, verified empirically to match np.nansum's identical convention).
+- api: quant_core.factors.combine.vec_min
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py::vec_min
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.vec_min
+  consumers: []
+  status: migrated
+  note: See vec_avg's note.
+- api: quant_core.factors.combine.vec_max
+  batch: B26
+  source:
+  - analysis_v2/analysis_v2/factors/expression/phase2_ops.py::vec_max
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_phase2_vs_analysis_v2.py
+  golden:
+  - factors.vec_max
+  consumers: []
+  status: migrated
+  note: See vec_avg's note.
+- api: quant_core.factors.fundamental.cumulative_to_quarterly
+  batch: B27
+  source:
+  - analysis_v2/analysis_v2/core/utils.py::calc_ttm
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_fundamental_vs_analysis_v2.py
+  golden:
+  - factors.cumulative_to_quarterly
+  consumers: []
+  status: migrated
+  note: Extracted from calc_ttm's internal de-cumulation step (diff, reset to the raw value at the start of each
+    cumulative cycle). The source infers "start of cycle" from the report date's calendar month (== 3, i.e. Q1);
+    this function takes an explicit is_period_start mask instead so the arithmetic does not carry a hardcoded
+    fiscal-calendar assumption (docs/migration/factor-core-plan.md section 3.3 -- field/calendar semantics are
+    Tier 2, the diff-with-reset arithmetic itself is Tier 1). Differential-tested via the composition
+    trailing_twelve_months(cumulative_to_quarterly(x, is_period_start=is_q1)) against calc_ttm(x) directly, since
+    the source does not expose the de-cumulation step on its own.
+- api: quant_core.factors.fundamental.trailing_twelve_months
+  batch: B27
+  source:
+  - analysis_v2/analysis_v2/core/utils.py::calc_ttm
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_fundamental_vs_analysis_v2.py
+  golden:
+  - factors.trailing_twelve_months
+  consumers: []
+  status: migrated
+  note: The second half of calc_ttm -- a strict rolling 4-period sum of already-discrete quarterly values (see
+    cumulative_to_quarterly). Not parameterized -- a partial-window sum is not a trailing-twelve-months figure, and
+    the window is 4 by definition, not a choice.
+- api: quant_core.factors.fundamental.year_over_year
+  batch: B27
+  source:
+  - analysis_v2/analysis_v2/factors/financials/_utils.py::_calc_yoy_growth
+  oracle: analysis_v2
+  oracle_tests:
+  - tests/differential/factors/test_fundamental_vs_analysis_v2.py
+  golden:
+  - factors.year_over_year
+  consumers: []
+  status: migrated
+  note: '(values - values.shift(periods_per_year)) / abs(values.shift(periods_per_year)), delegating the division
+    to factors.construction.value_ratio (reusing its zero_denominator policy rather than introducing a second
+    zero-handling convention). periods_per_year has no default -- the source hardcoded shift(4) (quarterly) without
+    saying so. One documented divergence: exact-zero denominator comparison, not the source''s abs(x) <= 1e-12
+    near-zero threshold (safe_divide) -- real financial data essentially never lands in that gap.'

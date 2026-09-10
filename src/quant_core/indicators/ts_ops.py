@@ -21,10 +21,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from quant_core._validate import require_series
+from quant_core._panel import full_like, row_positions_like, wrap_like
+from quant_core._typing import Panel
+from quant_core._validate import require_aligned, require_series_or_dataframe
 
 
-def ref(series: pd.Series, *, periods: int) -> pd.Series:
+def ref(series: Panel, *, periods: int) -> Panel:
     """Lag: value from ``periods`` bars ago. Alias of ``series.shift(periods)``.
 
     ``periods`` must be >= 0 (REF looks backward only; use a plain
@@ -36,34 +38,34 @@ def ref(series: pd.Series, *, periods: int) -> pd.Series:
     return series.shift(periods)
 
 
-def ts_diff(series: pd.Series, *, periods: int = 1) -> pd.Series:
+def ts_diff(series: Panel, *, periods: int = 1) -> Panel:
     """Difference from ``periods`` bars ago: ``series - series.shift(periods)``."""
-    require_series(series, "series")
+    require_series_or_dataframe(series, "series")
     if periods < 0:
         raise ValueError(f"ts_diff: periods must be >= 0, got {periods}")
     return series.diff(periods)
 
 
-def ts_sum(series: pd.Series, *, window: int, min_periods: int | None = None) -> pd.Series:
+def ts_sum(series: Panel, *, window: int, min_periods: int | None = None) -> Panel:
     """Rolling sum. ``min_periods`` defaults to ``window`` (strict, matches
     ts_sum in the source -- see module warm-up note)."""
     return series.rolling(window=window, min_periods=min_periods).sum()
 
 
-def ts_std(series: pd.Series, *, window: int, ddof: int = 1, min_periods: int | None = None) -> pd.Series:
+def ts_std(series: Panel, *, window: int, ddof: int = 1, min_periods: int | None = None) -> Panel:
     """Rolling standard deviation. ``min_periods`` defaults to ``window``
     (strict, matches the source)."""
     return series.rolling(window=window, min_periods=min_periods).std(ddof=ddof)
 
 
-def ts_slope(series: pd.Series, *, window: int) -> pd.Series:
+def ts_slope(series: Panel, *, window: int) -> Panel:
     """Rolling OLS slope of ``series`` against a 0..window-1 time index.
 
     Strict warm-up (pandas default min_periods=window) -- matches the
     source's SLOPE, the one function in this family the source itself
     already used strict warm-up for.
     """
-    require_series(series, "series")
+    require_series_or_dataframe(series, "series")
 
     def _slope(x: np.ndarray) -> float:
         if len(x) < 2 or np.isnan(x).any():
@@ -73,7 +75,7 @@ def ts_slope(series: pd.Series, *, window: int) -> pd.Series:
     return series.rolling(window=window).apply(_slope, raw=True)
 
 
-def ts_rank(series: pd.Series, *, window: int) -> pd.Series:
+def ts_rank(series: Panel, *, window: int) -> Panel:
     """Rolling percentile rank of the latest value within its trailing
     window, in [0, 1]. Ties are split (averaged between the count of
     strictly-lower and less-than-or-equal values), matching the source.
@@ -81,7 +83,7 @@ def ts_rank(series: pd.Series, *, window: int) -> pd.Series:
     NaN whenever the latest value itself is NaN, or fewer than 2 valid
     observations are in the window.
     """
-    require_series(series, "series")
+    require_series_or_dataframe(series, "series")
 
     def _rank(x: np.ndarray) -> float:
         if len(x) < 2 or np.isnan(x[-1]):
@@ -97,21 +99,20 @@ def ts_rank(series: pd.Series, *, window: int) -> pd.Series:
     return series.rolling(window=window).apply(_rank, raw=True)
 
 
-def ts_count(condition: pd.Series, *, window: int, min_periods: int = 1) -> pd.Series:
+def ts_count(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
     """Rolling count of True values in a boolean series.
 
     ``min_periods`` defaults to 1 (matches the source's COUNT, which
     intentionally uses a loose warm-up unlike ts_sum/ts_std above -- see
-    module warm-up note).
-    """
+    module warm-up note)."""
     return condition.rolling(window=window, min_periods=min_periods).sum()
 
 
-def ts_all(condition: pd.Series, *, window: int, min_periods: int = 1) -> pd.Series:
+def ts_all(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
     """Rolling "were all valid observations True" over a boolean series.
     NaN observations are excluded, not treated as False. All-NaN windows
     are NaN."""
-    require_series(condition, "condition")
+    require_series_or_dataframe(condition, "condition")
 
     def _all(x: np.ndarray) -> float:
         valid = x[~np.isnan(x)]
@@ -122,11 +123,11 @@ def ts_all(condition: pd.Series, *, window: int, min_periods: int = 1) -> pd.Ser
     return condition.rolling(window=window, min_periods=min_periods).apply(_all, raw=True)
 
 
-def ts_any(condition: pd.Series, *, window: int, min_periods: int = 1) -> pd.Series:
+def ts_any(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
     """Rolling "was any valid observation True" over a boolean series.
     NaN observations are excluded, not treated as False. All-NaN windows
     are NaN."""
-    require_series(condition, "condition")
+    require_series_or_dataframe(condition, "condition")
 
     def _any(x: np.ndarray) -> float:
         valid = x[~np.isnan(x)]
@@ -137,7 +138,7 @@ def ts_any(condition: pd.Series, *, window: int, min_periods: int = 1) -> pd.Ser
     return condition.rolling(window=window, min_periods=min_periods).apply(_any, raw=True)
 
 
-def bars_since(condition: pd.Series) -> pd.Series:
+def bars_since(condition: Panel) -> Panel:
     """Number of bars since ``condition`` was last True (0 if True right
     now). NaN in ``condition`` is treated as False (not "unknown" --
     the source's fillna(False) semantics, chosen because float NaN is
@@ -149,41 +150,136 @@ def bars_since(condition: pd.Series) -> pd.Series:
     NaN -- matches the source exactly so downstream comparisons against
     a fixed threshold behave the same way.
     """
-    require_series(condition, "condition")
+    require_series_or_dataframe(condition, "condition")
     cond_bool = condition.fillna(False).astype(bool)
-    idx = np.arange(len(condition))
-    true_idx = np.where(cond_bool.to_numpy(), idx, -1)
-    last_true = np.maximum.accumulate(true_idx)
-    result = np.where(last_true >= 0, idx - last_true, len(condition))
-    return pd.Series(result, index=condition.index)
+    idx = row_positions_like(condition).astype(float)
+    true_idx = idx.where(cond_bool, other=np.nan)
+    last_true = true_idx.ffill()
+    return (idx - last_true).where(last_true.notna(), other=float(len(condition)))
 
 
-def bars_since_count(condition: pd.Series) -> pd.Series:
+def bars_since_count(condition: Panel) -> Panel:
     """Length of the current consecutive run of True values in
     ``condition`` (0 if the current bar is False or NaN; NaN resets the
     run rather than continuing it)."""
-    require_series(condition, "condition")
-    result = np.zeros(len(condition), dtype=int)
-    count = 0
-    values = condition.to_numpy()
-    for i in range(len(values)):
-        v = values[i]
-        if pd.isna(v):
-            count = 0
-        elif v:
-            count += 1
-        else:
-            count = 0
-        result[i] = count
-    return pd.Series(result, index=condition.index)
+    require_series_or_dataframe(condition, "condition")
+    # Standard "reset-then-cumsum" run-length trick: cumsum counts Trues
+    # seen so far; at each False bar the cumsum-at-that-bar is forward
+    # filled as the running "baseline" to subtract back off, so the
+    # difference is exactly the length of the run since the last False.
+    truth = condition.fillna(False).astype(bool)
+    cumsum = truth.cumsum()
+    baseline = cumsum.where(~truth, other=np.nan).ffill().fillna(0)
+    return cumsum - baseline
 
 
-def cross(x: pd.Series, y: pd.Series) -> pd.Series:
+def dma(series: Panel, *, alpha: float | Panel) -> Panel:
+    """Dynamic Moving Average: an EMA whose smoothing factor can vary bar
+    by bar. ``result[0] = series[0]``; thereafter
+    ``result[i] = alpha[i] * series[i] + (1 - alpha[i]) * result[i - 1]``.
+
+    Parameters
+    ----------
+    series : pd.Series | pd.DataFrame
+    alpha : float | pd.Series | pd.DataFrame
+        A constant in ``(0, 1]`` (delegates to ``series.ewm(alpha=alpha,
+        adjust=False).mean()``, matching the source's fast path exactly),
+        or a Panel the same shape as ``series`` giving a per-bar smoothing
+        factor. NaN entries in a Panel ``alpha`` are treated as 1.0 (full
+        weight on the current bar), matching the source. Unlike the
+        source, a Panel ``alpha`` must match ``series``'s shape exactly
+        (checked via :func:`quant_core._validate.require_aligned`) -- the
+        source indexed a same-length-assumed array with no shape check at
+        all, which silently misaligns or index-errors on a mismatch
+        instead of raising a clear error.
+
+    Returns
+    -------
+    pd.Series | pd.DataFrame
+        Same shape as ``series``. Empty input returns empty output.
+    """
+    require_series_or_dataframe(series, "series")
+    if isinstance(alpha, (int, float)):
+        if not (0 < alpha <= 1):
+            raise ValueError(f"dma: alpha must be in (0, 1], got {alpha}")
+        return series.ewm(alpha=alpha, adjust=False).mean()
+
+    require_aligned(series, alpha, names=("series", "alpha"))
+    if len(series) == 0:
+        return full_like(series, np.nan)
+
+    is_frame = isinstance(series, pd.DataFrame)
+    c = series.to_numpy(dtype=float)
+    a = alpha.to_numpy(dtype=float)
+    a = np.where(np.isnan(a), 1.0, a)
+    if not is_frame:
+        c = c[:, None]
+        a = a[:, None]
+
+    result = np.zeros_like(c)
+    result[0] = c[0]
+    for i in range(1, c.shape[0]):
+        result[i] = a[i] * c[i] + (1 - a[i]) * result[i - 1]
+
+    value = result if is_frame else result[:, 0]
+    return wrap_like(value, series)
+
+
+def ts_zscore(series: Panel, *, window: int) -> Panel:
+    """Rolling z-score: ``(series - rolling_mean) / (rolling_std + 1e-10)``.
+
+    Loose warm-up (``min_periods=1``, matching the source -- see module
+    warm-up note). The ``+1e-10`` denominator floor (rather than NaN-on-
+    zero-variance) is the source's own choice, kept as-is (same pattern as
+    :func:`quant_core.factors.transforms.ts_ir`).
+    """
+    require_series_or_dataframe(series, "series")
+    m = series.rolling(window, min_periods=1).mean()
+    s = series.rolling(window, min_periods=1).std()
+    return (series - m) / (s + 1e-10)
+
+
+def ts_argmax(series: Panel, *, window: int) -> Panel:
+    """Position of the trailing window's maximum, counting from the start
+    of the window (0 = oldest bar in the window, ``window - 1`` = the
+    current bar) -- not "bars since the max", the more common WorldQuant
+    ``ts_argmax`` convention. Matches the source exactly; loose warm-up
+    (``min_periods=1``).
+    """
+    require_series_or_dataframe(series, "series")
+    return series.rolling(window, min_periods=1).apply(lambda x: float(np.argmax(x)), raw=True)
+
+
+def ts_argmin(series: Panel, *, window: int) -> Panel:
+    """Position of the trailing window's minimum, counting from the start
+    of the window. See :func:`ts_argmax` for the indexing convention."""
+    require_series_or_dataframe(series, "series")
+    return series.rolling(window, min_periods=1).apply(lambda x: float(np.argmin(x)), raw=True)
+
+
+def ts_corr(x: Panel, y: Panel, *, window: int) -> Panel:
+    """Rolling Pearson correlation between two series (or, for a panel,
+    between same-named columns of two panels -- pandas' own
+    ``DataFrame.rolling().corr(other)`` is already column-independent).
+    Loose warm-up (``min_periods=1``)."""
+    require_aligned(x, y, names=("x", "y"))
+    return x.rolling(window, min_periods=1).corr(y)
+
+
+def ts_cov(x: Panel, y: Panel, *, window: int) -> Panel:
+    """Rolling covariance between two series (or same-named panel
+    columns). Loose warm-up (``min_periods=1``)."""
+    require_aligned(x, y, names=("x", "y"))
+    return x.rolling(window, min_periods=1).cov(y)
+
+
+def cross(x: Panel, y: Panel) -> Panel:
     """True where ``x`` crosses above ``y`` on this bar (was <= on the
     previous bar, is > now). False (not NaN) wherever either series'
     previous value is NaN, since "crossed" cannot be true without a
     defined prior state.
     """
+    require_aligned(x, y, names=("x", "y"))
     x_prev = x.shift(1)
     y_prev = y.shift(1)
     return ((x > y) & (x_prev <= y_prev)).where(x_prev.notna() & y_prev.notna(), other=False)

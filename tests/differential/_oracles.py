@@ -18,7 +18,9 @@ def require(module_name: str, extra_hint: str = "oracle"):
     try:
         return importlib.import_module(module_name)
     except ImportError:
-        pytest.skip(f"{module_name} not installed; install the '{extra_hint}' extra to run this test")
+        pytest.skip(
+            f"{module_name} not installed; install the '{extra_hint}' extra to run this test"
+        )
 
 
 def require_analysis_v2():
@@ -165,3 +167,28 @@ def require_analysis_v2_dotted(dotted_path: str):
         return importlib.import_module(dotted_path)
     except ImportError as exc:
         pytest.skip(f"oracle module {dotted_path} has unmet dependencies: {exc}")
+
+
+def require_analysis_v2_mock_data_source():
+    """Instantiate analysis_v2's ``MockDataSource`` and install it as the
+    active data source on its ``DataSourceContext``, for end-to-end tests
+    that drive a *real* ``FactorBase`` subclass through its actual
+    ``compute()``/``compute_batch()`` path (see
+    tests/differential/end_to_end/) rather than comparing against
+    analysis_v2's underlying pure-function modules directly.
+
+    ``MockDataSource`` is deterministic per symbol (same symbol -> same
+    generated OHLCV every call, verified empirically: fetching a larger
+    ``count`` and taking the tail reproduces a smaller fetch's values
+    exactly), so tests using this need no other fixture for reproducibility.
+
+    Returns the ``MockDataSource`` instance itself, so a test can also call
+    ``ds.get_stock_daily(...)`` directly to build the same underlying panel
+    a factor's ``compute()`` used, and feed it to the quant_core function
+    under test.
+    """
+    ctx_mod = require_analysis_v2_dotted("analysis_v2.data.context")
+    mock_mod = require_analysis_v2_dotted("analysis_v2.data.mock_adapter")
+    ds = mock_mod.MockDataSource()
+    ctx_mod.DataSourceContext.set_data_source(ds)
+    return ds

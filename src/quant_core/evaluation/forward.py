@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
-from quant_core._validate import require_dataframe, require_series
+from quant_core._validate import (
+    require_finite,
+    require_non_empty,
+    require_positive,
+    require_positive_integer,
+)
 
 
 def forward_returns(
@@ -23,14 +29,20 @@ def forward_returns(
     """
     if not isinstance(prices, (pd.Series, pd.DataFrame)):
         raise TypeError("prices must be a pandas Series or DataFrame")
-    if isinstance(prices, pd.Series):
-        require_series(prices, "prices")
-    else:
-        require_dataframe(prices, "prices")
-    if periods <= 0:
-        raise ValueError("periods must be positive")
-    if entry_shift < 0:
-        raise ValueError("entry_shift must be non-negative")
+    require_non_empty(prices, name="forward_returns: prices")
+    require_positive_integer(periods, name="forward_returns: periods")
+    if isinstance(entry_shift, bool) or not isinstance(
+        entry_shift, (int, float, np.integer, np.floating)
+    ):
+        raise TypeError(
+            f"forward_returns: entry_shift must be an integer, got {type(entry_shift).__name__}"
+        )
+    if not np.isfinite(entry_shift) or float(entry_shift) != int(entry_shift) or entry_shift < 0:
+        raise ValueError(
+            f"forward_returns: entry_shift must be a non-negative integer, got {entry_shift!r}"
+        )
+    require_finite(prices.to_numpy(), name="forward_returns: prices")
+    require_positive(prices.to_numpy(), name="forward_returns: prices")
     entry = prices.shift(-entry_shift)
     exit_ = prices.shift(-(entry_shift + periods))
     return exit_.div(entry) - 1.0

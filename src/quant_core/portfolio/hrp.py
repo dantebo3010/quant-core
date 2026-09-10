@@ -21,6 +21,7 @@ from __future__ import annotations
 import numpy as np
 
 from quant_core._results import OptimizationResult
+from quant_core._validate import require_symmetric_psd
 
 
 def _cluster_order(distance: np.ndarray) -> list[int]:
@@ -93,9 +94,7 @@ def hierarchical_risk_parity_weights(covariance: np.ndarray) -> OptimizationResu
         diagonal entry (needed for the correlation and inverse-variance
         calculations).
     """
-    sigma = np.asarray(covariance, dtype=float)
-    if sigma.ndim != 2 or sigma.shape[0] != sigma.shape[1]:
-        raise ValueError(f"covariance must be a square 2D array, got shape {sigma.shape}")
+    sigma = require_symmetric_psd(covariance, name="hierarchical_risk_parity_weights: covariance")
     n = sigma.shape[0]
     diag = np.diag(sigma)
     if np.any(diag <= 0):

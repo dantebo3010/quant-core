@@ -2006,17 +2006,11 @@
   status: migrated
   note: 'This is what the earlier probability_of_backtest_overfitting catalog entry actually was: analysis_v2''s
     single-series split/bootstrap heuristic, no coded oracle. probability_of_backtest_overfitting itself
-    is now a from-the-paper CSCV reimplementation, not this function. IMPORTANT finding from Batch 31''s
-    differential pass: the returned "probability" field does not appear to measure what its name promises.
-    Because it independently compares a bootstrap of IS to IS''s own realized mean AND a bootstrap of OOS
-    to OOS''s own realized mean (never IS against OOS directly), its null-case expectation is ~0.25 (the
-    product of two ~50% events), not the ~0.5 the name suggests -- and it stays near that same ~0.25 even
-    for an enormous, unambiguous IS-vs-OOS gap (means 0.05 vs -0.9, near-zero distributional overlap,
-    verified empirically). `oos_value_drop`/`oos_value_decay` in the same return dict do correctly track
-    the gap and may be the more trustworthy fields today. See docs/quality.md''s known-open-issues section
-    and docs/numerical-comparison.md. Not fixed here -- changing what "probability" measures is a numerical-semantics
-    change requiring its own major-version-scoped evaluation per docs/versioning.md, not something to
-    fold into an oracle-verification pass.'
+    is now a from-the-paper CSCV reimplementation, not this function. The returned probability is explicitly
+    defined as the fraction of paired bootstrap draws where the IS mean is at least the OOS mean; its
+    indistinguishable-halves baseline is near 0.5 and clear IS-to-OOS degradation approaches 1.0. This
+    remains a heuristic and should not be interpreted as the CSCV PBO statistic. See docs/quality.md and
+    docs/numerical-comparison.md.'
 - api: quant_core.risk.covariance.constant_correlation_shrinkage
   batch: correctness-remediation
   source:
@@ -2448,8 +2442,9 @@
   - market_rules.settlement_date
   consumers: []
   status: migrated
-  note: New code. trade_date must itself be a session in the given calendar (raises otherwise); walking past
-    the end of the calendar also raises. Batch 31 adds a coded differential test against an independent index-lookup reference, matching exactly.
+  note: New code. trade_date must itself be a session in the given calendar (raises otherwise); a settlement
+    beyond the known calendar is returned as None (scalar) or an explicit None slot (array), so end-of-calendar
+    queries remain usable. Batch 31 adds a coded differential test against an independent index-lookup reference.
 - api: quant_core.market_rules.settlement.sellable_quantity
   batch: B18
   source: []
@@ -2527,7 +2522,19 @@
   - investment-platform
   status: migrated
   note: New code. cash_delta = quantity * amount_per_share (negative for a short position, which owes the
-    dividend); does not change the position. Batch 31 adds a coded differential test, matching exactly.
+    dividend); optional withholding_rate applies to positive receipts; dividend cash is not trading realized
+    P&L. Does not change the position.
+- api: quant_core.accounting.ledger.apply_cash_adjustment
+  batch: B32
+  source: []
+  oracle: manual
+  oracle_tests: []
+  golden:
+  - accounting.cash_adjustment
+  consumers: []
+  status: migrated
+  note: New code. Applies an explicit finite cash receipt/payment without classifying it as realized trading
+    P&L; intended for withholding tax, cash-in-lieu, and reconciliation adjustments.
 - api: quant_core.accounting.ledger.apply_split
   batch: B18
   source: []

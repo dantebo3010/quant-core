@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from quant_core._validate import require_finite
+from quant_core._validate import require_positive, require_symmetric_psd
 
 
 def volatility_target_weights(
@@ -38,14 +38,18 @@ def volatility_target_weights(
         volatility to a positive target requires infinite leverage,
         which is not a number this function will silently produce).
     """
-    if target_volatility <= 0:
-        raise ValueError(f"target_volatility must be positive, got {target_volatility}")
-    if max_leverage is not None and max_leverage <= 0:
-        raise ValueError(f"max_leverage must be positive, got {max_leverage}")
+    require_positive(target_volatility, name="volatility_target_weights: target_volatility")
+    if max_leverage is not None:
+        require_positive(max_leverage, name="volatility_target_weights: max_leverage")
     w = np.asarray(weights, dtype=float)
-    sigma = np.asarray(covariance, dtype=float)
+    sigma = require_symmetric_psd(covariance, name="volatility_target_weights: covariance")
+    if w.ndim != 1 or sigma.shape != (w.size, w.size):
+        raise ValueError(
+            f"volatility_target_weights: covariance shape {sigma.shape} does not match weights ({w.size},)"
+        )
+    from quant_core._validate import require_finite
+
     require_finite(w, name="volatility_target_weights: weights")
-    require_finite(sigma, name="volatility_target_weights: covariance")
     current_volatility = float(np.sqrt(max(w @ sigma @ w, 0.0)))
     if current_volatility == 0.0:
         raise ValueError("volatility_target_weights: current portfolio volatility is exactly zero")

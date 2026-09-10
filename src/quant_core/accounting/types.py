@@ -142,3 +142,7 @@ class LedgerEntry:
 
     cash_delta: float
     realized_pnl: float = field(default=0.0)
+
+    def __post_init__(self) -> None:
+        _require_finite(self.cash_delta, field_name="cash_delta", cls_name="LedgerEntry")
+        _require_finite(self.realized_pnl, field_name="realized_pnl", cls_name="LedgerEntry")

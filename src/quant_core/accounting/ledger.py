@@ -88,16 +88,36 @@ def apply_fill(account: AccountState, fill: Fill, fee: float) -> tuple[AccountSt
     return new_account, LedgerEntry(cash_delta=cash_delta, realized_pnl=pnl)
 
 
-def apply_dividend(account: AccountState, dividend: Dividend) -> tuple[AccountState, LedgerEntry]:
+def apply_cash_adjustment(account: AccountState, amount: float) -> tuple[AccountState, LedgerEntry]:
+    """Apply an explicit non-trade cash adjustment.
+
+    Positive ``amount`` is a receipt and negative ``amount`` is a payment.
+    The adjustment is intentionally not classified as realized trading P&L.
+    """
+    if not math.isfinite(amount):
+        raise ValueError(f"apply_cash_adjustment: amount must be finite, got {amount!r}")
+    new_account = AccountState(cash=account.cash + amount, positions=account.positions)
+    return new_account, LedgerEntry(cash_delta=amount, realized_pnl=0.0)
+
+
+def apply_dividend(
+    account: AccountState, dividend: Dividend, *, withholding_rate: float = 0.0
+) -> tuple[AccountState, LedgerEntry]:
     """Apply a per-share cash dividend: cash changes by
     ``position.quantity * dividend.amount_per_share`` (negative for a
     short position, which owes the dividend rather than receiving it).
-    Does not change the position itself.
+    Does not change the position itself. ``withholding_rate`` applies only
+    to positive receipts; short positions still pay the full dividend.
+    Dividend cash is not trading realized P&L, so ``realized_pnl`` is zero.
     """
+    if not math.isfinite(withholding_rate) or not 0.0 <= withholding_rate <= 1.0:
+        raise ValueError(
+            f"apply_dividend: withholding_rate must be finite and in [0, 1], got {withholding_rate!r}"
+        )
     position = account.positions.get(dividend.symbol, Position(0.0, 0.0))
-    cash_delta = position.quantity * dividend.amount_per_share
-    new_account = AccountState(cash=account.cash + cash_delta, positions=account.positions)
-    return new_account, LedgerEntry(cash_delta=cash_delta, realized_pnl=cash_delta)
+    gross_cash_delta = position.quantity * dividend.amount_per_share
+    tax = max(gross_cash_delta, 0.0) * withholding_rate
+    return apply_cash_adjustment(account, gross_cash_delta - tax)
 
 
 def apply_split(account: AccountState, split: Split) -> tuple[AccountState, LedgerEntry]:

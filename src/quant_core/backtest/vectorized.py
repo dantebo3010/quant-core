@@ -163,8 +163,9 @@ def rebalance_backtest(
     so it still carries onto the next actual trading day instead of being
     lost).
 
-    Per-period returns come from ``prices.pct_change()``, so ``prices``
-    must be a price panel (not already a returns panel) sharing
+    Per-period returns come from ``prices.pct_change(fill_method=None)`` with no implicit
+    missing-value fill, so ``prices`` must be a finite price panel (not
+    already a returns panel) sharing
     ``target_weights``' columns -- every column of ``target_weights`` must
     exist in ``prices`` (a typo'd or delisted symbol is a caller error to
     surface, not a target to silently drop, which would understate the
@@ -211,9 +212,12 @@ def rebalance_backtest(
             f"rebalance_backtest: target_weights has columns not present in prices: "
             f"{list(unknown_columns)}"
         )
+    require_finite(prices.to_numpy(), name="rebalance_backtest: prices")
     require_finite(target_weights.to_numpy(), name="rebalance_backtest: target_weights")
 
-    returns = prices.pct_change().fillna(0.0)
+    # The first row has no prior observation and is the only expected NaN;
+    # missing prices in later rows are rejected above rather than forward-filled.
+    returns = prices.pct_change(fill_method=None).fillna(0.0)
 
     rebalance_points = target_weights.resample(frequency).last().dropna(how="all")
     # An id per scheduled rebalance (not the weight values themselves) is

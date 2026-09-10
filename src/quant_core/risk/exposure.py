@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from quant_core._validate import require_no_inf, require_positive
+
 
 def historical_var(returns: np.ndarray, *, level: float = 0.95) -> float:
     """Historical (empirical) Value at Risk, as a positive loss magnitude.
@@ -36,10 +38,12 @@ def historical_var(returns: np.ndarray, *, level: float = 0.95) -> float:
     business convention redefines.
     """
     values = np.asarray(returns, dtype=float)
+    require_no_inf(values, name="historical_var: returns")
     values = values[~np.isnan(values)]
     if values.size == 0:
         return float("nan")
-    if not 0.0 < level < 1.0:
+    require_positive(level, name="historical_var: level")
+    if level >= 1.0:
         raise ValueError(f"level must be in (0, 1), got {level}")
     quantile = np.percentile(values, (1.0 - level) * 100.0)
     return float(-quantile)
@@ -54,10 +58,12 @@ def historical_cvar(returns: np.ndarray, *, level: float = 0.95) -> float:
     a default here.
     """
     values = np.asarray(returns, dtype=float)
+    require_no_inf(values, name="historical_cvar: returns")
     values = values[~np.isnan(values)]
     if values.size == 0:
         return float("nan")
-    if not 0.0 < level < 1.0:
+    require_positive(level, name="historical_cvar: level")
+    if level >= 1.0:
         raise ValueError(f"level must be in (0, 1), got {level}")
     threshold = np.percentile(values, (1.0 - level) * 100.0)
     tail = values[values <= threshold]
@@ -75,6 +81,8 @@ def factor_exposure(weights: np.ndarray, exposures: np.ndarray) -> np.ndarray:
     """
     w = np.asarray(weights, dtype=float)
     e = np.asarray(exposures, dtype=float)
+    require_no_inf(w, name="factor_exposure: weights")
+    require_no_inf(e, name="factor_exposure: exposures")
     if e.ndim != 2 or e.shape[0] != w.shape[0]:
         raise ValueError(
             f"exposures must have shape (len(weights), n_factors); got weights "
@@ -114,6 +122,8 @@ def stress_pnl(positions: np.ndarray, shocks: np.ndarray) -> float | np.ndarray:
     """
     p = np.asarray(positions, dtype=float)
     s = np.asarray(shocks, dtype=float)
+    require_no_inf(p, name="stress_pnl: positions")
+    require_no_inf(s, name="stress_pnl: shocks")
     if s.ndim == 1:
         if s.shape != p.shape:
             raise ValueError(f"shocks shape {s.shape} does not match positions {p.shape}")
@@ -139,6 +149,8 @@ def scenario_returns(exposures: np.ndarray, factor_shocks: np.ndarray) -> np.nda
     """
     e = np.asarray(exposures, dtype=float)
     f = np.asarray(factor_shocks, dtype=float)
+    require_no_inf(e, name="scenario_returns: exposures")
+    require_no_inf(f, name="scenario_returns: factor_shocks")
     if e.ndim != 2:
         raise ValueError(f"exposures must be 2D (n_assets, n_factors), got shape {e.shape}")
     if f.ndim == 1:

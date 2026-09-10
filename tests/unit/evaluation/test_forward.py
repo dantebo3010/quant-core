@@ -22,3 +22,9 @@ def test_forward_returns_supports_wide_panels() -> None:
 def test_forward_returns_rejects_invalid_horizon() -> None:
     with pytest.raises(ValueError):
         forward_returns(pd.Series([1.0, 2.0]), periods=0)
+
+
+@pytest.mark.parametrize("periods", [-1, 1.5, float("nan")])
+def test_forward_returns_rejects_non_positive_integer_periods(periods) -> None:
+    with pytest.raises((ValueError, TypeError)):
+        forward_returns(pd.Series([1.0, 2.0, 3.0]), periods=periods)

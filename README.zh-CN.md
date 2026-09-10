@@ -53,6 +53,10 @@ Experiment/Run/Artifact → 外部工具，例如 MLflow
 任务调度和事件总线      → 外部 runtime
 准入、审批和生命周期    → 后续业务项目
 券商和实盘连接          → 外部 adapter/runtime
+
+唯一的薄例外是 `quant_core.runtime`：它只校验消费者传入的准入回执并调用消费者自己的
+Adapter，不读取文件、不调度任务，也不定义 ETF/SAA 的请求和结果协议。详见
+[ADR-0007](docs/decisions/0007-thin-runtime-kernel.md)。
 CLI、API、UI 和报表      → 外部应用
 ```
 

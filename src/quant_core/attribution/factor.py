@@ -19,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 
 from quant_core._results import FactorAttributionResult
+from quant_core._validate import require_finite, require_positive
 
 
 def factor_return_attribution(
@@ -63,6 +64,10 @@ def factor_return_attribution(
     """
     y = np.asarray(portfolio_returns, dtype=float)
     x = np.asarray(factor_returns, dtype=float)
+    require_finite(y, name="factor_return_attribution: portfolio_returns")
+    require_finite(x, name="factor_return_attribution: factor_returns")
+    require_positive(periods_per_year, name="factor_return_attribution: periods_per_year")
+    require_finite(risk_free_rate, name="factor_return_attribution: risk_free_rate")
     if x.ndim == 1:
         x = x.reshape(-1, 1)
     if y.shape[0] != x.shape[0]:

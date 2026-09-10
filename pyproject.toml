@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "quant-core"
 version = "0.1.0.dev0"
-description = "Stateless quantitative computing components -- functions and immutable value objects for time series, factors, signals, evaluation, risk, portfolio, execution, accounting, backtest, and market rules. No I/O, no hidden state, no runtime."
+description = "Stateless quantitative computing components plus a thin consumer-neutral runtime kernel. No I/O, no hidden business state, no business runtime."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -42,14 +42,10 @@ classifiers = [
 # CHANGELOG's B21 entry) do not exist before pandas 2.2 (`to_offset("ME")`
 # raises ValueError on 2.1.x). The upper bound excludes pandas 3, which
 # is where pandas's own multi-release deprecation of Series.pct_change's
-# implicit fill_method='pad' default is expected to actually take effect;
-# quant_core's own pct_change call sites (evaluation.performance
-# .simple_returns, evaluation.benchmark, backtest.vectorized
-# .rebalance_backtest) do not yet pin fill_method explicitly, so letting
-# pandas float across that boundary would be a silent, untested numerical-
-# semantics change on any input with missing prices. See
-# docs/versioning.md and the "known open questions" note in
-# docs/quality.md.
+# implicit fill_method='pad' default is expected to take effect. quant_core's
+# own pct_change call sites explicitly pass fill_method=None, and the vectorized
+# backtest rejects missing prices, so pandas upgrades cannot silently alter
+# return semantics. See docs/versioning.md and docs/quality.md.
 dependencies = ["numpy>=1.26,<2.5", "pandas>=2.2,<3"]
 
 [project.urls]
@@ -76,7 +72,7 @@ docs = [
 ]
 # Everything analysis_v2's own package __init__ chain drags in at import
 # time, purely so tests/differential can load its modules as oracles.
-# quant_core's own runtime code must never import any of these -- enforced
+# quant_core's numerical and runtime-kernel code must never import any of these -- enforced
 # by the "dependency leak probe" step in .github/workflows/ci.yml.
 oracle = [
   "scipy>=1.11",

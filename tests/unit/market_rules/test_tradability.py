@@ -41,6 +41,10 @@ def test_is_buyable_nan_close_is_not_buyable():
     assert list(result) == [False]
 
 
+def test_is_buyable_accepts_explicit_price_keyword():
+    assert list(is_buyable(price=np.array([10.0]), up_limit=np.array([20.0]))) == [True]
+
+
 def test_is_sellable_blocked_at_limit_down():
     result = is_sellable(np.array([5.0, 5.02]), down_limit=np.array([5.0, 5.0]))
     assert list(result) == [False, True]

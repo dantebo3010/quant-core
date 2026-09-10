@@ -1,4 +1,4 @@
-"""quant_core: stateless quantitative computing components.
+"""quant_core: quantitative computing components and a thin runtime kernel.
 
 Importing this package must not pull in optional oracle dependencies
 (scipy, statsmodels, TA-Lib) -- see docs/versioning.md and

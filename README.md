@@ -59,7 +59,7 @@ pip install quant-core  # not yet published -- see "Project status" below
   management.
 - No business rules: no strategy admission, approval, lifecycle, production
   configuration, or account policy.
-- No runtime framework: no event bus, scheduler, worker, run registry, or
+- No business runtime framework: no event bus, scheduler, worker, run registry, or
   deployment service.
 - Explicit computation: time, windows, fees, constraints, and missing-value
   handling are all passed in as parameters.
@@ -118,6 +118,11 @@ Experiment/Run/Artifact tracking        -> external tool, e.g. MLflow
 Task scheduling and event buses         -> external runtime
 Admission, approval, and lifecycle      -> downstream business project
 Broker and live-trading connections     -> external adapter/runtime
+
+The small `quant_core.runtime` package is the one exception: it only performs
+consumer-neutral admission receipt checks and invokes a consumer-owned adapter.
+It does not load files, schedule work, or define ETF/SAA request and result
+schemas. See [ADR-0007](docs/decisions/0007-thin-runtime-kernel.md).
 CLI, API, UI, and reporting             -> external application
 ```
 

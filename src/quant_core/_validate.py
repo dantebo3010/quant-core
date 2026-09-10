@@ -116,6 +116,13 @@ def require_finite(x: object, name: str = "x") -> None:
         raise ValueError(f"{name} must be finite (no NaN/inf), got {x!r}")
 
 
+def require_no_inf(x: object, name: str = "x") -> None:
+    """Reject infinity while allowing NaN for shape-preserving NaN policies."""
+    arr = np.asarray(x, dtype=float)
+    if np.any(np.isinf(arr)):
+        raise ValueError(f"{name} must not contain inf, got {x!r}")
+
+
 def require_positive(x: object, name: str = "x") -> None:
     """Reject non-positive, NaN, or inf values (scalar or array-like).
 
@@ -146,6 +153,30 @@ def require_positive_integer(x: object, name: str = "x") -> None:
     value = float(x)
     if not np.isfinite(value) or value <= 0 or value != int(value):
         raise ValueError(f"{name} must be a positive integer, got {x!r}")
+
+
+def require_non_negative_integer(x: object, name: str = "x") -> None:
+    """Reject anything but a non-negative integral value (0, 1, 2, ...)."""
+    if isinstance(x, bool) or not isinstance(x, (int, float, np.integer, np.floating)):
+        raise TypeError(f"{name} must be an int, got {type(x).__name__}")
+    value = float(x)
+    if not np.isfinite(value) or value < 0 or value != int(value):
+        raise ValueError(f"{name} must be a non-negative integer, got {x!r}")
+
+
+def require_symmetric_psd(x: object, name: str = "covariance") -> np.ndarray:
+    """Validate a finite square symmetric positive-semidefinite matrix."""
+    arr = np.asarray(x, dtype=float)
+    if arr.ndim != 2 or arr.shape[0] != arr.shape[1]:
+        raise ValueError(f"{name} must be a square 2D array, got shape {arr.shape}")
+    require_finite(arr, name=name)
+    if not np.allclose(arr, arr.T, rtol=1e-10, atol=1e-12):
+        raise ValueError(f"{name} must be symmetric")
+    eigenvalues = np.linalg.eigvalsh(arr)
+    scale = max(1.0, float(np.max(np.abs(arr))))
+    if float(np.min(eigenvalues)) < -1e-10 * scale:
+        raise ValueError(f"{name} must be positive semidefinite")
+    return arr
 
 
 def require_non_empty(x: pd.Series | pd.DataFrame, name: str = "x") -> None:

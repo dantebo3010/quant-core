@@ -77,8 +77,8 @@ claimed).
   `ValueError` outright. Caught by adding a real "install the declared
   floor and run the suite" CI job (`constraints/minimum-deps.txt`) instead
   of only ever testing whatever pip resolves as latest. The new `<3` upper
-  bound is deliberate too -- see the "known open numerical-semantics
-  questions" note in [docs/quality.md](docs/quality.md) about
+  bound is deliberate too -- see the resolved numerical-semantics note in
+  [docs/quality.md](docs/quality.md) about
   `Series.pct_change()`'s implicit `fill_method`.
 - Eight boundary-condition bugs across `signals`/`accounting`/`timeseries`/
   `portfolio`/`backtest` found while adding an end-to-end pipeline test (full
@@ -101,26 +101,22 @@ claimed).
   equal-length by construction, so this changes no observed output for any
   currently-valid call; it turns a future length-mismatch bug into an
   immediate `ValueError` instead of a silent truncation.
+- The remaining Batch 23 semantic gaps are now explicit: settlement queries
+  at the known-calendar tail return `None`; dividends support optional
+  withholding and are booked as non-trading cash adjustments with zero
+  `realized_pnl`; `apply_cash_adjustment` covers other external cash flows;
+  tradability APIs use `price` and canonical `buy`/`sell` side names while
+  retaining `long`/`short` aliases.
 
-### Known open numerical-semantics questions
+### Resolved numerical-semantics questions
 
-Not fixed in this round -- tracked so they are not lost, per
-[docs/quality.md](docs/quality.md#已知的开放数值语义问题):
+The following questions were raised during the dependency/semantic audit and
+are now explicitly decided and covered by regression tests:
 
-- `evaluation.performance.simple_returns`, `evaluation.benchmark`, and
-  `backtest.vectorized.rebalance_backtest` all call `Series.pct_change()`
-  without pinning `fill_method`. On a price panel with missing values, their
-  output today depends on pandas' current (soon to change) default rather
-  than on a `quant_core`-chosen convention. Pinning it explicitly is itself a
-  numerical-semantics change and needs its own major-version-scoped
-  evaluation, not a silent fix bundled into infrastructure work.
-- `evaluation.significance.split_bootstrap_overfit_probability`'s
-  `probability` field does not appear to measure what its name promises --
-  found while adding this function's own oracle test (see "Batch 31" below
-  and [docs/numerical-comparison.md](docs/numerical-comparison.md)). Its
-  null-case expectation is ~0.25, not ~0.5, and it stays near that same
-  ~0.25 even for an enormous, unambiguous IS-vs-OOS gap. Not fixed here:
-  redefining what the field measures is its own numerical-semantics change.
+- The previously open `pct_change(fill_method=None)` and split-bootstrap
+  probability questions are now resolved in the current working tree; see
+  the corresponding entries under **Fixed** and
+  [docs/quality.md](docs/quality.md).
 
 ### Batch 30 — release-blocking correctness and input-validation fixes (P0)
 
@@ -264,10 +260,8 @@ uses a genuinely different aggregation method than empyrical's
 matches empyrical's values but not its shape; `close_location_value` is
 not the textbook Chaikin CLV formula (an exact affine reparameterization
 of it, not a different quantity); and
-`split_bootstrap_overfit_probability`'s `probability` field appears
-insensitive to the actual severity of IS-vs-OOS degradation (see "Known
-open numerical-semantics questions" above). Full detail, measured
-magnitudes, and reproduction instructions in
+`split_bootstrap_overfit_probability` now uses the paired IS-vs-OOS definition
+documented above. Full detail, measured magnitudes, and reproduction instructions in
 [docs/numerical-comparison.md](docs/numerical-comparison.md).
 
 ## Governance and infrastructure (this round, no numerical-semantics impact)

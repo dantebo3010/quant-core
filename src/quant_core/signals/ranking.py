@@ -7,6 +7,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from quant_core._validate import require_no_inf
+
 
 def top_k_signal(scores: pd.Series, k: int, *, long: bool = True, ties: str = "first") -> pd.Series:
     """Boolean membership in the top (``long=True``) or bottom
@@ -25,6 +27,11 @@ def top_k_signal(scores: pd.Series, k: int, *, long: bool = True, ties: str = "f
 
     NaN scores are never selected (treated as neither top nor bottom).
     """
+    if isinstance(k, bool) or not isinstance(k, (int, np.integer, float, np.floating)):
+        raise TypeError(f"top_k_signal: k must be an integer, got {type(k).__name__}")
+    if not np.isfinite(k) or float(k) != int(k):
+        raise ValueError(f"top_k_signal: k must be an integer, got {k!r}")
+    require_no_inf(scores.to_numpy(), name="top_k_signal: scores")
     valid = scores.dropna()
     if k <= 0 or valid.empty:
         return pd.Series(False, index=scores.index)

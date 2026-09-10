@@ -121,27 +121,13 @@ different underlying quantity -- but a caller who knows "CLV" only from
 the Chaikin literature would get a different number than expected.
 (`tests/differential/indicators/test_indicators_vs_manual_formula.py`)
 
-### 7. `split_bootstrap_overfit_probability`: the headline finding of this pass
+### 7. `split_bootstrap_overfit_probability`: paired IS/OOS bootstrap
 
-This function's `probability` field appears **not to measure what its name
-promises**. Its definition independently bootstraps IS against IS's own
-realized mean and OOS against OOS's own realized mean -- never IS against
-OOS directly. Each side is individually a ~50% event under a symmetric-ish
-sampling distribution, and the two are statistically independent, so the
-null-case expectation is the **product**, ~0.25 -- not the ~0.5 the name
-suggests. Measured: ~0.248 (std 0.013) over 10 null-case trials.
-
-More significantly: constructing an extreme, unambiguous degradation (IS
-mean 0.05 vs. OOS mean -0.9, tight variance, effectively zero
-distributional overlap) still gives `probability` ≈ 0.259 -- **statistically
-indistinguishable from the null case**. `oos_value_drop`/`oos_value_decay`
-in the same return dict do correctly and sensitively track the actual gap
-(0.90 / ~190 respectively in that extreme case) and may be the more
-trustworthy fields today. Not fixed in this pass -- changing what
-`probability` measures is a numerical-semantics change needing its own
-major-version-scoped evaluation, tracked in
-[docs/quality.md](quality.md#已知的开放数值语义问题) and
-`docs/migration/catalog.yaml`'s entry for this function.
+`probability` is the fraction of paired bootstrap draws for which the
+in-sample mean is at least the out-of-sample mean. Indistinguishable halves
+therefore have a calibrated baseline near 0.5, while a clear IS-to-OOS
+degradation approaches 1.0. This remains a single-series heuristic rather
+than the paper-defined CSCV Probability of Backtest Overfitting.
 (`tests/differential/evaluation/test_resampling_significance_vs_manual.py`)
 
 ### 8. `probability_of_backtest_overfitting`: a documented tie-breaking edge case

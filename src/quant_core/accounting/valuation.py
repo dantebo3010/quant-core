@@ -4,6 +4,7 @@ P&L, mark-to-market, and total equity. None of these transition state.
 
 from __future__ import annotations
 
+from quant_core._validate import require_positive
 from quant_core.accounting.types import AccountState, Position
 
 
@@ -12,6 +13,7 @@ def unrealized_pnl(position: Position, price: float) -> float:
     Positive for a long position above its cost basis or a short position
     below it.
     """
+    require_positive(price, name="unrealized_pnl: price")
     return position.quantity * (price - position.avg_cost)
 
 
@@ -42,6 +44,7 @@ def portfolio_equity(account: AccountState, prices: dict[str, float]) -> float:
         position in.
     """
     market_value = sum(
-        position.quantity * prices[symbol] for symbol, position in account.positions.items()
+        (unrealized_pnl(position, prices[symbol]) + position.quantity * position.avg_cost)
+        for symbol, position in account.positions.items()
     )
     return account.cash + market_value

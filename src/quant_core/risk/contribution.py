@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from quant_core._validate import require_finite, require_symmetric_psd
+
 
 def risk_contribution(weights: np.ndarray, cov: np.ndarray) -> tuple[float, np.ndarray, np.ndarray]:
     """Decompose portfolio risk into marginal per-asset contributions.
@@ -26,6 +28,13 @@ def risk_contribution(weights: np.ndarray, cov: np.ndarray) -> tuple[float, np.n
     caller here, consistent with this port's array-in/array-out
     convention).
     """
+    weights = np.asarray(weights, dtype=float)
+    require_finite(weights, name="risk_contribution: weights")
+    cov = require_symmetric_psd(cov, name="risk_contribution: cov")
+    if weights.ndim != 1 or weights.shape[0] != cov.shape[0]:
+        raise ValueError(
+            f"risk_contribution: weights shape {weights.shape} does not match covariance {cov.shape}"
+        )
     port_var = float(weights @ cov @ weights)
     port_vol = np.sqrt(port_var)
 

@@ -19,7 +19,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from quant_core._validate import require_series
+from quant_core._validate import (
+    require_finite,
+    require_no_inf,
+    require_positive,
+    require_positive_integer,
+    require_series,
+)
 
 
 def _as_returns(benchmark_returns: pd.Series) -> pd.Series:
@@ -32,7 +38,7 @@ def _as_returns(benchmark_returns: pd.Series) -> pd.Series:
     resulted from accidentally passing price levels instead of returns.
     """
     if len(benchmark_returns) > 0 and abs(benchmark_returns.iloc[0]) > 2:
-        return benchmark_returns.pct_change().dropna()
+        return benchmark_returns.pct_change(fill_method=None).dropna()
     return benchmark_returns
 
 
@@ -53,6 +59,11 @@ def alpha_beta(
     """
     require_series(strategy_returns, "strategy_returns")
     require_series(benchmark_returns, "benchmark_returns")
+    require_no_inf(strategy_returns.to_numpy(), "alpha_beta: strategy_returns")
+    require_no_inf(benchmark_returns.to_numpy(), "alpha_beta: benchmark_returns")
+    require_positive(periods_per_year, "alpha_beta: periods_per_year")
+    require_positive_integer(min_observations, "alpha_beta: min_observations")
+    require_finite(risk_free, "alpha_beta: risk_free")
     benchmark_returns = _as_returns(benchmark_returns)
     if benchmark_returns.empty:
         return 0.0, 0.0
@@ -90,6 +101,11 @@ def legacy_alpha_beta(
     """
     require_series(strategy_returns, "strategy_returns")
     require_series(benchmark_returns, "benchmark_returns")
+    require_no_inf(strategy_returns.to_numpy(), "legacy_alpha_beta: strategy_returns")
+    require_no_inf(benchmark_returns.to_numpy(), "legacy_alpha_beta: benchmark_returns")
+    require_positive(periods_per_year, "legacy_alpha_beta: periods_per_year")
+    require_positive_integer(min_observations, "legacy_alpha_beta: min_observations")
+    require_finite(risk_free, "legacy_alpha_beta: risk_free")
     benchmark_returns = _as_returns(benchmark_returns)
     common = strategy_returns.dropna().align(benchmark_returns.dropna(), join="inner")
     if len(common[0]) < min_observations:
@@ -118,6 +134,9 @@ def information_ratio(
     """
     require_series(strategy_returns, "strategy_returns")
     require_series(benchmark_returns, "benchmark_returns")
+    require_no_inf(strategy_returns.to_numpy(), "information_ratio: strategy_returns")
+    require_no_inf(benchmark_returns.to_numpy(), "information_ratio: benchmark_returns")
+    require_positive(periods_per_year, "information_ratio: periods_per_year")
     benchmark_returns = _as_returns(benchmark_returns)
     common = strategy_returns.dropna().align(benchmark_returns.dropna(), join="inner")
     if len(common[0]) < 2:
@@ -210,6 +229,9 @@ def treynor_ratio(
     statistically consistent OLS convention implemented by :func:`alpha_beta`.
     """
     require_series(strategy_returns, "strategy_returns")
+    require_positive(periods_per_year, "treynor_ratio: periods_per_year")
+    require_positive_integer(min_observations, "treynor_ratio: min_observations")
+    require_finite(risk_free, "treynor_ratio: risk_free")
     _, beta = alpha_beta(
         strategy_returns,
         benchmark_returns,
@@ -238,6 +260,9 @@ def legacy_treynor_ratio(
     use :func:`treynor_ratio`.
     """
     require_series(strategy_returns, "strategy_returns")
+    require_positive(periods_per_year, "legacy_treynor_ratio: periods_per_year")
+    require_positive_integer(min_observations, "legacy_treynor_ratio: min_observations")
+    require_finite(risk_free, "legacy_treynor_ratio: risk_free")
     _, beta = legacy_alpha_beta(
         strategy_returns,
         benchmark_returns,

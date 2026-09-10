@@ -207,6 +207,14 @@ def test_rebalance_backtest_rejects_target_weight_column_not_in_prices():
         rebalance_backtest(prices, target_weights, frequency="D")
 
 
+def test_rebalance_backtest_rejects_missing_price():
+    idx = pd.date_range("2024-01-01", periods=2, freq="D")
+    prices = pd.DataFrame({"A": [100.0, np.nan]}, index=idx)
+    target_weights = pd.DataFrame({"A": [1.0]}, index=idx[:1])
+    with pytest.raises(ValueError):
+        rebalance_backtest(prices, target_weights, frequency="D")
+
+
 def test_rebalance_backtest_rejects_empty_inputs():
     empty = pd.DataFrame(columns=["A"])
     with pytest.raises(ValueError):

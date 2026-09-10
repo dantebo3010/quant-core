@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from quant_core._validate import require_finite, require_positive
+
 
 def max_participation_weights(
     adv: np.ndarray, aum: float, *, max_participation: float
@@ -34,10 +36,9 @@ def max_participation_weights(
     ValueError
         If ``aum`` or ``max_participation`` is not positive.
     """
-    if aum <= 0:
-        raise ValueError(f"aum must be positive, got {aum}")
-    if max_participation <= 0:
-        raise ValueError(f"max_participation must be positive, got {max_participation}")
+    require_positive(aum, name="max_participation_weights: aum")
+    require_positive(max_participation, name="max_participation_weights: max_participation")
     adv_arr = np.asarray(adv, dtype=float)
+    require_finite(adv_arr, name="max_participation_weights: adv")
     caps = max_participation * adv_arr / aum
     return np.where(adv_arr > 0, caps, 0.0)

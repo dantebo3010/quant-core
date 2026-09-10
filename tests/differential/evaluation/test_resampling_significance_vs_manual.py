@@ -132,49 +132,26 @@ def test_pbo_is_low_for_a_strategy_dominant_at_every_observation():
     assert result["pbo"] < 0.3
 
 
-def test_split_bootstrap_overfit_probability_null_case_is_near_one_quarter_not_one_half():
-    """Derived, not assumed: `probability` counts draws where an
-    independently-resampled bootstrap of IS alone lands at/above IS's own
-    realized mean AND an independently-resampled bootstrap of OOS alone
-    lands below OOS's own realized mean. Each side is individually a
-    roughly-50% event for a symmetric-ish sampling distribution around its
-    own sample mean; the two are statistically independent of each other
-    (drawn from two disjoint arrays with two separate `rng.choice` calls),
-    so the joint probability's null-case expectation is the *product*,
-    ~0.25 -- not 0.5, which is what "probability of overfitting" would
-    suggest to a reader expecting a calibrated coin-flip baseline.
-    """
+def test_split_bootstrap_overfit_probability_null_case_is_near_one_half():
+    """Independent bootstrap means from indistinguishable halves give a
+    calibrated ~0.5 probability that IS exceeds OOS."""
     probs = []
     for seed in range(10):
         rng = np.random.default_rng(1000 + seed)
         ic = pd.Series(rng.normal(0.01, 0.05, size=100))
         result = split_bootstrap_overfit_probability(ic, n_bootstrap=500, rng=rng)
         probs.append(result["probability"])
-    assert 0.15 < float(np.mean(probs)) < 0.35
+    assert 0.40 < float(np.mean(probs)) < 0.60
 
 
-def test_split_bootstrap_overfit_probability_does_not_respond_to_severe_degradation():
-    """The more significant finding this differential pass turned up:
-    because both halves of the `and` condition above compare a sample's
-    bootstrap distribution only to *that same sample's own* realized mean
-    -- never IS against OOS directly -- the "probability" field stays
-    near the same ~0.25 whether IS and OOS are indistinguishable or
-    separated by an enormous, unambiguous gap (checked here with means
-    0.05 vs -0.9, tight variance, effectively zero distributional
-    overlap). The statistic does not appear to measure what its name and
-    docstring ("probability of backtest overfitting") promise -- flagged
-    as a real, load-bearing finding in docs/quality.md's known-open-issues
-    section and docs/numerical-comparison.md, not silently worked around.
-    `oos_value_drop`/`oos_value_decay` in the same return dict do
-    directly and correctly report the gap (checked below) and may be the
-    more trustworthy fields for a caller today.
-    """
+def test_split_bootstrap_overfit_probability_responds_to_severe_degradation():
+    """A large IS-vs-OOS gap produces a near-certain overfit probability."""
     rng = np.random.default_rng(1)
     is_vals = np.full(80, 0.05) + rng.normal(0.0, 0.0001, 80)
     oos_vals = np.full(40, -0.9) + rng.normal(0.0, 0.0001, 40)
     ic = pd.Series(np.concatenate([is_vals, oos_vals]))
     result = split_bootstrap_overfit_probability(ic, n_bootstrap=3000, rng=np.random.default_rng(2))
 
-    assert 0.15 < result["probability"] < 0.35
+    assert result["probability"] > 0.99
     assert result["oos_value_drop"] == pytest.approx(0.9, abs=0.01)
     assert result["oos_value_decay"] > 50

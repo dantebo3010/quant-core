@@ -18,6 +18,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from quant_core._validate import require_finite
+
 
 @dataclass(frozen=True)
 class WeightValidationResult:
@@ -79,6 +81,17 @@ def validate_weights(
     :mod:`quant_core.portfolio.optimization`'s solvers).
     """
     w = np.asarray(weights, dtype=float)
+    if w.ndim != 1:
+        raise ValueError(f"validate_weights: weights must be 1D, got shape {w.shape}")
+    require_finite(w, name="validate_weights: weights")
+    require_finite(budget, name="validate_weights: budget")
+    require_finite(weight_bounds, name="validate_weights: weight_bounds")
+    if weight_bounds[0] > weight_bounds[1]:
+        raise ValueError("validate_weights: weight_bounds lower must not exceed upper")
+    if not np.isfinite(tolerance) or tolerance < 0:
+        raise ValueError(
+            f"validate_weights: tolerance must be finite and non-negative, got {tolerance!r}"
+        )
     n = w.shape[0]
 
     budget_residual = float(abs(w.sum() - budget))
@@ -112,6 +125,10 @@ def validate_weights(
         prev = np.asarray(previous_weights, dtype=float)
         if prev.shape != (n,):
             raise ValueError(f"previous_weights shape {prev.shape} does not match ({n},)")
+        require_finite(prev, name="validate_weights: previous_weights")
+        require_finite(turnover_limit, name="validate_weights: turnover_limit")
+        if turnover_limit < 0:
+            raise ValueError("validate_weights: turnover_limit must be non-negative")
         turnover = float(np.sum(np.abs(w - prev)) / 2.0)
         turnover_violation = max(0.0, turnover - turnover_limit)
 

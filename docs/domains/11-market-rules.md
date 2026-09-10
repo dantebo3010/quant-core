@@ -23,10 +23,13 @@
 ### 可成交性判定
 
 ```python
-is_buyable(bar, *, block_limit_up=True, block_suspended=True)
-is_sellable(bar, *, block_limit_down=True, block_suspended=True)
-tradable_mask(bars, *, side, rules)
+is_buyable(price, *, up_limit=None, volume=None, block_limit_up=True, block_suspended=True)
+is_sellable(price, *, down_limit=None, volume=None, block_limit_down=True, block_suspended=True)
+tradable_mask(price, *, side, up_limit=None, down_limit=None, volume=None)
 ```
+
+`side="buy"`/`"sell"` 是规范写法，`"long"`/`"short"` 保留为兼容别名；`price` 是实际成交参考价，
+不限定为收盘价。
 
 `bar` 中的 `up_limit` / `down_limit` 由调用方提供，core 不按比例推算（见"不包含"）。
 
@@ -38,6 +41,8 @@ settlement_date(trade_date, *, settlement_days, sessions)
 ```
 
 `lots` 是带建仓时间的批次序列；调用方决定批次的先进先出或其他配对规则。
+交易日历尾部没有足够的未来 session 时返回 `None`（数组对应位置为 `None`），而不是把正常的
+“尚无已知结算日”当作异常；不在日历中的 `trade_date` 仍抛出异常。
 
 ### 下单量规整
 

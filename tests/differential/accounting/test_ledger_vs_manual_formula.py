@@ -68,7 +68,7 @@ def test_apply_dividend_matches_manual_formula(quantity, amount_per_share):
 
     ref_cash_delta = quantity * amount_per_share
     assert entry.cash_delta == pytest.approx(ref_cash_delta)
-    assert entry.realized_pnl == pytest.approx(ref_cash_delta)
+    assert entry.realized_pnl == 0.0
     assert new_account.cash == pytest.approx(account.cash + ref_cash_delta)
     # Position itself is unchanged by a cash dividend:
     assert new_account.positions["X"].quantity == pytest.approx(quantity)

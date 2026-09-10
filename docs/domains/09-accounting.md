@@ -14,15 +14,18 @@
 
 保留 `accounting` 而不采用 `ledger`：Zipline 的 `ledger` 包含持续记录语义，而本项目只提供入账公式和不可变状态转换。
 
-## 候选能力（未准入）
+## 已实现能力
 
-在上述会计政策确定前，不发布统一 `AccountState` 或事件转换 API。以下代码只展示需要研究的
-事件类别，不能视为函数契约。
+本模块采用平均成本、signed quantity 和 float 算术；这些选择已记录在
+`quant_core.accounting.types` 的模块文档中。以下是实际公共契约：
 
 ```python
 new_state, entry = apply_fill(account, fill, fee)
-new_state, entry = apply_dividend(account, dividend)
-new_state, entry = apply_split(account, split_ratio)
+new_state, entry = apply_dividend(account, dividend, withholding_rate=0.10)
+
+# Explicit non-trade cash movements (tax, cash-in-lieu, reconciliation):
+new_state, entry = apply_cash_adjustment(account, -2.50)
+new_state, entry = apply_split(account, split)
 mark_to_market(account, prices)
 realized_pnl(position, fill)
 unrealized_pnl(position, price)
@@ -69,6 +72,6 @@ rounding 规则，不能靠把浮点结果转回小数恢复精度。
 - 开仓、加仓、减仓、平仓和反手；
 - long/short 的平均成本与 realized PnL；
 - 手续费和现金守恒；
-- dividend、split 与 mark-to-market；
+- dividend（可选代扣税）、显式现金调整、split 与 mark-to-market；
 - 旧状态保持不变；
 - 事件分段处理和一次处理结果一致。

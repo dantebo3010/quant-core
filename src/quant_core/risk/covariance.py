@@ -20,11 +20,19 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from quant_core._validate import (
+    require_finite,
+    require_non_negative_integer,
+    require_positive,
+    require_positive_integer,
+)
+
 
 def _ewma_weights(n: int, halflife: float) -> np.ndarray:
     """EWMA weights of length ``n``; index 0 is the oldest observation,
     index ``n-1`` the most recent. Weights sum to 1.
     """
+    require_positive(halflife, name="halflife")
     lam = 0.5 ** (1.0 / halflife)
     age = np.arange(n)[::-1]
     w = lam**age
@@ -80,6 +88,7 @@ def ewma_covariance(
         raise ValueError(f"need at least 2 observation rows, got {len(F)}")
     F = F.fillna(0.0)
     X = F.to_numpy(dtype=float)
+    require_finite(X, name="ewma_covariance: factor_returns")
     n = len(F)
 
     def _weighted_cov(halflife: float) -> np.ndarray:
@@ -126,6 +135,9 @@ def newey_west_adjust(
     F = factor_returns.dropna(how="all").fillna(0.0)
     n = len(F)
     X = F.to_numpy(dtype=float)
+    require_finite(X, name="newey_west_adjust: factor_returns")
+    require_finite(cov.to_numpy(dtype=float), name="newey_west_adjust: cov")
+    require_non_negative_integer(max_lags, name="newey_west_adjust: max_lags")
     w_full = _ewma_weights(n, halflife_vol)
     mu = w_full @ X
     Xc = X - mu
@@ -176,6 +188,10 @@ def eigenfactor_adjust(
     warns about for randomized numerical functions.
     """
     Sigma = cov.to_numpy(dtype=float)
+    require_finite(Sigma, name="eigenfactor_adjust: cov")
+    require_positive_integer(n_periods, name="eigenfactor_adjust: n_periods")
+    require_positive_integer(n_simulations, name="eigenfactor_adjust: n_simulations")
+    require_positive(scale, name="eigenfactor_adjust: scale")
     Sigma = (Sigma + Sigma.T) / 2
     k = Sigma.shape[0]
 

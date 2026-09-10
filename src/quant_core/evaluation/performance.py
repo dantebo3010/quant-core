@@ -18,18 +18,32 @@ import numpy as np
 import pandas as pd
 
 from quant_core._results import DrawdownResult
-from quant_core._validate import require_series
+from quant_core._validate import (
+    require_finite,
+    require_no_inf,
+    require_positive,
+    require_positive_integer,
+    require_series,
+)
 
 
 def simple_returns(prices: pd.Series, *, periods: int = 1) -> pd.Series:
-    """Simple (arithmetic) percent returns: prices.pct_change(periods)."""
+    """Simple (arithmetic) percent returns.
+
+    Missing prices are not forward-filled: a gap produces a missing return
+    until two actual observations are available.
+    """
     require_series(prices, "prices")
-    return prices.pct_change(periods=periods)
+    require_no_inf(prices.to_numpy(), "simple_returns: prices")
+    require_positive_integer(periods, "simple_returns: periods")
+    return prices.pct_change(periods=periods, fill_method=None)
 
 
 def log_returns(prices: pd.Series, *, periods: int = 1) -> pd.Series:
     """Log returns: log(prices / prices.shift(periods))."""
     require_series(prices, "prices")
+    require_no_inf(prices.to_numpy(), "log_returns: prices")
+    require_positive_integer(periods, "log_returns: periods")
     shifted = prices.shift(periods).replace(0, np.nan)
     return np.log(prices / shifted)
 
@@ -39,6 +53,8 @@ def cumulative_nav(returns: pd.Series, *, initial: float = 1.0) -> pd.Series:
     ``initial * (1 + returns).cumprod()``.
     """
     require_series(returns, "returns")
+    require_no_inf(returns.to_numpy(), "cumulative_nav: returns")
+    require_finite(initial, "cumulative_nav: initial")
     return initial * (1.0 + returns.fillna(0.0)).cumprod()
 
 
@@ -58,6 +74,8 @@ def annualized_return(returns: pd.Series, *, periods_per_year: float, method: st
         baselines in the source and callers may need to reproduce either.
     """
     valid = returns.dropna()
+    require_no_inf(valid.to_numpy(), "annualized_return: returns")
+    require_positive(periods_per_year, "annualized_return: periods_per_year")
     if len(valid) < 2:
         return 0.0
     if method == "arithmetic":
@@ -83,6 +101,8 @@ def annualized_volatility(returns: pd.Series, *, periods_per_year: float, ddof: 
     formulas).
     """
     valid = returns.dropna()
+    require_no_inf(valid.to_numpy(), "annualized_volatility: returns")
+    require_positive(periods_per_year, "annualized_volatility: periods_per_year")
     if len(valid) < 2:
         return 0.0
     return float(valid.std(ddof=ddof) * np.sqrt(periods_per_year))
@@ -111,6 +131,9 @@ def sharpe_ratio(
         identical -- see annualized_return's method parameter.
     """
     valid = returns.dropna()
+    require_no_inf(valid.to_numpy(), "sharpe_ratio: returns")
+    require_positive(periods_per_year, "sharpe_ratio: periods_per_year")
+    require_finite(risk_free, "sharpe_ratio: risk_free")
     if len(valid) < 2:
         return 0.0
     if method == "arithmetic":
@@ -146,6 +169,9 @@ def sortino_ratio(
     Matches evaluation/robustness/metrics_daily.py::compute_sortino.
     """
     valid = returns.dropna()
+    require_no_inf(valid.to_numpy(), "sortino_ratio: returns")
+    require_positive(periods_per_year, "sortino_ratio: periods_per_year")
+    require_finite(risk_free, "sortino_ratio: risk_free")
     if len(valid) < 2:
         return 0.0
     ann_ret = annualized_return(valid, periods_per_year=periods_per_year, method="geometric")
@@ -206,6 +232,7 @@ def max_drawdown(returns: pd.Series, *, method: str = "geometric") -> float:
         its docstring).
     """
     valid = returns.dropna()
+    require_no_inf(valid.to_numpy(), "max_drawdown: returns")
     if len(valid) < 2:
         return 0.0
     if method == "arithmetic":
@@ -224,6 +251,8 @@ def max_drawdown(returns: pd.Series, *, method: str = "geometric") -> float:
 def calmar_ratio(returns: pd.Series, *, periods_per_year: float) -> float:
     """Calmar ratio: geometric annualized return / |geometric max drawdown|."""
     valid = returns.dropna()
+    require_no_inf(valid.to_numpy(), "calmar_ratio: returns")
+    require_positive(periods_per_year, "calmar_ratio: periods_per_year")
     if len(valid) < 2:
         return 0.0
     ann_ret = annualized_return(valid, periods_per_year=periods_per_year, method="geometric")

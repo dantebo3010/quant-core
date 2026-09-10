@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from quant_core._validate import require_finite
+
 
 def threshold_signal(
     values: pd.Series,
@@ -31,6 +33,12 @@ def threshold_signal(
     """
     if lower is None and upper is None:
         raise ValueError("threshold_signal: at least one of lower/upper must be given")
+    if lower is not None:
+        require_finite(lower, name="threshold_signal: lower")
+    if upper is not None:
+        require_finite(upper, name="threshold_signal: upper")
+    if lower is not None and upper is not None and lower > upper:
+        raise ValueError("threshold_signal: lower must not exceed upper")
     if nan_policy == "raise":
         if values.isna().any():
             raise ValueError("threshold_signal: values contains NaN and nan_policy='raise'")

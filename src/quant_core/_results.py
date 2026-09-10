@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Integral
 
 
 @dataclass(frozen=True)
@@ -231,7 +232,17 @@ class AlphaOutput:
     valid_until: object
 
     def __post_init__(self) -> None:
-        if self.direction not in (-1, 0, 1):
+        if (
+            not isinstance(self.score, (int, float))
+            or isinstance(self.score, bool)
+            or not math.isfinite(self.score)
+        ):
+            raise ValueError(f"AlphaOutput.score must be finite, got {self.score!r}")
+        if (
+            isinstance(self.direction, bool)
+            or not isinstance(self.direction, Integral)
+            or self.direction not in (-1, 0, 1)
+        ):
             raise ValueError(
                 f"AlphaOutput.direction must be one of -1, 0, 1, got {self.direction!r}"
             )
@@ -245,7 +256,12 @@ class AlphaOutput:
             raise ValueError(
                 f"AlphaOutput.horizon must be a non-negative integer, got {self.horizon!r}"
             )
-        if not 0.0 <= self.confidence <= 1.0:
+        if (
+            not isinstance(self.confidence, (int, float))
+            or isinstance(self.confidence, bool)
+            or not math.isfinite(self.confidence)
+            or not 0.0 <= self.confidence <= 1.0
+        ):
             raise ValueError(f"AlphaOutput.confidence must be in [0, 1], got {self.confidence!r}")
         # known_at/valid_until are typed `object` (any orderable value the
         # caller uses, e.g. int or pd.Timestamp) -- mypy can't verify `<`

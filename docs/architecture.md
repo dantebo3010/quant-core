@@ -22,7 +22,7 @@ cost = linear_cost(trades, rate=0.0008)
 
 ```text
 外部应用负责：读取、保存、下载、调度、重试、日志、权限和流程
-quant-core 负责：输入 → 验证 → 计算 → 结果
+quant-core 负责：输入 → 验证 → 计算 → 结果；另提供不含 I/O 的薄运行时内核
 ```
 
 函数应满足：
@@ -48,6 +48,9 @@ quant-core 负责：输入 → 验证 → 计算 → 结果
 - 长期持有账户、市场或任务状态的对象；
 - 通过 `run()` 组织完整业务流程的 Framework。
 
+例外：`quant_core.runtime` 只提供无 I/O 的回执门禁、消费者 Adapter 加载和调用包装。
+它不持有账户、任务或市场状态，不定义统一的 Request/Result，也不负责调度、持久化或交易。
+
 ## 3. 候选模块结构
 
 以下是讨论和路线图用的领域地图，不表示目录应一次性建立。每个公共函数仍须满足
@@ -68,6 +71,7 @@ quant_core/
 ├── market_rules/  交易所制度约束的可成交性判定
 ├── backtest/      对纯组件的参考组合函数
 ├── attribution/   收益分解与因子归因（事后诊断，不产生权重）
+├── runtime/       无 I/O 的回执门禁与 Adapter 调用内核（不含业务运行时）
 ├── _typing.py     仅在需要时提供共享类型
 └── _results.py    仅在需要时提供共享结果值对象
 ```
@@ -108,7 +112,7 @@ backtest = 对以上函数的可选参考组合
 
 以下内容全部移出 `quant-core`：
 
-- `quant-runtime`：Clock、EventBus、Scheduler、RuntimeNode、Checkpoint；
+- 业务运行时：Clock、EventBus、Scheduler、RuntimeNode、Checkpoint；
 - `quant-artifacts`：Experiment、Run、Manifest、Lineage、ArtifactStore；
 - 数据读取和写入协议；
 - Broker/MarketData adapter；
@@ -116,6 +120,10 @@ backtest = 对以上函数的可选参考组合
 - StrategyVersion、Candidate、Admission、PortfolioRelease；
 - CLI、API、Web 和 job orchestration；
 - 多 wheel workspace。
+
+`quant_core.runtime` 是一个薄的协议内核，不是上述业务运行时的回归。它只消费外部生成的
+`BundleValidationReceipt` 和消费者自己的 `ConsumerIntegrationReceipt`，用来在调用前执行
+fail-closed 身份校验。
 
 如果以后确实需要这些能力，应由其他项目使用 `quant-core` 组件实现，不能反向进入核心。
 

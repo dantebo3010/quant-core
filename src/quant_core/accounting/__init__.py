@@ -14,7 +14,13 @@ legitimate alternatives this module does not provide.
 
 from __future__ import annotations
 
-from quant_core.accounting.ledger import apply_dividend, apply_fill, apply_split, realized_pnl
+from quant_core.accounting.ledger import (
+    apply_cash_adjustment,
+    apply_dividend,
+    apply_fill,
+    apply_split,
+    realized_pnl,
+)
 from quant_core.accounting.types import AccountState, Dividend, Fill, LedgerEntry, Position, Split
 from quant_core.accounting.valuation import mark_to_market, portfolio_equity, unrealized_pnl
 
@@ -26,6 +32,7 @@ __all__ = [
     "Position",
     "Split",
     "apply_dividend",
+    "apply_cash_adjustment",
     "apply_fill",
     "apply_split",
     "mark_to_market",

@@ -37,9 +37,19 @@ def test_settlement_date_rejects_non_session_trade_date():
         )  # a Saturday
 
 
-def test_settlement_date_rejects_out_of_range():
-    with pytest.raises(ValueError):
-        settlement_date(np.datetime64("2024-01-09"), settlement_days=1, sessions=SESSIONS)
+def test_settlement_date_tail_returns_unknown_instead_of_raising():
+    assert (
+        settlement_date(np.datetime64("2024-01-09"), settlement_days=1, sessions=SESSIONS) is None
+    )
+
+
+def test_settlement_date_array_marks_tail_as_unknown():
+    result = settlement_date(
+        np.array(["2024-01-08", "2024-01-09"], dtype="datetime64[D]"),
+        settlement_days=1,
+        sessions=SESSIONS,
+    )
+    assert result.tolist() == [np.datetime64("2024-01-09"), None]
 
 
 def test_settlement_date_rejects_negative_settlement_days():
@@ -71,6 +81,15 @@ def test_sellable_quantity_empty_lots():
     assert (
         sellable_quantity(
             [], as_of=np.datetime64("2024-01-03"), settlement_days=1, sessions=SESSIONS
+        )
+        == 0.0
+    )
+
+
+def test_sellable_quantity_last_session_is_unsettled_not_error():
+    assert (
+        sellable_quantity(
+            [(SESSIONS[-1], 100.0)], as_of=SESSIONS[-1], settlement_days=1, sessions=SESSIONS
         )
         == 0.0
     )

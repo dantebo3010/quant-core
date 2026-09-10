@@ -2,7 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from quant_core.accounting.ledger import apply_dividend, apply_fill, apply_split, realized_pnl
+from quant_core.accounting.ledger import (
+    apply_cash_adjustment,
+    apply_dividend,
+    apply_fill,
+    apply_split,
+    realized_pnl,
+)
 from quant_core.accounting.types import AccountState, Dividend, Fill, Position, Split
 
 
@@ -100,6 +106,22 @@ def test_apply_dividend_no_position_is_noop():
     new_account, entry = apply_dividend(account, Dividend("AAA", 1.0))
     assert entry.cash_delta == 0.0
     assert new_account.cash == account.cash
+
+
+def test_apply_dividend_withholding_and_non_realized_pnl():
+    account = _account(cash=100.0, positions={"AAA": Position(100.0, 10.0)})
+    new_account, entry = apply_dividend(account, Dividend("AAA", 0.5), withholding_rate=0.2)
+    assert new_account.cash == pytest.approx(140.0)
+    assert entry.cash_delta == pytest.approx(40.0)
+    assert entry.realized_pnl == 0.0
+
+
+def test_apply_cash_adjustment_is_explicit_and_not_realized_trade_pnl():
+    account = _account(cash=100.0)
+    new_account, entry = apply_cash_adjustment(account, -2.5)
+    assert new_account.cash == pytest.approx(97.5)
+    assert entry.cash_delta == pytest.approx(-2.5)
+    assert entry.realized_pnl == 0.0
 
 
 def test_apply_split_conserves_position_value():

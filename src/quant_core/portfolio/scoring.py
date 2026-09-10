@@ -13,6 +13,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from quant_core._validate import require_no_inf, require_positive
+
 
 def rank_weights(scores: pd.Series, *, long_only: bool = True) -> np.ndarray:
     """Weights proportional to cross-sectional rank (``1`` = lowest score).
@@ -27,6 +29,7 @@ def rank_weights(scores: pd.Series, *, long_only: bool = True) -> np.ndarray:
     otherwise, an unavoidable consequence of centering a discrete rank
     sequence, not a bug).
     """
+    require_no_inf(scores.to_numpy(), name="rank_weights: scores")
     valid = scores.dropna()
     ranks = valid.rank(method="average")
     if long_only:
@@ -51,6 +54,7 @@ def zscore_weights(scores: pd.Series, *, long_short: bool = True) -> np.ndarray:
     variance (a z-score is undefined there, not "everyone gets equal
     weight" -- that would silently hide a degenerate score input).
     """
+    require_no_inf(scores.to_numpy(), name="zscore_weights: scores")
     valid = scores.dropna()
     std = valid.std(ddof=0)
     if std == 0 or len(valid) < 2:
@@ -73,8 +77,8 @@ def softmax_weights(scores: pd.Series, *, temperature: float = 1.0) -> np.ndarra
     ``temperature -> inf`` approaches equal weight). Must be positive.
     NaN scores get ``0.0`` weight.
     """
-    if temperature <= 0:
-        raise ValueError(f"temperature must be positive, got {temperature}")
+    require_positive(temperature, name="softmax_weights: temperature")
+    require_no_inf(scores.to_numpy(), name="softmax_weights: scores")
     valid = scores.dropna()
     shifted = valid - valid.max()  # numerical stability, does not change the result
     exp_scores = np.exp(shifted / temperature)

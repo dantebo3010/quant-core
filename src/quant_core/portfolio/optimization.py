@@ -72,18 +72,22 @@ from __future__ import annotations
 import numpy as np
 
 from quant_core._results import OptimizationResult
-from quant_core._validate import require_finite
+from quant_core._validate import require_finite, require_symmetric_psd
 from quant_core.exceptions import InfeasibleError, NumericalError
 
 _SOLVER_HINT = "install with: pip install 'quant-core[solver]'"
 
 
 def _require_covariance(covariance: np.ndarray) -> np.ndarray:
-    sigma = np.asarray(covariance, dtype=float)
-    if sigma.ndim != 2 or sigma.shape[0] != sigma.shape[1]:
-        raise ValueError(f"covariance must be a square 2D array, got shape {sigma.shape}")
-    require_finite(sigma, name="covariance")
-    return sigma
+    return require_symmetric_psd(covariance, name="covariance")
+
+
+def _require_weight_bounds(weight_bounds: tuple[float, float]) -> None:
+    if len(weight_bounds) != 2:
+        raise ValueError("weight_bounds must be a (lower, upper) pair")
+    require_finite(weight_bounds, name="weight_bounds")
+    if weight_bounds[0] > weight_bounds[1]:
+        raise ValueError("weight_bounds lower must not exceed upper")
 
 
 def _extra_constraints(
@@ -130,6 +134,9 @@ def _extra_constraints(
         if membership.shape != (n,):
             raise ValueError(f"group_membership shape {membership.shape} does not match ({n},)")
         for group_id, (lo, hi) in group_bounds.items():
+            require_finite((lo, hi), name=f"group_bounds[{group_id!r}]")
+            if lo > hi:
+                raise ValueError(f"group_bounds[{group_id!r}] lower must not exceed upper")
             mask = (membership == group_id).astype(float)
             if not mask.any():
                 raise ValueError(
@@ -144,7 +151,11 @@ def _extra_constraints(
         exposures = np.asarray(exposure_matrix, dtype=float)
         if exposures.shape[0] != n:
             raise ValueError(f"exposure_matrix shape {exposures.shape} does not have {n} rows")
+        require_finite(exposures, name="exposure_matrix")
         for factor_idx, (lo, hi) in exposure_bounds.items():
+            require_finite((lo, hi), name=f"exposure_bounds[{factor_idx}]")
+            if lo > hi:
+                raise ValueError(f"exposure_bounds[{factor_idx}] lower must not exceed upper")
             if not 0 <= factor_idx < exposures.shape[1]:
                 raise ValueError(f"exposure_bounds has factor index {factor_idx} out of range")
             column = exposures[:, factor_idx]
@@ -157,12 +168,17 @@ def _extra_constraints(
         prev = np.asarray(previous_weights, dtype=float)
         if prev.shape != (n,):
             raise ValueError(f"previous_weights shape {prev.shape} does not match ({n},)")
+        require_finite(prev, name="previous_weights")
+        require_finite(turnover_limit, name="turnover_limit")
+        if turnover_limit < 0:
+            raise ValueError("turnover_limit must be non-negative")
         constraints.append(cp.sum(cp.abs(w - prev * scale)) <= 2.0 * turnover_limit * scale)
 
     if max_weights is not None:
         caps = np.asarray(max_weights, dtype=float)
         if caps.shape != (n,):
             raise ValueError(f"max_weights shape {caps.shape} does not match ({n},)")
+        require_finite(caps, name="max_weights")
         if (caps < 0).any():
             raise ValueError("max_weights entries must be non-negative")
         constraints.append(cp.abs(w) <= caps * scale)
@@ -202,6 +218,7 @@ def minimum_variance_weights(
         status -- e.g. ``weight_bounds`` cannot sum to 1 over all assets.
     """
     sigma = _require_covariance(covariance)
+    _require_weight_bounds(weight_bounds)
     n = sigma.shape[0]
     try:
         import cvxpy as cp
@@ -289,12 +306,20 @@ def mean_variance_weights(
         status.
     """
     sigma = _require_covariance(covariance)
+    _require_weight_bounds(weight_bounds)
     mu = np.asarray(expected_returns, dtype=float)
     if mu.shape != (sigma.shape[0],):
         raise ValueError(
             f"expected_returns shape {mu.shape} does not match covariance {sigma.shape}"
         )
     require_finite(mu, name="expected_returns")
+    require_finite(risk_aversion, name="risk_aversion")
+    if risk_aversion < 0:
+        raise ValueError("risk_aversion must be non-negative")
+    if turnover_penalty is not None:
+        require_finite(turnover_penalty, name="turnover_penalty")
+        if turnover_penalty < 0:
+            raise ValueError("turnover_penalty must be non-negative")
     n = sigma.shape[0]
     try:
         import cvxpy as cp
@@ -388,12 +413,14 @@ def maximum_sharpe_weights(
         status, or if ``w'Sigma*w`` is degenerately zero at the solution.
     """
     sigma = _require_covariance(covariance)
+    _require_weight_bounds(weight_bounds)
     mu = np.asarray(expected_returns, dtype=float)
     if mu.shape != (sigma.shape[0],):
         raise ValueError(
             f"expected_returns shape {mu.shape} does not match covariance {sigma.shape}"
         )
     require_finite(mu, name="expected_returns")
+    require_finite(risk_free, name="risk_free")
     n = sigma.shape[0]
     try:
         import cvxpy as cp
@@ -492,6 +519,7 @@ def tracking_error_weights(
         status.
     """
     sigma = _require_covariance(covariance)
+    _require_weight_bounds(weight_bounds)
     mu = np.asarray(expected_returns, dtype=float)
     b = np.asarray(benchmark_weights, dtype=float)
     if mu.shape != (sigma.shape[0],):
@@ -504,6 +532,9 @@ def tracking_error_weights(
         )
     require_finite(mu, name="expected_returns")
     require_finite(b, name="benchmark_weights")
+    require_finite(risk_aversion, name="risk_aversion")
+    if risk_aversion < 0:
+        raise ValueError("risk_aversion must be non-negative")
     if not np.isclose(b.sum(), 1.0, atol=1e-6):
         raise ValueError(f"benchmark_weights must sum to 1.0, got {b.sum()}")
     n = sigma.shape[0]
@@ -577,6 +608,17 @@ def risk_budget_weights(
     """
     sigma = _require_covariance(covariance)
     n = sigma.shape[0]
+    if (
+        isinstance(max_iterations, bool)
+        or not isinstance(max_iterations, (int, float, np.integer, np.floating))
+        or not np.isfinite(max_iterations)
+        or max_iterations < 0
+        or max_iterations != int(max_iterations)
+    ):
+        raise ValueError(f"max_iterations must be a non-negative integer, got {max_iterations!r}")
+    require_finite(tolerance, name="tolerance")
+    if tolerance <= 0:
+        raise ValueError("tolerance must be positive")
     diag = np.diag(sigma)
     if np.any(diag <= 0):
         raise ValueError("risk_budget_weights: covariance diagonal must be strictly positive")

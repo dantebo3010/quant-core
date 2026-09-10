@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from quant_core._validate import require_finite
+
 
 def combine_signals(
     signals: list[pd.Series], weights: list[float] | None = None, method: str = "vote"
@@ -44,6 +46,8 @@ def combine_signals(
         )
 
     stacked = np.vstack([s.to_numpy(dtype=float) for s in signals])
+    require_finite(stacked, name="combine_signals: signals")
+    require_finite(np.asarray(weights, dtype=float), name="combine_signals: weights")
     weighted_sum = np.asarray(weights, dtype=float) @ stacked
 
     if method == "vote":

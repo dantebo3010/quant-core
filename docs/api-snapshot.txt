@@ -6,8 +6,9 @@
 # commit that updates this file. A renamed parameter or a changed default is
 # a breaking change for keyword callers even when the numbers do not move.
 
-quant_core.accounting.__all__: AccountState, Dividend, Fill, LedgerEntry, Position, Split, apply_dividend, apply_fill, apply_split, mark_to_market, portfolio_equity, realized_pnl, unrealized_pnl
-quant_core.accounting.ledger.apply_dividend(account: AccountState, dividend: Dividend) -> tuple[AccountState, LedgerEntry]
+quant_core.accounting.__all__: AccountState, Dividend, Fill, LedgerEntry, Position, Split, apply_dividend, apply_cash_adjustment, apply_fill, apply_split, mark_to_market, portfolio_equity, realized_pnl, unrealized_pnl
+quant_core.accounting.ledger.apply_cash_adjustment(account: AccountState, amount: float) -> tuple[AccountState, LedgerEntry]
+quant_core.accounting.ledger.apply_dividend(account: AccountState, dividend: Dividend, *, withholding_rate: float=0.0) -> tuple[AccountState, LedgerEntry]
 quant_core.accounting.ledger.apply_fill(account: AccountState, fill: Fill, fee: float) -> tuple[AccountState, LedgerEntry]
 quant_core.accounting.ledger.apply_split(account: AccountState, split: Split) -> tuple[AccountState, LedgerEntry]
 quant_core.accounting.ledger.realized_pnl(position: Position, fill: Fill) -> float
@@ -202,10 +203,10 @@ quant_core.market_rules.sessions.session_of(timestamps, sessions: list[tuple]) -
 quant_core.market_rules.settlement.sellable_quantity(lots, *, as_of, settlement_days: int, sessions: np.ndarray) -> float
 quant_core.market_rules.settlement.settlement_date(trade_date, *, settlement_days: int, sessions: np.ndarray)
 quant_core.market_rules.sizing.meets_minimum(quantities: np.ndarray, prices: np.ndarray, *, minimum_value: float) -> np.ndarray
-quant_core.market_rules.tradability.is_buyable(close: np.ndarray, *, up_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit_up: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
-quant_core.market_rules.tradability.is_sellable(close: np.ndarray, *, down_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit_down: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
-quant_core.market_rules.tradability.tradable_mask(close: np.ndarray, *, side: str, up_limit: np.ndarray | None=None, down_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
-quant_core.portfolio.__all__: WeightValidationResult, equal_weight, inverse_volatility_weights, maximum_sharpe_weights, mean_variance_weights, minimum_variance_weights, risk_budget_weights, tracking_error_weights, validate_weights
+quant_core.market_rules.tradability.is_buyable(price: np.ndarray, *, up_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit_up: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
+quant_core.market_rules.tradability.is_sellable(price: np.ndarray, *, down_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit_down: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
+quant_core.market_rules.tradability.tradable_mask(price: np.ndarray, *, side: str, up_limit: np.ndarray | None=None, down_limit: np.ndarray | None=None, volume: np.ndarray | None=None, block_limit: bool=True, block_suspended: bool=True, tolerance: float=0.001) -> np.ndarray
+quant_core.portfolio.__all__: WeightValidationResult, black_litterman_posterior, ewma_expected_return, equal_weight, inverse_volatility_weights, historical_mean_return, hierarchical_risk_parity_weights, maximum_sharpe_weights, mean_variance_weights, minimum_variance_weights, risk_budget_weights, tracking_error_weights, validate_weights, rank_weights, softmax_weights, volatility_target_weights, zscore_weights
 quant_core.portfolio.diagnostics.validate_weights(weights: np.ndarray, *, weight_bounds: tuple[float, float]=(0.0, 1.0), budget: float=1.0, group_membership: np.ndarray | None=None, group_bounds: dict[object, tuple[float, float]] | None=None, previous_weights: np.ndarray | None=None, turnover_limit: float | None=None, tolerance: float=1e-06) -> WeightValidationResult
 quant_core.portfolio.expected_returns.black_litterman_posterior(market_weights: np.ndarray, covariance: np.ndarray, *, risk_aversion: float, views_matrix: np.ndarray, views_returns: np.ndarray, views_uncertainty: np.ndarray, tau: float) -> np.ndarray
 quant_core.portfolio.expected_returns.ewma_expected_return(returns: np.ndarray, *, halflife: float, periods_per_year: float) -> np.ndarray
@@ -238,6 +239,7 @@ quant_core.risk.exposure.historical_var(returns: np.ndarray, *, level: float=0.9
 quant_core.risk.exposure.scenario_returns(exposures: np.ndarray, factor_shocks: np.ndarray) -> np.ndarray
 quant_core.risk.exposure.stress_pnl(positions: np.ndarray, shocks: np.ndarray) -> float | np.ndarray
 quant_core.risk.exposure.tracking_error(weights: np.ndarray, benchmark_weights: np.ndarray, covariance: np.ndarray) -> float
+quant_core.runtime.__all__: AdmissionReceipts, BundleIdentity, LoadedStrategy, ReceiptGate, RuntimeAdmissionError, RuntimeExecutionError, RuntimeKernel, RuntimeLoadError
 quant_core.signals.__all__: AlphaOutput, combine_alpha_outputs, combine_signals, cross_above, cross_below, debounce_signal, hold_signal, long_short_quantiles, threshold_signal, top_k_signal
 quant_core.signals.alpha.combine_alpha_outputs(outputs: list[AlphaOutput]) -> float
 quant_core.signals.combination.combine_signals(signals: list[pd.Series], weights: list[float] | None=None, method: str='vote') -> pd.Series

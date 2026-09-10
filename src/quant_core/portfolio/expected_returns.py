@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from quant_core._validate import require_finite, require_positive, require_symmetric_psd
+
 
 def historical_mean_return(returns: np.ndarray, *, periods_per_year: float) -> np.ndarray:
     """Annualized historical mean return per asset: ``mean(returns, axis=0)
@@ -23,6 +25,10 @@ def historical_mean_return(returns: np.ndarray, *, periods_per_year: float) -> n
     in nine call sites, and A-share/weekly/monthly conventions differ).
     """
     r = np.asarray(returns, dtype=float)
+    if r.ndim != 2:
+        raise ValueError(f"historical_mean_return: returns must be 2D, got shape {r.shape}")
+    require_finite(r, name="historical_mean_return: returns")
+    require_positive(periods_per_year, name="historical_mean_return: periods_per_year")
     return np.mean(r, axis=0) * periods_per_year
 
 
@@ -38,6 +44,13 @@ def ewma_expected_return(
     (row 0). Both ``halflife`` and ``periods_per_year`` have no default.
     """
     r = np.asarray(returns, dtype=float)
+    if r.ndim != 2 or r.shape[0] == 0:
+        raise ValueError(
+            f"ewma_expected_return: returns must be a non-empty 2D array, got shape {r.shape}"
+        )
+    require_finite(r, name="ewma_expected_return: returns")
+    require_positive(halflife, name="ewma_expected_return: halflife")
+    require_positive(periods_per_year, name="ewma_expected_return: periods_per_year")
     n = r.shape[0]
     lam = 0.5 ** (1.0 / halflife)
     age = np.arange(n)[::-1]
@@ -87,13 +100,18 @@ def black_litterman_posterior(
         If ``views_matrix``/``views_returns``/``views_uncertainty`` shapes
         are inconsistent.
     """
-    sigma = np.asarray(covariance, dtype=float)
+    sigma = require_symmetric_psd(covariance, name="black_litterman_posterior: covariance")
     w_mkt = np.asarray(market_weights, dtype=float)
     p = np.asarray(views_matrix, dtype=float)
     q = np.asarray(views_returns, dtype=float)
     omega_diag = np.asarray(views_uncertainty, dtype=float)
 
     n = sigma.shape[0]
+    if w_mkt.shape != (n,):
+        raise ValueError(f"market_weights shape {w_mkt.shape} does not match ({n},)")
+    require_finite(w_mkt, name="black_litterman_posterior: market_weights")
+    require_positive(risk_aversion, name="black_litterman_posterior: risk_aversion")
+    require_positive(tau, name="black_litterman_posterior: tau")
     k = p.shape[0] if p.ndim == 2 else 0
     if p.shape != (k, n):
         raise ValueError(f"views_matrix shape {p.shape} does not match (k_views, {n})")
@@ -103,6 +121,9 @@ def black_litterman_posterior(
         raise ValueError(
             f"views_uncertainty shape {omega_diag.shape} does not match (k_views,) = ({k},)"
         )
+    require_finite(p, name="black_litterman_posterior: views_matrix")
+    require_finite(q, name="black_litterman_posterior: views_returns")
+    require_positive(omega_diag, name="black_litterman_posterior: views_uncertainty")
 
     pi = risk_aversion * sigma @ w_mkt
     if k == 0:

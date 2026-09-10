@@ -335,11 +335,14 @@ def split_bootstrap_overfit_probability(
     n_bootstrap: int = 2000,
     rng: np.random.Generator,
 ) -> dict:
-    """Legacy single-series split/bootstrap heuristic formerly named PBO.
+    """Bootstrap estimate that the in-sample mean exceeds the OOS mean.
 
-    This statistic is retained for reproducibility but is not CSCV and must
-    not be interpreted as the paper-defined Probability of Backtest
-    Overfitting.
+    The series is split chronologically, then both halves are independently
+    resampled. ``probability`` is the fraction of paired bootstrap draws for
+    which ``boot_is_mean >= boot_oos_mean``. This gives a calibrated ~0.5
+    baseline for indistinguishable halves and approaches 1.0 for clear
+    in-sample degradation. It is a single-series heuristic, not the
+    paper-defined CSCV Probability of Backtest Overfitting.
     """
     valid = ic_series.dropna()
     n = len(valid)
@@ -361,7 +364,7 @@ def split_bootstrap_overfit_probability(
     for _ in range(n_bootstrap):
         boot_is = float(np.mean(rng.choice(is_vals, size=len(is_vals), replace=True)))
         boot_oos = float(np.mean(rng.choice(oos_vals, size=len(oos_vals), replace=True)))
-        if boot_is >= real_is_value and boot_oos < real_oos_value:
+        if boot_is >= boot_oos:
             overfit_count += 1
 
     value_drop = real_is_value - real_oos_value

@@ -13,7 +13,13 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
-from quant_core.accounting.ledger import apply_dividend, apply_fill, apply_split, realized_pnl
+from quant_core.accounting.ledger import (
+    apply_cash_adjustment,
+    apply_dividend,
+    apply_fill,
+    apply_split,
+    realized_pnl,
+)
 from quant_core.accounting.types import AccountState, Dividend, Fill, Position, Split
 from quant_core.accounting.valuation import mark_to_market, portfolio_equity, unrealized_pnl
 from tests.golden._harness import assert_golden
@@ -83,6 +89,18 @@ def test_golden_realized_pnl_branches():
         realized_pnl(Position(0.0, 0.0), Fill("X", 100.0, 10.0)),
     ]
     assert_golden("accounting.realized_pnl_branches", {"cases": 7}, values, rtol=RTOL, atol=ATOL)
+
+
+def test_golden_cash_adjustment():
+    account = AccountState(cash=100.0, positions=MappingProxyType({}))
+    new_account, entry = apply_cash_adjustment(account, -2.5)
+    assert_golden(
+        "accounting.cash_adjustment",
+        {"amount": -2.5},
+        [new_account.cash, entry.cash_delta, entry.realized_pnl],
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def test_golden_valuation():

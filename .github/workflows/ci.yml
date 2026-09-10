@@ -38,7 +38,7 @@ jobs:
         run: |
           python -c "
           import quant_core, sys
-          heavy = ('scipy', 'statsmodels', 'sklearn', 'pydantic', 'duckdb', 'pyarrow', 'dotenv', 'cvxpy')
+          heavy = ('scipy', 'statsmodels', 'sklearn', 'pydantic', 'duckdb', 'pyarrow', 'dotenv', 'cvxpy', 'talib', 'empyrical')
           leaked = [m for m in sys.modules if m.startswith(heavy)]
           assert not leaked, leaked
           "

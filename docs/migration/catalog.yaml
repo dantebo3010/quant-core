@@ -9,9 +9,21 @@
 #   batch        migration batch id (see CHANGELOG.md)
 #   source       source file(s) in the origin repo this was migrated from;
 #                [] means new code with no single-file source (e.g. exceptions.py)
-#   oracle       'analysis_v2' | 'scipy' | 'statsmodels' | 'sklearn' |
-#                'factor-portfolio-engine' | 'short-alpha-admission' |
-#                'analysis_v2+scipy' | 'none'
+#   oracle       'analysis_v2' | 'scipy' | 'statsmodels' | 'sklearn' | 'talib' |
+#                'empyrical' | 'factor-portfolio-engine' | 'short-alpha-admission' |
+#                'manual' | a '+'-joined combination (e.g. 'analysis_v2+scipy') |
+#                'none'. 'manual' (added Batch 30) means an independent
+#                hand-derived reference implementation checked against in
+#                tests/differential -- for a formula with no third-party
+#                library computing the same quantity under any name, this is
+#                what ADR-0006's "确定型只需独立预期结果" asks for: a second,
+#                independently-written computation, not necessarily a named
+#                library. Tier-2 functions (signals/accounting/market_rules/
+#                backtest conventions, see docs/roadmap.md) correctly have no
+#                oracle at all -- 'none' stays 'none' for those, since forcing
+#                a formula-comparison onto a deliberate convention choice
+#                would misrepresent what ADR-0006 requires for that tier
+#                (two real consumers, not an oracle).
 #   oracle_tests differential test file(s) that actually exercise this function;
 #                [] is honest when oracle is 'none' -- not every ported function
 #                has a second independent implementation to check against
@@ -56,8 +68,9 @@
   - analysis_v2/analysis_v2/backtesting/risk_benchmark.py
   - analysis_v2/analysis_v2/backtesting/risk_drawdown.py
   - analysis_v2/analysis_v2/backtesting/risk_volatility.py
-  oracle: none
-  oracle_tests: []
+  oracle: empyrical
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.capture_ratios
   consumers: []
@@ -65,19 +78,27 @@
   note: Up-capture still matches analysis_v2's calculate_capture_ratios; down-capture was corrected to
     preserve the strategy's own return sign (the source's abs()-on-both-sides formula silently reports
     downside *participation* as downside *protection*). Verified by unit tests (hand-computed, sign-preservation,
-    no-up-days edge case), not a differential oracle, since it now deliberately disagrees with the source
-    on down_capture. The exact source formula is preserved as legacy_capture_ratios.
+    no-up-days edge case). The exact source formula is preserved as legacy_capture_ratios. Batch 30 adds
+    a public oracle comparison too, and finds it diverges from empyrical.up_capture/down_capture -- not
+    merely by a convention tweak, but a genuinely different aggregation method (quant_core sums
+    strategy/benchmark returns on the masked subset; empyrical geometrically compounds and
+    fixed-annualizes each masked subset via annual_return, regardless of how many rows are in it). See
+    docs/numerical-comparison.md.
 - api: quant_core.evaluation.benchmark.treynor_ratio
   batch: B12
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: empyrical
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.treynor_ratio
   consumers: []
   status: migrated
   note: Uses the corrected alpha_beta's beta; no direct differential oracle. The analysis_v2-matching
-    original is preserved as legacy_treynor_ratio.
+    original is preserved as legacy_treynor_ratio. No library exposes "Treynor ratio"
+    directly (empyrical included); verified instead by composing empyrical's own
+    independently-checkable annual_return and beta into the same textbook formula
+    (Batch 30).
 - api: quant_core.evaluation.benchmark.rolling_beta
   batch: B12
   source:
@@ -212,13 +233,14 @@
   source:
   - analysis_v2/analysis_v2/core/ic_core.py
   - analysis_v2/analysis_v2/core/_ic_kernels.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_resampling_significance_vs_manual.py
   golden:
   - evaluation.ic_positive_ratio
   consumers: []
   status: migrated
-  note: no differential oracle
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.evaluation.ic.ic_decay
   batch: B3
   source:
@@ -236,54 +258,64 @@
   source:
   - analysis_v2/analysis_v2/core/ic_core.py
   - analysis_v2/analysis_v2/core/_ic_kernels.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_resampling_significance_vs_manual.py
   golden:
   - evaluation.ic_summary
   consumers: []
   status: migrated
-  note: no differential oracle (aggregation wrapper)
+  note: A pure composition of ic_mean/ic_std/ic_ir/ic_positive_ratio, each matching
+    an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.evaluation.performance.simple_returns
   batch: B2
   source:
   - analysis_v2/analysis_v2/core/metrics.py
   - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
   - analysis_v2/analysis_v2/backtesting/metrics.py
-  oracle: none
-  oracle_tests: []
+  oracle: empyrical
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.simple_returns
   - evaluation.simple_returns_5d
   consumers: []
   status: migrated
-  note: trivial derived transform, no differential oracle
+  note: Matches empyrical.simple_returns's values exactly once the leading row is
+    aligned -- the two disagree on shape (empyrical drops the necessarily-NaN
+    first row; quant_core keeps it as an explicit NaN of the same length as the
+    input), not on the formula (Batch 30).
 - api: quant_core.evaluation.performance.log_returns
   batch: B2
   source:
   - analysis_v2/analysis_v2/core/metrics.py
   - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
   - analysis_v2/analysis_v2/backtesting/metrics.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.log_returns
   consumers: []
   status: migrated
-  note: trivial derived transform, no differential oracle
+  note: No library computes "log_returns" under this contract (empyrical's API is
+    entirely simple-return-based); matches an independent np.diff(np.log(prices))
+    reference exactly (Batch 30).
 - api: quant_core.evaluation.performance.cumulative_nav
   batch: B2
   source:
   - analysis_v2/analysis_v2/core/metrics.py
   - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
   - analysis_v2/analysis_v2/backtesting/metrics.py
-  oracle: none
-  oracle_tests: []
+  oracle: empyrical
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.cumulative_nav
   consumers:
   - short-alpha-admission
   status: adopted
-  note: trivial derived transform, no differential oracle
+  note: Matches empyrical.cum_returns(returns, starting_value=1.0) exactly (Batch 30).
 - api: quant_core.evaluation.performance.annualized_return
   batch: B2
   source:
@@ -346,15 +378,18 @@
   - analysis_v2/analysis_v2/core/metrics.py
   - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
   - analysis_v2/analysis_v2/backtesting/metrics.py
-  oracle: none
-  oracle_tests: []
+  oracle: empyrical
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.drawdown_path
   - evaluation.drawdown_summary
   consumers:
   - short-alpha-admission
   status: adopted
-  note: new -- not a direct port, see CHANGELOG Batch 2
+  note: new -- not a direct port, see CHANGELOG Batch 2. Its max_drawdown scalar
+    matches empyrical.max_drawdown exactly regardless of NAV base (drawdown is
+    scale-invariant) (Batch 30).
 - api: quant_core.evaluation.performance.max_drawdown
   batch: B2
   source:
@@ -402,13 +437,14 @@
   - analysis_v2/analysis_v2/core/metrics.py
   - analysis_v2/analysis_v2/evaluation/robustness/metrics_daily.py
   - analysis_v2/analysis_v2/backtesting/metrics.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_performance_vs_empyrical.py
   golden:
   - evaluation.max_consecutive_losses
   consumers: []
   status: migrated
-  note: no differential oracle
+  note: Matches an independent run-length reference implementation exactly (Batch 30).
 - api: quant_core.evaluation.performance.turnover
   batch: B2
   source:
@@ -426,13 +462,16 @@
   batch: B3-cont+B4
   source:
   - analysis_v2/analysis_v2/core/ic_core.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_resampling_significance_vs_manual.py
   golden:
   - evaluation.block_bootstrap_mean
   consumers: []
   status: migrated
-  note: no differential oracle
+  note: Matches an independently re-implemented vectorized moving-block bootstrap
+    (sliding_window_view + fancy indexing, not the per-draw loop the source uses)
+    to float precision, driven by the same rng call sequence (Batch 30).
 - api: quant_core.evaluation.resampling.block_bootstrap_ic_test
   batch: B3-cont+B4
   source:
@@ -486,17 +525,22 @@
 - api: quant_core.evaluation.significance.probability_of_backtest_overfitting
   batch: B3-cont+B4
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_resampling_significance_vs_manual.py
   golden:
   - evaluation.pbo
   consumers: []
   status: migrated
-  note: Reimplemented as Combinatorially Symmetric Cross-Validation per Bailey, Borwein, Lopez de Prado
+  note: 'Reimplemented as Combinatorially Symmetric Cross-Validation per Bailey, Borwein, Lopez de Prado
     & Zhu (2015), not a port of any analysis_v2 function -- verified by unit/property/golden tests against
-    the paper's definition, no coded differential oracle. Takes a matrix of strategy paths, not analysis_v2's
-    raw factor/return panels. The former single-series bootstrap heuristic (analysis_v2's actual compute_pbo)
-    is preserved as split_bootstrap_overfit_probability.
+    the paper''s definition, no coded differential oracle. Takes a matrix of strategy paths, not analysis_v2''s
+    raw factor/return panels. The former single-series bootstrap heuristic (analysis_v2''s actual compute_pbo)
+    is preserved as split_bootstrap_overfit_probability. Batch 30 partially strengthens this: verified
+    against two of the paper''s own documented degenerate-case invariants (strategies with no true skill
+    difference -> PBO averages to ~0.5 over repeated trials; a strategy dominant at every observation
+    -> low PBO) -- an honest, narrower claim than a full independent CSCV re-implementation, which this
+    is not.'
 - api: quant_core.evaluation.significance.benjamini_hochberg
   batch: B3-cont+B4
   source: []
@@ -709,13 +753,15 @@
   - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
   - analysis_v2/analysis_v2/core/preprocess.py
   - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/factors/test_factors_vs_manual_and_statsmodels.py
   golden:
   - factors.demean
   consumers: []
   status: migrated
-  note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform
+  note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform.
+    Matches an independent per-date groupby('mean') reference formula exactly (Batch 30).
 - api: quant_core.factors.cross_section.quantile_bucket
   batch: B1
   source:
@@ -723,13 +769,15 @@
   - analysis_v2/analysis_v2/indicators/kernels/cross_sectional.py
   - analysis_v2/analysis_v2/core/preprocess.py
   - analysis_v2/analysis_v2/factors/expression/cross_sectional_ops.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/factors/test_factors_vs_manual_and_statsmodels.py
   golden:
   - factors.quantile_bucket
   consumers: []
   status: migrated
-  note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform
+  note: no direct source counterpart named in CHANGELOG Batch 1; trivial derived transform.
+    Matches an independent pd.qcut-based reference formula exactly (Batch 30).
 - api: quant_core.factors.group_ops.vector_neut
   batch: B8
   source:
@@ -767,13 +815,15 @@
   batch: B8
   source:
   - analysis_v2/analysis_v2/factors/expression/phase2_ops.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/factors/test_factors_vs_manual_and_statsmodels.py
   golden:
   - factors.group_vector_neut
   consumers: []
   status: migrated
-  note: no differential oracle
+  note: Matches an independent two-step reference (np.linalg.lstsq no-intercept
+    projection, then groupby('mean') subtraction) exactly (Batch 30).
 - api: quant_core.factors.group_ops.group_rank
   batch: B8
   source:
@@ -800,15 +850,18 @@
   batch: B1
   source:
   - analysis_v2/analysis_v2/factors/cross_section_ops.py::ind_neutralize
-  oracle: none
-  oracle_tests: []
+  oracle: statsmodels
+  oracle_tests:
+  - tests/differential/factors/test_factors_vs_manual_and_statsmodels.py
   golden:
   - factors.neutralize
   consumers: []
   status: migrated
   note: CHANGELOG Batch 1 claims this ports ind_neutralize unchanged, but no differential test actually
-    exercises it (confirmed by grep across tests/differential/** during B15 catalog construction) -- treat
-    the claim as unverified until a differential test is added
+    exercises it against analysis_v2 (confirmed by grep across tests/differential/** during B15 catalog
+    construction) -- that specific claim stays unverified. Batch 30 instead independently verifies the
+    per-date OLS-residual computation itself against statsmodels.api.OLS on the same rank-transformed
+    data and one-hot industry dummies, and finds an exact match.
 - api: quant_core.factors.transforms.ts_skewness
   batch: B8
   source:
@@ -945,52 +998,62 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.upper_shadow_ratio
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.candle.lower_shadow_ratio
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.lower_shadow_ratio
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.candle.close_location_value
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.close_location_value
   consumers: []
   status: migrated
+  note: Matches its own documented formula exactly, but is NOT the textbook Chaikin "Close Location Value" (which ranges [-1, 1] rather than this function's documented [0, 1]) -- an affine reparameterization of the same quantity, not a different one. See docs/numerical-comparison.md (Batch 30).
 - api: quant_core.indicators.candle.high_low_ratio
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.high_low_ratio
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.candle.close_open_ratio
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.close_open_ratio
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.channel.highest
   batch: B5
   source:
@@ -1017,22 +1080,26 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.hhv
   consumers: []
   status: migrated
+  note: Exact match against talib.MAX (Batch 30).
 - api: quant_core.indicators.channel.llv
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.llv
   consumers: []
   status: migrated
+  note: Exact match against talib.MIN (Batch 30).
 - api: quant_core.indicators.channel.boll
   batch: B5
   source:
@@ -1050,13 +1117,18 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.boll_width
   - indicators.boll_width_relative
   consumers: []
   status: migrated
+  note: Diverges from talib.BBANDS's band width by a constant, window-dependent
+    factor (sqrt(N/(N-1))) -- TA-Lib's stddev is population (ddof=0), quant_core's
+    is pandas' sample-stddev default (ddof=1). Verified exact match once that
+    documented factor is applied (Batch 30).
 - api: quant_core.indicators.channel.percentile_rank
   batch: B5
   source:
@@ -1072,32 +1144,38 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.distance_to_high
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.channel.distance_to_low
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.distance_to_low
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.channel.breakout_strength
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.breakout_strength
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.moving.ma
   batch: B5
   source:
@@ -1114,12 +1192,14 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.sma
   consumers: []
   status: migrated
+  note: Exact match against talib.SMA (Batch 30).
 - api: quant_core.indicators.moving.ema
   batch: B5
   source:
@@ -1273,23 +1353,32 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.dmi_minus
   - indicators.dmi_plus
   consumers: []
   status: migrated
+  note: Diverges from talib.PLUS_DI/MINUS_DI during warm-up (quant_core's adx()
+    smooths +DM/-DM/TR with a plain ewm(alpha=1/window, adjust=False) from bar 0,
+    not Wilder's own "seed with an unweighted mean of the first window values"
+    convention that quant_core's own atr() uses two functions above it in the
+    same module). The transient decays geometrically; verified converged to
+    within 1e-4 by ten window-lengths in (Batch 30).
 - api: quant_core.indicators.trend.ma_multi_align
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.ma_multi_align
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.ts_ops.ref
   batch: B7
   source:
@@ -1426,12 +1515,16 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.true_range
   consumers: []
   status: migrated
+  note: Exact match against talib.TRANGE from bar 1 onward. Bar 0 (no previous
+    close exists) diverges by design -- TA-Lib leaves it NaN, quant_core falls
+    back to that bar's own high-low range (Batch 30).
 - api: quant_core.indicators.volatility.atr
   batch: B5
   source:
@@ -1447,46 +1540,53 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: talib
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_talib.py
   golden:
   - indicators.atr_norm
   consumers: []
   status: migrated
-  note: known discrepancy from source (no sqrt(252) re-annualization); see CHANGELOG Batch 5
+  note: known discrepancy from source (no sqrt(252) re-annualization); see CHANGELOG
+    Batch 5. Also verified against talib.NATR/100 in the tail (away from atr()'s
+    own bar-zero warm-up divergence, see the true_range/atr notes) and away from
+    this function's own [0, 1] clip; matches to ~1e-3 relative there (Batch 30).
 - api: quant_core.indicators.volatility.parkinson_volatility
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_volatility_estimators_vs_published_formula.py
   golden:
   - indicators.parkinson
   consumers: []
   status: migrated
-  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
+  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5 Matches the published Parkinson (1980) high-low range estimator exactly, independently re-derived via an explicit per-row loop (Batch 30).
 - api: quant_core.indicators.volatility.garman_klass_volatility
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_volatility_estimators_vs_published_formula.py
   golden:
   - indicators.garman_klass
   consumers: []
   status: migrated
-  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
+  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5 Matches the published Garman-Klass (1980) OHLC estimator exactly, independently re-derived via an explicit per-row loop (Batch 30).
 - api: quant_core.indicators.volatility.rogers_satchell_volatility
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_volatility_estimators_vs_published_formula.py
   golden:
   - indicators.rogers_satchell
   consumers: []
   status: migrated
-  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5
+  note: signature changed (periods_per_year now required, no default); see CHANGELOG Batch 5 Matches the published Rogers-Satchell (1991) drift-independent OHLC estimator exactly, independently re-derived via an explicit per-row loop (Batch 30).
 - api: quant_core.indicators.volume.obv
   batch: B5
   source:
@@ -1535,43 +1635,50 @@
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.force_index
   consumers: []
   status: migrated
+  note: Matches Alexander Elder's textbook Force Index formula exactly (Batch 30).
 - api: quant_core.indicators.volume.vol_ratio
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.vol_ratio
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.indicators.volume.vol_ratio_cross
   batch: B5
   source:
   - analysis_v2/analysis_v2/indicators/indicators.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/indicators/test_indicators_vs_manual_formula.py
   golden:
   - indicators.vol_ratio_cross
   consumers: []
   status: migrated
+  note: Matches an independent numpy reference formula exactly (Batch 30).
 - api: quant_core.portfolio.weights.equal_weight
   batch: B6
   source:
   - analysis_v2/analysis_v2/backtesting/optimization.py
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.equal_weight
   consumers: []
   status: migrated
-  note: trivial derived transform, no differential oracle
+  note: trivial derived transform, no differential oracle Batch 30 adds a trivial independent formula check (1/n each, sums to 1).
 - api: quant_core.portfolio.weights.inverse_volatility_weights
   batch: B6
   source:
@@ -1890,15 +1997,26 @@
   batch: correctness-remediation
   source:
   - analysis_v2/analysis_v2/evaluation/statistics/robustness/pbo.py::compute_pbo
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/evaluation/test_resampling_significance_vs_manual.py
   golden:
   - evaluation.split_bootstrap_overfit
   consumers: []
   status: migrated
   note: 'This is what the earlier probability_of_backtest_overfitting catalog entry actually was: analysis_v2''s
     single-series split/bootstrap heuristic, no coded oracle. probability_of_backtest_overfitting itself
-    is now a from-the-paper CSCV reimplementation, not this function.'
+    is now a from-the-paper CSCV reimplementation, not this function. IMPORTANT finding from Batch 30''s
+    differential pass: the returned "probability" field does not appear to measure what its name promises.
+    Because it independently compares a bootstrap of IS to IS''s own realized mean AND a bootstrap of OOS
+    to OOS''s own realized mean (never IS against OOS directly), its null-case expectation is ~0.25 (the
+    product of two ~50% events), not the ~0.5 the name suggests -- and it stays near that same ~0.25 even
+    for an enormous, unambiguous IS-vs-OOS gap (means 0.05 vs -0.9, near-zero distributional overlap,
+    verified empirically). `oos_value_drop`/`oos_value_decay` in the same return dict do correctly track
+    the gap and may be the more trustworthy fields today. See docs/quality.md''s known-open-issues section
+    and docs/numerical-comparison.md. Not fixed here -- changing what "probability" measures is a numerical-semantics
+    change requiring its own major-version-scoped evaluation per docs/versioning.md, not something to
+    fold into an oracle-verification pass.'
 - api: quant_core.risk.covariance.constant_correlation_shrinkage
   batch: correctness-remediation
   source:
@@ -1918,8 +2036,9 @@
   batch: B17
   source:
   - analysis_v2/analysis_v2/backtesting/optimization.py::_mvo_solve
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_optimization_vs_closed_form.py
   golden:
   - portfolio.minimum_variance_weights
   - portfolio.minimum_variance_weights_constrained
@@ -1931,13 +2050,14 @@
     with weights still at the x0 guess) -- not independently trustworthy. Verified instead against the
     closed-form analytic minimum-variance solution in tests/unit and tests/property. B19 added exposure_matrix/exposure_bounds
     (continuous per-factor exposure bounds) and max_weights (per-asset liquidity/ADV cap on |w|, from
-    execution.liquidity.max_participation_weights) -- same _extra_constraints mechanism as group_membership/turnover_limit.
+    execution.liquidity.max_participation_weights) -- same _extra_constraints mechanism as group_membership/turnover_limit. Batch 30 verifies the wide-bounds (box constraint non-binding) case against the textbook closed-form unconstrained-minimum-variance solution w = Sigma^-1 1 / (1' Sigma^-1 1), independently derived via np.linalg.inv -- matches to solver tolerance.
 - api: quant_core.portfolio.optimization.mean_variance_weights
   batch: B17
   source:
   - analysis_v2/analysis_v2/backtesting/optimization.py::mean_variance_optimization
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_optimization_vs_closed_form.py
   golden:
   - portfolio.mean_variance_weights
   consumers: []
@@ -1948,13 +2068,14 @@
     see minimum_variance_weights's note and optimization.py's module docstring for the full finding. risk_aversion
     has no default (docs/versioning.md section 7), unlike the source's risk_aversion=1.0. B19 added exposure_matrix/exposure_bounds,
     max_weights (see minimum_variance_weights's note), and turnover_penalty (a soft cost-in-the-objective
-    alternative/complement to turnover_limit, requiring only previous_weights alongside it).
+    alternative/complement to turnover_limit, requiring only previous_weights alongside it). Batch 30 verifies the wide-bounds case against the closed-form KKT solution of the unconstrained (except sum(w)=1) Lagrangian, independently derived and solved via np.linalg.inv -- matches to solver tolerance.
 - api: quant_core.portfolio.optimization.risk_budget_weights
   batch: B17
   source:
   - analysis_v2/analysis_v2/backtesting/optimization.py::risk_parity_optimization
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_optimization_vs_closed_form.py
   golden:
   - portfolio.risk_budget_weights
   consumers: []
@@ -1964,12 +2085,16 @@
     risk_parity_optimization (SLSQP) was tested as a candidate oracle and found to report converged=True
     with per-asset risk contributions still ~20% apart, i.e. not actually at risk parity -- not independently
     trustworthy. Verified instead by checking realized risk contributions (via risk.contribution.risk_contribution)
-    match the requested budgets, in tests/property.
+    match the requested budgets, in tests/property. Batch 30 adds a genuine correctness check, not a
+    re-run of the coordinate-descent algorithm -- each asset's fractional risk contribution
+    w_i*(Sigma w)_i/(w'Sigma w) matches its target budget, the first-order condition the docstring
+    says the result satisfies.
 - api: quant_core.portfolio.optimization.maximum_sharpe_weights
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_optimization_vs_closed_form.py
   golden:
   - portfolio.maximum_sharpe_weights
   consumers: []
@@ -1978,12 +2103,13 @@
     (2007) SOCP change-of-variables reformulation (cvxpy, the 'solver' extra). Verified against the closed-form
     unconstrained tangency-portfolio solution (Sigma^-1(mu-rf), normalized) in tests/unit when bounds are wide
     enough not to bind. B19 added exposure_matrix/exposure_bounds and max_weights (see minimum_variance_weights's
-    note).
+    note). Batch 30 verifies the wide-bounds case against the closed-form tangency portfolio w = Sigma^-1(mu - risk_free*1), normalized to sum to 1 -- matches to the SOCP solver's own achieved tolerance (looser than the QP-based solvers above, since the y=k*w recovery division amplifies it).
 - api: quant_core.portfolio.optimization.tracking_error_weights
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_optimization_vs_closed_form.py
   golden:
   - portfolio.tracking_error_weights
   consumers: []
@@ -1991,19 +2117,20 @@
   note: New code, not a port -- mean-variance optimization applied to the active weight (w - benchmark_weights)
     instead of w directly. Shares mean_variance_weights' cvxpy QP machinery and its no-default risk_aversion
     rationale. B19 added exposure_matrix/exposure_bounds and max_weights (see minimum_variance_weights's
-    note); both apply to the absolute weight w, not the active weight w - benchmark_weights.
+    note); both apply to the absolute weight w, not the active weight w - benchmark_weights. Batch 30 verifies the wide-bounds case against the closed-form KKT solution of the active-weight Lagrangian, independently derived and solved via np.linalg.inv -- matches to solver tolerance.
 - api: quant_core.portfolio.diagnostics.validate_weights
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.validate_weights
   consumers: []
   status: migrated
   note: New code, not a port -- post-hoc constraint-residual diagnostic for any weights vector (not limited
     to this package's own optimizers), per docs/domains/07-portfolio.md's "约束与诊断" section. Hand-computed
-    residual arithmetic, no external oracle needed.
+    residual arithmetic, no external oracle needed. Batch 30 adds an independent hand-derived reference for every residual field (budget/bounds/group/turnover) -- matches exactly.
 - api: quant_core.risk.exposure.historical_var
   batch: B17
   source: []
@@ -2031,72 +2158,79 @@
 - api: quant_core.risk.exposure.factor_exposure
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/risk/test_exposure_vs_manual_formula.py
   golden:
   - risk.factor_exposure
   consumers: []
   status: migrated
-  note: New code -- trivial linear algebra (weights @ exposures), hand-computed samples in tests/unit.
+  note: New code -- trivial linear algebra (weights @ exposures), hand-computed samples in tests/unit. Batch 30 adds an independent element-by-element reference implementation (explicit Python sums, not numpy's @/einsum) as a coded differential test, matching exactly.
 - api: quant_core.risk.exposure.tracking_error
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/risk/test_exposure_vs_manual_formula.py
   golden:
   - risk.tracking_error
   consumers: []
   status: migrated
   note: New code -- ex-ante (risk-model) tracking error from a covariance matrix and static weights, distinct
     from evaluation.benchmark.information_ratio's ex-post realized-return-series tracking error. Trivial
-    quadratic form, hand-computed samples in tests/unit.
+    quadratic form, hand-computed samples in tests/unit. Batch 30 adds an independent element-by-element reference implementation (explicit Python sums, not numpy's @/einsum) as a coded differential test, matching exactly.
 - api: quant_core.risk.exposure.stress_pnl
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/risk/test_exposure_vs_manual_formula.py
   golden:
   - risk.stress_pnl_scenario_returns
   consumers: []
   status: migrated
-  note: New code -- linear scenario P&L (shocks @ positions), hand-computed samples in tests/unit.
+  note: New code -- linear scenario P&L (shocks @ positions), hand-computed samples in tests/unit. Batch 30 adds an independent element-by-element reference implementation (explicit Python sums, not numpy's @/einsum) as a coded differential test, matching exactly.
 - api: quant_core.risk.exposure.scenario_returns
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/risk/test_exposure_vs_manual_formula.py
   golden:
   - risk.stress_pnl_scenario_returns
   consumers: []
   status: migrated
   note: New code -- factor-shock-to-asset-return projection (factor_shocks @ exposures.T), hand-computed
-    samples in tests/unit.
+    samples in tests/unit. Batch 30 adds an independent element-by-element reference implementation (explicit Python sums, not numpy's @/einsum) as a coded differential test, matching exactly.
 - api: quant_core.execution.sizing.target_quantities
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/execution/test_sizing_liquidity_vs_manual_formula.py
   golden:
   - execution.target_quantities_trade_deltas
   consumers: []
   status: migrated
   note: New code -- pure arithmetic (weights*equity/(prices*multipliers)), the "目标到交易" family docs/domains/08-execution.md
-    named but B14 didn't yet implement. Hand-computed samples in tests/unit.
+    named but B14 didn't yet implement. Hand-computed samples in tests/unit. Batch 30 adds a coded differential test against an independent reference formula (with and without multipliers), matching exactly.
 - api: quant_core.execution.sizing.trade_deltas
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/execution/test_sizing_liquidity_vs_manual_formula.py
   golden:
   - execution.target_quantities_trade_deltas
   consumers: []
   status: migrated
-  note: New code -- target minus current, hand-computed samples in tests/unit.
+  note: New code -- target minus current, hand-computed samples in tests/unit. Batch 30 adds a coded differential test, matching exactly.
 - api: quant_core.execution.sizing.round_lots
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/execution/test_sizing_liquidity_vs_manual_formula.py
   golden:
   - execution.round_lots
   - market_rules.round_to_lot
@@ -2106,18 +2240,19 @@
     hand-computed samples in tests/unit. investment-platform's research/01_stock_reversal_tplus1 does
     consume this, but through the quant_core.market_rules.sizing.round_to_lot alias rather than this
     module path, so check C's import grep structurally cannot see it -- `consumers` stays [] rather than
-    carrying a claim the checker would have to be told to believe.
+    carrying a claim the checker would have to be told to believe. Batch 30 adds a coded differential test against an independent reference for all three rounding methods, matching exactly.
 - api: quant_core.execution.sizing.filter_minimum_notional
   batch: B17
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/execution/test_sizing_liquidity_vs_manual_formula.py
   golden:
   - execution.filter_minimum_notional
   consumers: []
   status: migrated
   note: New code -- zero out trades below a notional threshold. The algorithm is Tier 1; 'minimum' itself
-    has no default per ADR-0006's formula-vs-convention split.
+    has no default per ADR-0006's formula-vs-convention split. Batch 30 adds a coded differential test for the (Tier 1) algorithm against an independent reference, matching exactly.
 - api: quant_core.execution.fills.fill_at_price
   batch: B17
   source: []
@@ -2169,24 +2304,28 @@
 - api: quant_core.signals.crossover.cross_above
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/signals/test_crossover_vs_manual_formula.py
   golden:
   - signals.cross_above
   consumers: []
   status: migrated
   note: Thin wrapper over the already-migrated indicators.ts_ops.cross (B5); no separate oracle needed since
-    it delegates entirely.
+    it delegates entirely. Batch 30 adds a coded differential test against an independent reference
+    formula -- this one function in an otherwise Tier-2 module (see the package docstring) is itself
+    an unambiguous boolean-crossing condition, unlike its neighbors -- see docs/numerical-comparison.md.
 - api: quant_core.signals.crossover.cross_below
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/signals/test_crossover_vs_manual_formula.py
   golden:
   - signals.cross_below
   consumers: []
   status: migrated
-  note: cross_above(right, left); same delegation as cross_above.
+  note: cross_above(right, left); same delegation as cross_above. Batch 30 adds a coded differential test against an independent reference formula, matching exactly.
 - api: quant_core.signals.threshold.threshold_signal
   batch: B18
   source: []
@@ -2303,14 +2442,15 @@
 - api: quant_core.market_rules.settlement.settlement_date
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/market_rules/test_sessions_settlement_vs_manual_formula.py
   golden:
   - market_rules.settlement_date
   consumers: []
   status: migrated
   note: New code. trade_date must itself be a session in the given calendar (raises otherwise); walking past
-    the end of the calendar also raises.
+    the end of the calendar also raises. Batch 30 adds a coded differential test against an independent index-lookup reference, matching exactly.
 - api: quant_core.market_rules.settlement.sellable_quantity
   batch: B18
   source: []
@@ -2326,42 +2466,46 @@
 - api: quant_core.market_rules.sizing.meets_minimum
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/market_rules/test_sessions_settlement_vs_manual_formula.py
   golden:
   - market_rules.meets_minimum
   consumers:
   - investment-platform
   status: migrated
   note: New code. Boolean judgment (can this order be placed), distinct from execution.sizing.filter_minimum_notional's
-    filtered array.
+    filtered array. Batch 30 adds a coded differential test against an independent reference formula, matching exactly.
 - api: quant_core.market_rules.sessions.in_session
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/market_rules/test_sessions_settlement_vs_manual_formula.py
   golden:
   - market_rules.in_session
   consumers: []
   status: migrated
   note: New code. sessions is a caller-supplied list of (start, end) timestamp pairs, inclusive both ends;
-    no built-in session table for any market.
+    no built-in session table for any market. Batch 30 adds a coded differential test against an independent interval-membership reference, matching exactly.
 - api: quant_core.market_rules.sessions.session_of
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/market_rules/test_sessions_settlement_vs_manual_formula.py
   golden:
   - market_rules.session_of
   consumers: []
   status: migrated
   note: New code. Returns the first matching session index or pd.NA; only observable tie-break is non-overlapping
-    sessions (the normal case) never triggers it.
+    sessions (the normal case) never triggers it. Batch 30 adds a coded differential test against an independent first-match-lookup reference, matching exactly.
 - api: quant_core.accounting.ledger.apply_fill
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_ledger_vs_manual_formula.py
   golden:
   - accounting.position_lifecycle
   consumers:
@@ -2371,74 +2515,80 @@
     documented choices among several docs/domains/09-accounting.md left open; see
     quant_core/accounting/types.py's module docstring. Handles opening, adding, reducing, exact-closing, and
     flipping a position; cash identity (new_state.cash == old_state.cash + entry.cash_delta) verified in
-    tests/property.
+    tests/property. Batch 30 adds a coded differential test against an independent reference for the average-cost update, cash delta, and realized P&L across open/add/partial-close/close-and-flip cases -- matches exactly.
 - api: quant_core.accounting.ledger.apply_dividend
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_ledger_vs_manual_formula.py
   golden:
   - accounting.position_lifecycle
   consumers:
   - investment-platform
   status: migrated
   note: New code. cash_delta = quantity * amount_per_share (negative for a short position, which owes the
-    dividend); does not change the position.
+    dividend); does not change the position. Batch 30 adds a coded differential test, matching exactly.
 - api: quant_core.accounting.ledger.apply_split
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_ledger_vs_manual_formula.py
   golden:
   - accounting.position_lifecycle
   consumers:
   - investment-platform
   status: migrated
   note: New code. quantity *= ratio, avg_cost /= ratio -- conserves quantity*avg_cost exactly; verified as
-    a property (also conserves quantity*price at any price) in tests/property.
+    a property (also conserves quantity*price at any price) in tests/property. Batch 30 adds a coded differential test confirming both the formula and the exact cost-basis conservation it claims.
 - api: quant_core.accounting.ledger.realized_pnl
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_valuation_vs_manual_formula.py
   golden:
   - accounting.realized_pnl_branches
   consumers: []
   status: migrated
   note: New code. Standalone exposure of the realized-P&L calculation apply_fill uses internally, for callers
-    who want it without a state transition.
+    who want it without a state transition. Batch 30 adds an independent hand-derived reference formula for the average-cost-costing arithmetic itself (given that convention as fixed) -- matches exactly across opening/adding/partial-close/full-close cases.
 - api: quant_core.accounting.valuation.unrealized_pnl
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_valuation_vs_manual_formula.py
   golden:
   - accounting.valuation
   consumers: []
   status: migrated
-  note: New code. quantity * (price - avg_cost); trivial, hand-computed samples in tests/unit.
+  note: New code. quantity * (price - avg_cost); trivial, hand-computed samples in tests/unit. Batch 30 adds a coded differential test for this exact formula, matching exactly.
 - api: quant_core.accounting.valuation.mark_to_market
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_valuation_vs_manual_formula.py
   golden:
   - accounting.valuation
   consumers: []
   status: migrated
   note: New code. Per-symbol unrealized_pnl over every position in an account; raises (not silently skips)
-    on a missing price.
+    on a missing price. Batch 30 adds a coded differential test against an independent per-symbol reference, matching exactly.
 - api: quant_core.accounting.valuation.portfolio_equity
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/accounting/test_valuation_vs_manual_formula.py
   golden:
   - accounting.valuation
   consumers:
   - investment-platform
   status: migrated
-  note: New code. cash + market value of every position at given prices.
+  note: New code. cash + market value of every position at given prices. Batch 30 adds a coded differential test against an independent reference, matching exactly.
 - api: quant_core.backtest.vectorized.backtest_weights
   batch: B18
   source: []
@@ -2470,67 +2620,73 @@
 - api: quant_core.backtest.folding.fold_events
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/backtest/test_folding_comparison_vs_manual_formula.py
   golden:
   - backtest.fold_events
   consumers:
   - investment-platform
   status: migrated
   note: New code. A generic left-fold with no financial semantics of its own; verified against a manual loop
-    in tests/property.
+    in tests/property. Batch 30 adds a coded differential test against an independent manual-loop reference, matching exactly.
 - api: quant_core.backtest.comparison.compare_paths
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/backtest/test_folding_comparison_vs_manual_formula.py
   golden:
   - backtest.compare_paths
   consumers:
   - investment-platform
   status: migrated
   note: New code. Aligns and (by default) normalizes several equity curves to a common start value of 1.0
-    for comparison.
+    for comparison. Batch 30 adds a coded differential test against an independent normalization reference (both normalize=True and False), matching exactly.
 - api: quant_core.backtest.comparison.reconcile_vectorized_and_event_results
   batch: B18
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/backtest/test_folding_comparison_vs_manual_formula.py
   golden:
   - backtest.reconciliation
   consumers:
   - investment-platform
   status: migrated
-  note: New code. Raises on an index mismatch rather than silently dropping unmatched points.
+  note: New code. Raises on an index mismatch rather than silently dropping unmatched points. Batch 30 adds a coded differential test against an independent reference, matching exactly.
 - api: quant_core.timeseries.calendar.shift_sessions
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/timeseries/test_calendar_universe_vs_manual_formula.py
   golden:
   - timeseries.shift_sessions
   consumers: []
   status: migrated
   note: New code. Shifts each date by a signed number of trading sessions against a caller-supplied session
     calendar (np.searchsorted-based); raises on a date not itself a session or on a shift landing outside
-    the calendar's range, rather than silently clamping or extrapolating.
+    the calendar's range, rather than silently clamping or extrapolating. Batch 30 adds a coded differential test against an independent hand-derived reference (a mechanically different code path -- e.g. a per-row Python loop rather than quant_core's own vectorized construction) -- matches exactly.
 - api: quant_core.timeseries.universe.dynamic_universe_mask
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/timeseries/test_calendar_universe_vs_manual_formula.py
   golden:
   - timeseries.dynamic_universe_mask
   consumers:
   - investment-platform
   status: migrated
   note: New code. Point-in-time membership mask over a (date, symbol) panel from explicit entry/exit date
-    ranges; a symbol with no recorded exit stays a member through the panel's last date.
+    ranges; a symbol with no recorded exit stays a member through the panel's last date. Batch 30 adds a coded differential test against an independent hand-derived reference (a mechanically different code path -- e.g. a per-row Python loop rather than quant_core's own vectorized construction) -- matches exactly.
 - api: quant_core.timeseries.universe.adjust_for_splits
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/timeseries/test_calendar_universe_vs_manual_formula.py
   golden:
   - timeseries.adjust_for_splits
   - timeseries.adjust_for_splits_two
@@ -2538,23 +2694,25 @@
   status: migrated
   note: New code. Backward split adjustment -- divides every price strictly before an ex-date by that date's
     cumulative split ratio; verified by the identity that adjusted-price * adjusted-quantity is invariant
-    across a split in tests/property.
+    across a split in tests/property. Batch 30 adds a coded differential test against an independent hand-derived reference (a mechanically different code path -- e.g. a per-row Python loop rather than quant_core's own vectorized construction) -- matches exactly.
 - api: quant_core.timeseries.universe.adjust_for_dividends
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/timeseries/test_calendar_universe_vs_manual_formula.py
   golden:
   - timeseries.adjust_for_dividends
   consumers: []
   status: migrated
   note: New code. Backward dividend adjustment -- multiplies every price strictly before an ex-date by (1
-    - dividend / reference_price), compounded across all applicable ex-dates.
+    - dividend / reference_price), compounded across all applicable ex-dates. Batch 30 adds a coded differential test against an independent hand-derived reference (a mechanically different code path -- e.g. a per-row Python loop rather than quant_core's own vectorized construction) -- matches exactly.
 - api: quant_core.timeseries.universe.delisting_return
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/timeseries/test_calendar_universe_vs_manual_formula.py
   golden:
   - timeseries.delisting_return
   consumers:
@@ -2562,7 +2720,7 @@
   status: migrated
   note: New code. Applies a caller-supplied delisting-return assumption on a symbol's last held date rather
     than silently treating a delisting as a zero-return event; the assumption itself (e.g. -1.0 for total
-    loss, or a recovery-rate estimate) has no default (docs/versioning.md section 7).
+    loss, or a recovery-rate estimate) has no default (docs/versioning.md section 7). Batch 30 adds a coded differential test against an independent hand-derived reference (a mechanically different code path -- e.g. a per-row Python loop rather than quant_core's own vectorized construction) -- matches exactly.
 - api: quant_core.signals.alpha.combine_alpha_outputs
   batch: B19
   source: []
@@ -2578,30 +2736,33 @@
 - api: quant_core.portfolio.expected_returns.historical_mean_return
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.historical_mean_return
   consumers: []
   status: migrated
   note: New code. Annualized simple historical mean return per asset (mean(returns) * periods_per_year);
-    periods_per_year has no default (docs/versioning.md section 7).
+    periods_per_year has no default (docs/versioning.md section 7). Batch 30 adds an independent per-column-sum reference formula -- matches exactly.
 - api: quant_core.portfolio.expected_returns.ewma_expected_return
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.ewma_expected_return
   consumers: []
   status: migrated
   note: New code. Annualized exponentially-weighted mean return per asset; halflife and periods_per_year
-    both have no default.
+    both have no default. Batch 30 adds an independent reference formula (explicit per-column weighted sum, not quant_core's own vectorized weighting) -- matches exactly.
 - api: quant_core.portfolio.expected_returns.black_litterman_posterior
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_optimization_vs_closed_form.py
   golden:
   - portfolio.black_litterman
   consumers: []
@@ -2610,41 +2771,44 @@
     @ [(tau*Sigma)^-1 @ pi + P'*Omega^-1 @ Q], pi = risk_aversion * Sigma @ market_weights); tau/views_uncertainty
     have no default -- both are subjective-confidence business inputs, not numerically-neutral constants.
     Verified against the textbook formula (matrix identity) and the no-views-reduces-to-prior degenerate
-    case in tests/unit.
+    case in tests/unit. Batch 30 adds an independent solve of the same closed form via np.linalg.solve on the block system (rather than however quant_core's own implementation composes np.linalg.inv internally) -- matches exactly.
 - api: quant_core.portfolio.scoring.rank_weights
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.rank_weights
   consumers: []
   status: migrated
   note: New code. Cross-sectional rank-based score-to-weight conversion, explicitly one of several named
     alternatives (see module docstring) rather than a single vague "score_weights" default -- the user's
-    strategic-analysis message explicitly warned against providing one ambiguous default formula.
+    strategic-analysis message explicitly warned against providing one ambiguous default formula. Batch 30 adds an independent reference formula for both long_only and long_short conventions -- matches exactly.
 - api: quant_core.portfolio.scoring.zscore_weights
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.zscore_weights
   consumers: []
   status: migrated
   note: New code. Cross-sectional z-score-based score-to-weight conversion; see rank_weights's note on why
-    this is one of several named alternatives, not a single default.
+    this is one of several named alternatives, not a single default. Batch 30 adds an independent reference formula for both long_short and long_only-clipped conventions -- matches exactly.
 - api: quant_core.portfolio.scoring.softmax_weights
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.softmax_weights
   consumers: []
   status: migrated
   note: New code. Softmax score-to-weight conversion with an explicit temperature parameter (no default --
-    a business risk-preference choice); see rank_weights's note.
+    a business risk-preference choice); see rank_weights's note. Batch 30 adds an independent reference formula -- matches exactly.
 - api: quant_core.portfolio.hrp.hierarchical_risk_parity_weights
   batch: B19
   source: []
@@ -2662,8 +2826,9 @@
 - api: quant_core.portfolio.scaling.volatility_target_weights
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/portfolio/test_weights_scoring_vs_manual_formula.py
   golden:
   - portfolio.volatility_target
   - portfolio.volatility_target_capped
@@ -2671,19 +2836,20 @@
   status: migrated
   note: New code. Post-hoc uniform leverage/de-leverage of an already-solved weight vector to hit a volatility
     target, without re-solving the underlying optimization; raises rather than silently producing infinite
-    leverage when current volatility is exactly zero.
+    leverage when current volatility is exactly zero. Batch 30 adds an independent reference formula, including the max_leverage cap -- matches exactly.
 - api: quant_core.execution.liquidity.max_participation_weights
   batch: B19
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/execution/test_sizing_liquidity_vs_manual_formula.py
   golden:
   - execution.max_participation_weights
   consumers: []
   status: migrated
   note: New code. Per-asset weight cap implied by a participation-rate budget (max_participation * adv /
     aum), feeding directly into portfolio.optimization's max_weights parameter; max_participation has no
-    default (a liquidity-risk-tolerance choice, docs/versioning.md section 7).
+    default (a liquidity-risk-tolerance choice, docs/versioning.md section 7). Batch 30 adds a coded differential test, including the non-positive-ADV zero-cap case, matching exactly.
 - api: quant_core.attribution.brinson.brinson_attribution
   batch: B19
   source:
@@ -2771,26 +2937,28 @@
 - api: quant_core.factors.construction.value_ratio
   batch: B25
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/factors/test_factors_vs_manual_and_statsmodels.py
   golden:
   - factors.value_ratio
   consumers: []
   status: migrated
   note: No source counterpart -- a plain ratio with an explicit zero-denominator policy (nan/zero/raise), the shared
     shape for value factors like earnings yield or book-to-market. Verified by hand-computed samples covering all
-    three policies.
+    three policies. Verified by an independent differential test in Batch 30.
 - api: quant_core.factors.combine.combine_factors
   batch: B25
   source: []
-  oracle: none
-  oracle_tests: []
+  oracle: manual
+  oracle_tests:
+  - tests/differential/factors/test_factors_vs_manual_and_statsmodels.py
   golden:
   - factors.combine_factors
   consumers: []
   status: migrated
   note: No source counterpart -- a pure weighted-sum primitive (docs/domains/03-factors.md's combine_factors
-    candidate). Does not select weights from historical performance. Verified by hand-computed samples.
+    candidate). Does not select weights from historical performance. Verified by hand-computed samples. Verified by an independent differential test in Batch 30.
 - api: quant_core.indicators.ts_ops.dma
   batch: B26
   source:

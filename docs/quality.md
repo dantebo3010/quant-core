@@ -77,3 +77,18 @@ notebook 示例、路线图条目和尚未落地的未来项目不计入。迁�
   pandas 关于“对象类型数组隐式降级”的同一族 `FutureWarning`——但那三处已确认改为
   `.where(condition.notna(), False)` 后输出逐位相同（golden 锚点未变），属于纯粹的
   实现变更（patch），不在此已知问题之列。
+- **`evaluation.significance.split_bootstrap_overfit_probability` 的 `probability`
+  字段可能没有测量它名字承诺的东西**：这是在为 97 个 `oracle: none` 目录项补充独立
+  oracle 的过程中发现的（见 `docs/migration/catalog.yaml` 该函数条目、
+  `tests/differential/evaluation/test_resampling_significance_vs_manual.py`）。
+  该字段的定义是"独立地对 IS 做一次 bootstrap 并与 IS 自身实际均值比较，同时独立地对
+  OOS 做一次 bootstrap 并与 OOS 自身实际均值比较，两者同时成立才计一次"——因为两次比较
+  各自都只跟"该样本自己的实际均值"比，从未把 IS 和 OOS 相互比较过，所以它在零假设下
+  （IS 与 OOS 无真实差异）的期望值是两个约 50% 独立事件的乘积，约 0.25，而不是名字暗示
+  的 0.5；更值得注意的是：即使人为构造一个 IS 均值 0.05、OOS 均值 -0.9（分布几乎完全不
+  重叠）的极端退化场景，这个字段仍然停留在约 0.25 附近，跟零假设场景在统计上无法区分——
+  也就是说它可能对"IS 相对 OOS 到底退化了多少"完全不敏感。同一返回字典里的
+  `oos_value_drop`/`oos_value_decay` 确实正确反映了退化幅度，可能是目前更值得信赖的字段。
+  这不是本次顺手修的问题：改变 `probability` 字段的定义本身就是一次数值语义变更，需要
+  单独评估对下游历史结论的影响并走主版本号，比 `pct_change` 那条更复杂（后者只是显式化
+  一个隐式默认值，这里是要重新设计统计量本身）。

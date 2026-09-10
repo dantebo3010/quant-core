@@ -1,0 +1,98 @@
+site_name: quant-core
+site_description: Stateless quantitative computing components
+repo_url: https://github.com/yuping322/quant-core
+repo_name: yuping322/quant-core
+edit_uri: edit/main/docs/
+docs_dir: docs
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - content.action.edit
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: false
+            show_bases: false
+            merge_init_into_class: true
+            separate_signature: true
+            show_signature_annotations: true
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Design:
+      - Architecture overview: architecture.md
+      - Module naming and boundaries: naming.md
+      - API design: api-design.md
+      - Engineering quality: quality.md
+      - Versioning and numerical semantics: versioning.md
+      - Roadmap: roadmap.md
+      - Open-source project comparisons: references.md
+  - Domain notes:
+      - Time Series: domains/01-timeseries.md
+      - Indicators: domains/02-indicators.md
+      - Factors: domains/03-factors.md
+      - Signals: domains/04-signals.md
+      - Evaluation: domains/05-evaluation.md
+      - Risk: domains/06-risk.md
+      - Portfolio: domains/07-portfolio.md
+      - Execution: domains/08-execution.md
+      - Accounting: domains/09-accounting.md
+      - Backtest: domains/10-backtest.md
+      - Market Rules: domains/11-market-rules.md
+      - Attribution: domains/12-attribution.md
+  - API reference:
+      - Time Series: reference/timeseries.md
+      - Indicators: reference/indicators.md
+      - Factors: reference/factors.md
+      - Signals: reference/signals.md
+      - Evaluation: reference/evaluation.md
+      - Risk: reference/risk.md
+      - Portfolio: reference/portfolio.md
+      - Execution: reference/execution.md
+      - Accounting: reference/accounting.md
+      - Backtest: reference/backtest.md
+      - Market Rules: reference/market_rules.md
+      - Attribution: reference/attribution.md
+  - Decisions (ADRs):
+      - "0001: Stateless functional core": decisions/0001-stateless-functional-core.md
+      - "0002: Single package": decisions/0002-single-package.md
+      - "0003: I/O and business logic outside": decisions/0003-io-and-business-outside.md
+      - "0004: Consumer-driven admission": decisions/0004-consumer-driven-admission.md
+      - "0005: Market rules as an independent module": decisions/0005-market-rules-module.md
+      - "0006: Admission tiers by correctness source": decisions/0006-admission-tiers.md
+  - Research and migration:
+      - Domain implementation survey: research/domain-implementation-survey.md
+      - Migration inventory: migration/inventory.md
+      - Migration plan: migration/plan.md
+      - Technical spec: migration/technical-spec.md
+      - Factor-core plan: migration/factor-core-plan.md
+  - Development log: development-log.md

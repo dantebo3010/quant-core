@@ -1,0 +1,22 @@
+# pre-commit run --all-files   (or: pre-commit install, to run on every commit)
+#
+# Mirrors the fast, local part of .github/workflows/ci.yml's static-checks
+# job -- ruff lint, ruff format, and mypy -- so a contributor catches these
+# before pushing instead of waiting on CI. It deliberately does NOT run
+# pytest (too slow for a pre-commit hook) or the doc/catalog/snapshot
+# scripts (they need the package installed, not just these tools) -- see
+# CONTRIBUTING.md for the full pre-PR checklist.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.8
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.19.1
+    hooks:
+      - id: mypy
+        files: ^src/quant_core/
+        additional_dependencies: [numpy>=1.26, pandas>=2.2]

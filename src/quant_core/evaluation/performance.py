@@ -42,9 +42,7 @@ def cumulative_nav(returns: pd.Series, *, initial: float = 1.0) -> pd.Series:
     return initial * (1.0 + returns.fillna(0.0)).cumprod()
 
 
-def annualized_return(
-    returns: pd.Series, *, periods_per_year: float, method: str
-) -> float:
+def annualized_return(returns: pd.Series, *, periods_per_year: float, method: str) -> float:
     """Annualized return.
 
     Parameters
@@ -68,7 +66,9 @@ def annualized_return(
         n = len(valid)
         cum = float((1.0 + valid).prod())
         return float(cum ** (periods_per_year / n) - 1.0)
-    raise ValueError(f"annualized_return: unknown method {method!r}, expected 'arithmetic' or 'geometric'")
+    raise ValueError(
+        f"annualized_return: unknown method {method!r}, expected 'arithmetic' or 'geometric'"
+    )
 
 
 def annualized_volatility(returns: pd.Series, *, periods_per_year: float, ddof: int = 0) -> float:
@@ -129,7 +129,9 @@ def sharpe_ratio(
         if ann_vol == 0:
             return 0.0
         return float((ann_ret - risk_free) / ann_vol)
-    raise ValueError(f"sharpe_ratio: unknown method {method!r}, expected 'arithmetic' or 'geometric'")
+    raise ValueError(
+        f"sharpe_ratio: unknown method {method!r}, expected 'arithmetic' or 'geometric'"
+    )
 
 
 def sortino_ratio(
@@ -185,7 +187,9 @@ def drawdown_series(nav: pd.Series) -> DrawdownResult:
         recovery_pos = nav.index.get_loc(recovered.index[0])
         recovery_periods = int(recovery_pos - trough_pos)
 
-    return DrawdownResult(series=dd, max_drawdown=mdd, trough_index=trough_idx, recovery_periods=recovery_periods)
+    return DrawdownResult(
+        series=dd, max_drawdown=mdd, trough_index=trough_idx, recovery_periods=recovery_periods
+    )
 
 
 def max_drawdown(returns: pd.Series, *, method: str = "geometric") -> float:
@@ -212,7 +216,9 @@ def max_drawdown(returns: pd.Series, *, method: str = "geometric") -> float:
         nav = (1.0 + valid).cumprod()
         peak = nav.cummax()
         return float((nav / peak - 1.0).min())
-    raise ValueError(f"max_drawdown: unknown method {method!r}, expected 'geometric' or 'arithmetic'")
+    raise ValueError(
+        f"max_drawdown: unknown method {method!r}, expected 'geometric' or 'arithmetic'"
+    )
 
 
 def calmar_ratio(returns: pd.Series, *, periods_per_year: float) -> float:

@@ -79,7 +79,9 @@ def test_purged_kfold_split_embargo_gap_maintained_no_leakage():
     for f in folds:
         # The embargo+purge gap between the last training position used
         # and the first test position used must be at least embargo+purge.
-        assert f.test_start - f.train_end >= 3  # purge alone (embargo already removed from train_end)
+        assert (
+            f.test_start - f.train_end >= 3
+        )  # purge alone (embargo already removed from train_end)
         assert f.train_start < f.train_end
         assert f.test_start < f.test_end
 

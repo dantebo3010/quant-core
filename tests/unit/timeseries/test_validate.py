@@ -79,13 +79,17 @@ def test_null_ratio_empty_is_zero():
 
 def test_date_range_mask_hand_computed():
     dates = pd.Series(pd.to_datetime(["1989-01-01", "2020-01-01", "2099-01-01"]))
-    result = date_range_mask(dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01"))
+    result = date_range_mask(
+        dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01")
+    )
     np.testing.assert_array_equal(result.to_numpy(), [True, False, True])
 
 
 def test_date_range_mask_unparseable_not_flagged():
     dates = pd.Series(["not-a-date", "2020-01-01"])
-    result = date_range_mask(dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01"))
+    result = date_range_mask(
+        dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01")
+    )
     assert not result.iloc[0]
     assert not result.iloc[1]
 
@@ -115,9 +119,7 @@ def test_field_discrepancy_within_abs_tol():
 
 
 def test_field_discrepancy_within_rel_tol():
-    _abs_diff, _rel_diff, within = field_discrepancy(
-        100.0, 101.0, abs_tol=0.0, rel_tol=0.02
-    )
+    _abs_diff, _rel_diff, within = field_discrepancy(100.0, 101.0, abs_tol=0.0, rel_tol=0.02)
     assert within is True
 
 

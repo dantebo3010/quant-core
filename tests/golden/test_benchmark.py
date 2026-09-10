@@ -50,7 +50,9 @@ def test_golden_alpha_beta():
 def test_golden_information_ratio():
     strat, bench = _strat_bench(502)
     result = information_ratio(strat, bench, periods_per_year=252)
-    assert_golden("evaluation.information_ratio", {"seed": [502]}, list(result), rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.information_ratio", {"seed": [502]}, list(result), rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_capture_ratios():
@@ -133,9 +135,7 @@ def _legacy_pair(series_factory):
 
 def test_golden_legacy_alpha_beta(series_factory):
     strategy, benchmark = _legacy_pair(series_factory)
-    alpha, beta = legacy_alpha_beta(
-        strategy, benchmark, periods_per_year=252, min_observations=20
-    )
+    alpha, beta = legacy_alpha_beta(strategy, benchmark, periods_per_year=252, min_observations=20)
     assert_golden("evaluation.legacy_alpha", {"seed": [901, 902]}, alpha, rtol=RTOL, atol=ATOL)
     assert_golden("evaluation.legacy_beta", {"seed": [901, 902]}, beta, rtol=RTOL, atol=ATOL)
 
@@ -144,7 +144,9 @@ def test_golden_legacy_capture_ratios(series_factory):
     strategy, benchmark = _legacy_pair(series_factory)
     up, down = legacy_capture_ratios(strategy, benchmark)
     assert_golden("evaluation.legacy_up_capture", {"seed": [901, 902]}, up, rtol=RTOL, atol=ATOL)
-    assert_golden("evaluation.legacy_down_capture", {"seed": [901, 902]}, down, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "evaluation.legacy_down_capture", {"seed": [901, 902]}, down, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_legacy_treynor_ratio(series_factory):

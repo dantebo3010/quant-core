@@ -45,7 +45,9 @@ def test_golden_null_and_duplicate_key_mask():
     null_mask = null_key_mask(frame, ["a", "b"])
     dup_mask = duplicate_key_mask(frame, ["a", "b"])
     flat = [float(x) for x in null_mask] + [float(x) for x in dup_mask]
-    assert_golden("timeseries.null_and_duplicate_key_mask", {"seed": [1002]}, flat, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "timeseries.null_and_duplicate_key_mask", {"seed": [1002]}, flat, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_null_ratio():
@@ -61,15 +63,29 @@ def test_golden_date_range_mask():
     rng = np.random.default_rng(1004)
     base = pd.Timestamp("2010-01-01")
     dates = pd.Series(base + pd.to_timedelta(rng.integers(-15000, 8000, size=50), unit="D"))
-    result = date_range_mask(dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2025-01-01"))
-    assert_golden("timeseries.date_range_mask", {"seed": [1004]}, [float(x) for x in result], rtol=RTOL, atol=ATOL)
+    result = date_range_mask(
+        dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2025-01-01")
+    )
+    assert_golden(
+        "timeseries.date_range_mask",
+        {"seed": [1004]},
+        [float(x) for x in result],
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def test_golden_unit_sanity_mask():
     rng = np.random.default_rng(1005)
     values = pd.Series(rng.uniform(-2, 5, size=50))
     result = unit_sanity_mask(values, floor=1.0)
-    assert_golden("timeseries.unit_sanity_mask", {"seed": [1005]}, [float(x) for x in result], rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "timeseries.unit_sanity_mask",
+        {"seed": [1005]},
+        [float(x) for x in result],
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def test_golden_field_discrepancy():

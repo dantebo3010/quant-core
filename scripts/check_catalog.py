@@ -106,7 +106,9 @@ def public_api() -> set[str]:
         dotted = ".".join(path.relative_to(ROOT / "src").with_suffix("").parts)
         tree = ast.parse(path.read_text())
         for node in tree.body:
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("_"):
+            if isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef)
+            ) and not node.name.startswith("_"):
                 names.add(f"{dotted}.{node.name}")
     return names
 
@@ -208,7 +210,9 @@ def check_c(entries: list[dict], require: bool) -> list[str]:
         for consumer in e.get("consumers", []):
             env_var = CONSUMER_REPO_ENV.get(consumer)
             if env_var is None:
-                errors.append(f"{e['api']}: consumer '{consumer}' has no entry in CONSUMER_REPO_ENV")
+                errors.append(
+                    f"{e['api']}: consumer '{consumer}' has no entry in CONSUMER_REPO_ENV"
+                )
                 continue
             repo_root = os.environ.get(env_var)
             if not repo_root:

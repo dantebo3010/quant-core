@@ -42,20 +42,14 @@ def test_deflated_sharpe_matches_scipy_moment_formula():
     sample_sr = float(values.mean() / values.std(ddof=1))
     skewness = float(scipy_stats.skew(values, bias=True))
     kurtosis = float(scipy_stats.kurtosis(values, fisher=False, bias=True))
-    moment_adjustment = (
-        1.0 - skewness * sample_sr + ((kurtosis - 1.0) / 4.0) * sample_sr**2
-    )
+    moment_adjustment = 1.0 - skewness * sample_sr + ((kurtosis - 1.0) / 4.0) * sample_sr**2
     sharpe_variance = moment_adjustment / (len(values) - 1)
     euler_gamma = np.euler_gamma
     expected_max = np.sqrt(sharpe_variance) * (
         (1.0 - euler_gamma) * scipy_stats.norm.ppf(1.0 - 1.0 / n_trials)
         + euler_gamma * scipy_stats.norm.ppf(1.0 - 1.0 / (n_trials * np.e))
     )
-    expected_z = (
-        (sample_sr - expected_max)
-        * np.sqrt(len(values) - 1)
-        / np.sqrt(moment_adjustment)
-    )
+    expected_z = (sample_sr - expected_max) * np.sqrt(len(values) - 1) / np.sqrt(moment_adjustment)
     expected_probability = scipy_stats.norm.cdf(expected_z)
 
     actual_z, actual_probability = deflated_sharpe_ratio(values, n_trials=n_trials)

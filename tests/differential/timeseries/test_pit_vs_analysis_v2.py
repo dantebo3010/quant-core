@@ -35,7 +35,11 @@ def _random_long_panel(seed, n_dates=20, n_symbols=8, drop_frac=0.1):
     rng.shuffle(rows)
     keep = int(len(rows) * (1 - drop_frac))
     rows = rows[:keep]
-    df = pd.DataFrame(rows, columns=["date", "stock_id"]).sort_values(["date", "stock_id"]).reset_index(drop=True)
+    df = (
+        pd.DataFrame(rows, columns=["date", "stock_id"])
+        .sort_values(["date", "stock_id"])
+        .reset_index(drop=True)
+    )
     return df
 
 
@@ -69,13 +73,19 @@ def test_mask_before_disclosure_matches_source_path_a(pit_panel, seed):
         as_of=df["date"],
         disclosure_date=df["ann_date"],
     )
-    want = pit_panel.apply_disclosure_lag(df.copy(), financial_cols=["fin_factor_a", "fin_factor_b"])
+    want = pit_panel.apply_disclosure_lag(
+        df.copy(), financial_cols=["fin_factor_a", "fin_factor_b"]
+    )
 
     np.testing.assert_allclose(
-        got["fin_factor_a"].to_numpy(dtype=float), want["fin_factor_a"].to_numpy(dtype=float), equal_nan=True
+        got["fin_factor_a"].to_numpy(dtype=float),
+        want["fin_factor_a"].to_numpy(dtype=float),
+        equal_nan=True,
     )
     np.testing.assert_allclose(
-        got["fin_factor_b"].to_numpy(dtype=float), want["fin_factor_b"].to_numpy(dtype=float), equal_nan=True
+        got["fin_factor_b"].to_numpy(dtype=float),
+        want["fin_factor_b"].to_numpy(dtype=float),
+        equal_nan=True,
     )
 
 
@@ -84,7 +94,9 @@ def test_mask_before_disclosure_matches_source_with_nat_disclosures(pit_panel, s
     rng = np.random.default_rng(seed)
     n = 20
     dates = pd.bdate_range("2024-01-02", periods=n)
-    ann_date_values = list(pd.Series(dates) + pd.to_timedelta(rng.integers(-10, 10, size=n), unit="D"))
+    ann_date_values = list(
+        pd.Series(dates) + pd.to_timedelta(rng.integers(-10, 10, size=n), unit="D")
+    )
     for i in rng.choice(n, size=4, replace=False):
         ann_date_values[i] = pd.NaT
     ann_date = pd.Series(ann_date_values)
@@ -97,15 +109,23 @@ def test_mask_before_disclosure_matches_source_with_nat_disclosures(pit_panel, s
         }
     )
 
-    got = mask_before_disclosure(df[["fin_factor"]], ["fin_factor"], as_of=df["date"], disclosure_date=df["ann_date"])
+    got = mask_before_disclosure(
+        df[["fin_factor"]], ["fin_factor"], as_of=df["date"], disclosure_date=df["ann_date"]
+    )
     want = pit_panel.apply_disclosure_lag(df.copy(), financial_cols=["fin_factor"])
-    np.testing.assert_allclose(got["fin_factor"].to_numpy(dtype=float), want["fin_factor"].to_numpy(dtype=float), equal_nan=True)
+    np.testing.assert_allclose(
+        got["fin_factor"].to_numpy(dtype=float),
+        want["fin_factor"].to_numpy(dtype=float),
+        equal_nan=True,
+    )
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
 def test_survivorship_summary_matches_source_identification(pit_panel, seed):
     df = _random_long_panel(seed, drop_frac=0.25)
-    got = survivorship_summary(df["date"], df["stock_id"], medium_risk_threshold=0.05, high_risk_threshold=0.10)
+    got = survivorship_summary(
+        df["date"], df["stock_id"], medium_risk_threshold=0.05, high_risk_threshold=0.10
+    )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         want = pit_panel.check_survivorship_bias(df)
@@ -124,7 +144,11 @@ def test_survivorship_summary_matches_source_last_return_capture(pit_panel, seed
     df = df.assign(pchg=rng.normal(0.0, 0.02, size=len(df)))
 
     got = survivorship_summary(
-        df["date"], df["stock_id"], returns=df["pchg"], medium_risk_threshold=0.05, high_risk_threshold=0.10
+        df["date"],
+        df["stock_id"],
+        returns=df["pchg"],
+        medium_risk_threshold=0.05,
+        high_risk_threshold=0.10,
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)

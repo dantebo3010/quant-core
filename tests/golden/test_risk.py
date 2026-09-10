@@ -59,7 +59,9 @@ def test_golden_eigenfactor_adjust():
 
 def test_golden_effective_sample_size():
     result = float(effective_sample_size(200, halflife=42.0))
-    assert_golden("risk.effective_sample_size", {"n": 200, "halflife": 42.0}, result, rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "risk.effective_sample_size", {"n": 200, "halflife": 42.0}, result, rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_ledoit_wolf_shrinkage():
@@ -67,7 +69,13 @@ def test_golden_ledoit_wolf_shrinkage():
     returns = pd.DataFrame(rng.normal(0.0, 0.01, size=(40, 6)))
     shrunk, shrinkage = ledoit_wolf_shrinkage(returns)
     flat = list(shrunk.flatten()) + [shrinkage]
-    assert_golden("risk.ledoit_wolf_shrinkage", {"seed": [704]}, [float(x) for x in flat], rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "risk.ledoit_wolf_shrinkage",
+        {"seed": [704]},
+        [float(x) for x in flat],
+        rtol=RTOL,
+        atol=ATOL,
+    )
 
 
 def test_golden_risk_contribution():
@@ -79,7 +87,9 @@ def test_golden_risk_contribution():
     cov = np.cov(a)
     port_vol, rc, rc_pct = risk_contribution(weights, cov)
     flat = [port_vol] + list(rc) + list(rc_pct)
-    assert_golden("risk.risk_contribution", {"seed": [705]}, [float(x) for x in flat], rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "risk.risk_contribution", {"seed": [705]}, [float(x) for x in flat], rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_project_psd():
@@ -103,7 +113,9 @@ def test_golden_factor_exposure():
     weights = rng.dirichlet(np.ones(6))
     exposures = rng.normal(size=(6, 3))
     result = factor_exposure(weights, exposures)
-    assert_golden("risk.factor_exposure", {"seed": [708]}, [float(x) for x in result], rtol=RTOL, atol=ATOL)
+    assert_golden(
+        "risk.factor_exposure", {"seed": [708]}, [float(x) for x in result], rtol=RTOL, atol=ATOL
+    )
 
 
 def test_golden_tracking_error():
@@ -129,9 +141,7 @@ def test_golden_stress_pnl_and_scenario_returns():
 
 def _golden_factor_returns(seed, k=4, n=300):
     rng = np.random.default_rng(seed)
-    return pd.DataFrame(
-        rng.normal(0.0, 0.01, size=(n, k)), columns=[f"F{i}" for i in range(k)]
-    )
+    return pd.DataFrame(rng.normal(0.0, 0.01, size=(n, k)), columns=[f"F{i}" for i in range(k)])
 
 
 def test_golden_constant_correlation_shrinkage():

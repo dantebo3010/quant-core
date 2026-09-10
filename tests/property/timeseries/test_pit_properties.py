@@ -21,7 +21,11 @@ def _random_long_panel(seed, n_dates=20, n_symbols=8, drop_frac=0.1):
     rng.shuffle(rows)
     keep = int(len(rows) * (1 - drop_frac))
     rows = rows[:keep]
-    df = pd.DataFrame(rows, columns=["date", "symbol"]).sort_values(["date", "symbol"]).reset_index(drop=True)
+    df = (
+        pd.DataFrame(rows, columns=["date", "symbol"])
+        .sort_values(["date", "symbol"])
+        .reset_index(drop=True)
+    )
     return df
 
 
@@ -48,7 +52,10 @@ def test_mask_before_disclosure_never_unmasks_already_nan(seed):
     frame = pd.DataFrame({"factor": rng.normal(size=n)})
     frame.loc[rng.choice(n, size=5, replace=False), "factor"] = np.nan
     as_of = pd.Series(pd.bdate_range("2024-01-02", periods=n))
-    disclosure_date = pd.Series(pd.bdate_range("2024-01-01", periods=n) + pd.to_timedelta(rng.integers(-5, 5, size=n), unit="D"))
+    disclosure_date = pd.Series(
+        pd.bdate_range("2024-01-01", periods=n)
+        + pd.to_timedelta(rng.integers(-5, 5, size=n), unit="D")
+    )
     result = mask_before_disclosure(frame, ["factor"], as_of=as_of, disclosure_date=disclosure_date)
     original_nan = frame["factor"].isna()
     assert (result.loc[original_nan, "factor"].isna()).all()
@@ -60,7 +67,10 @@ def test_mask_before_disclosure_masks_exactly_future_disclosures(seed):
     n = 40
     frame = pd.DataFrame({"factor": rng.normal(size=n)})
     as_of = pd.Series(pd.bdate_range("2024-01-02", periods=n))
-    disclosure_date = pd.Series(pd.bdate_range("2024-01-01", periods=n) + pd.to_timedelta(rng.integers(-10, 10, size=n), unit="D"))
+    disclosure_date = pd.Series(
+        pd.bdate_range("2024-01-01", periods=n)
+        + pd.to_timedelta(rng.integers(-10, 10, size=n), unit="D")
+    )
     result = mask_before_disclosure(frame, ["factor"], as_of=as_of, disclosure_date=disclosure_date)
     expected_masked = (disclosure_date > as_of).to_numpy()
     actual_masked = result["factor"].isna().to_numpy()
@@ -73,7 +83,9 @@ def test_survivorship_summary_active_plus_delisted_equals_total(seed):
     result = survivorship_summary(
         panel["date"], panel["symbol"], medium_risk_threshold=0.05, high_risk_threshold=0.10
     )
-    assert result["n_active_symbols"] + result["n_potentially_delisted"] == result["n_total_symbols"]
+    assert (
+        result["n_active_symbols"] + result["n_potentially_delisted"] == result["n_total_symbols"]
+    )
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])

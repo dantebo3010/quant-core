@@ -79,7 +79,9 @@ def test_mean_variance_weights_higher_risk_aversion_moves_toward_minimum_varianc
     low_aversion = mean_variance_weights(mu, sigma, risk_aversion=0.01)
     high_aversion = mean_variance_weights(mu, sigma, risk_aversion=1000.0)
     mv = minimum_variance_weights(sigma)
-    assert abs(high_aversion.weights[0] - mv.weights[0]) < abs(low_aversion.weights[0] - mv.weights[0])
+    assert abs(high_aversion.weights[0] - mv.weights[0]) < abs(
+        low_aversion.weights[0] - mv.weights[0]
+    )
 
 
 def test_mean_variance_weights_rejects_mismatched_shapes():

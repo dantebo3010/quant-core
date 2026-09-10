@@ -177,10 +177,9 @@ def deflated_sharpe_ratio(
     if n_trials > 1:
         euler_gamma = 0.5772156649015329
         inv_n = 1.0 / n_trials
-        expected_max_standard_normal = (
-            (1.0 - euler_gamma) * float(normal_ppf(1.0 - inv_n))
-            + euler_gamma * float(normal_ppf(1.0 - inv_n * np.exp(-1.0)))
-        )
+        expected_max_standard_normal = (1.0 - euler_gamma) * float(
+            normal_ppf(1.0 - inv_n)
+        ) + euler_gamma * float(normal_ppf(1.0 - inv_n * np.exp(-1.0)))
         benchmark_sr = np.sqrt(sharpe_variance) * expected_max_standard_normal
 
     z_score = (sr - benchmark_sr) * np.sqrt(n - 1) / np.sqrt(moment_adjustment)
@@ -275,7 +274,9 @@ def probability_of_backtest_overfitting(
 
     values = performance.to_numpy(dtype=float)
     if not np.isfinite(values).all():
-        raise ValueError("probability_of_backtest_overfitting: performance must contain only finite values")
+        raise ValueError(
+            "probability_of_backtest_overfitting: performance must contain only finite values"
+        )
 
     partitions = np.split(np.arange(n_observations), n_partitions)
 
@@ -403,10 +404,16 @@ def benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
     if not 0 < alpha <= 1:
         raise ValueError("benjamini_hochberg: alpha must be in (0, 1]")
     if p_arr.ndim != 1 or not np.isfinite(p_arr).all() or ((p_arr < 0) | (p_arr > 1)).any():
-        raise ValueError("benjamini_hochberg: p_values must be a finite one-dimensional array in [0, 1]")
+        raise ValueError(
+            "benjamini_hochberg: p_values must be a finite one-dimensional array in [0, 1]"
+        )
     n = len(p_arr)
     if n == 0:
-        return {"adjusted_p_values": np.array([]), "rejected": np.array([], dtype=bool), "n_significant": 0}
+        return {
+            "adjusted_p_values": np.array([]),
+            "rejected": np.array([], dtype=bool),
+            "n_significant": 0,
+        }
 
     sorted_idx = np.argsort(p_arr)
     sorted_p = p_arr[sorted_idx]
@@ -437,7 +444,11 @@ def legacy_benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> di
     p_arr = np.asarray(p_values, dtype=float)
     n = len(p_arr)
     if n == 0:
-        return {"adjusted_p_values": np.array([]), "rejected": np.array([], dtype=bool), "n_significant": 0}
+        return {
+            "adjusted_p_values": np.array([]),
+            "rejected": np.array([], dtype=bool),
+            "n_significant": 0,
+        }
     sorted_idx = np.argsort(p_arr)
     sorted_p = p_arr[sorted_idx]
     rejected_sorted = sorted_p <= np.arange(1, n + 1) / n * alpha

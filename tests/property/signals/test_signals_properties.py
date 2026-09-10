@@ -57,4 +57,4 @@ def test_hold_signal_only_true_after_an_entry(seed):
     result = hold_signal(entries, exits=exits)
     if result.any():
         first_held = result.idxmax()
-        assert entries.loc[: first_held].any()
+        assert entries.loc[:first_held].any()

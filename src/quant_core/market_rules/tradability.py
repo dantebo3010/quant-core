@@ -121,12 +121,20 @@ def tradable_mask(
     side_lower = side.lower()
     if side_lower == "long":
         return is_buyable(
-            close, up_limit=up_limit, volume=volume,
-            block_limit_up=block_limit, block_suspended=block_suspended, tolerance=tolerance,
+            close,
+            up_limit=up_limit,
+            volume=volume,
+            block_limit_up=block_limit,
+            block_suspended=block_suspended,
+            tolerance=tolerance,
         )
     if side_lower == "short":
         return is_sellable(
-            close, down_limit=down_limit, volume=volume,
-            block_limit_down=block_limit, block_suspended=block_suspended, tolerance=tolerance,
+            close,
+            down_limit=down_limit,
+            volume=volume,
+            block_limit_down=block_limit,
+            block_suspended=block_suspended,
+            tolerance=tolerance,
         )
     raise ValueError(f"tradable_mask: side must be 'long' or 'short', got {side!r}")

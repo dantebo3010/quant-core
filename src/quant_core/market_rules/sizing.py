@@ -19,7 +19,9 @@ from quant_core.execution.sizing import round_lots as round_to_lot
 __all__ = ["meets_minimum", "round_to_lot"]
 
 
-def meets_minimum(quantities: np.ndarray, prices: np.ndarray, *, minimum_value: float) -> np.ndarray:
+def meets_minimum(
+    quantities: np.ndarray, prices: np.ndarray, *, minimum_value: float
+) -> np.ndarray:
     """Whether each trade's notional value (``abs(quantity) * price``)
     meets ``minimum_value`` -- a boolean judgment, unlike
     :func:`quant_core.execution.sizing.filter_minimum_notional`'s filtered

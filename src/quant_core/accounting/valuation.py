@@ -41,5 +41,7 @@ def portfolio_equity(account: AccountState, prices: dict[str, float]) -> float:
         If ``prices`` is missing a price for a symbol ``account`` holds a
         position in.
     """
-    market_value = sum(position.quantity * prices[symbol] for symbol, position in account.positions.items())
+    market_value = sum(
+        position.quantity * prices[symbol] for symbol, position in account.positions.items()
+    )
     return account.cash + market_value

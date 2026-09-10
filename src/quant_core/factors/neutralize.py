@@ -39,9 +39,7 @@ def neutralize(
     if min_group_size <= 0:
         raise ValueError("neutralize: min_group_size must be positive")
     if on_insufficient not in {"nan", "passthrough", "raise"}:
-        raise ValueError(
-            "neutralize: on_insufficient must be 'nan', 'passthrough', or 'raise'"
-        )
+        raise ValueError("neutralize: on_insufficient must be 'nan', 'passthrough', or 'raise'")
     industry = industry.reindex(panel.columns)
     result = panel.copy() * np.nan
 

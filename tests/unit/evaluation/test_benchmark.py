@@ -72,7 +72,9 @@ def test_alpha_beta_exactly_zero_variance_benchmark_gives_zero_beta():
 
 def test_alpha_beta_converts_price_level_benchmark():
     dates = pd.bdate_range("2024-01-02", periods=30)
-    bench_prices = pd.Series(4000.0 * np.exp(np.cumsum(_rng().normal(0.0, 0.005, size=30))), index=dates)
+    bench_prices = pd.Series(
+        4000.0 * np.exp(np.cumsum(_rng().normal(0.0, 0.005, size=30))), index=dates
+    )
     strat = _return_series(30)
     strat.index = dates
     alpha_p, beta_p = alpha_beta(strat, bench_prices, periods_per_year=252, min_observations=10)

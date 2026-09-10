@@ -29,7 +29,9 @@ def test_is_buyable_and_is_sellable_agree_on_symmetric_inputs(seed):
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_settlement_date_is_monotonic_in_settlement_days(seed):
     rng = np.random.default_rng(seed)
-    sessions = np.array([f"2024-{m:02d}-{d:02d}" for m in (1,) for d in range(1, 29)], dtype="datetime64[D]")
+    sessions = np.array(
+        [f"2024-{m:02d}-{d:02d}" for m in (1,) for d in range(1, 29)], dtype="datetime64[D]"
+    )
     trade_date = sessions[rng.integers(0, 10)]
     d1 = settlement_date(trade_date, settlement_days=1, sessions=sessions)
     d3 = settlement_date(trade_date, settlement_days=3, sessions=sessions)

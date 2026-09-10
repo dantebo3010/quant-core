@@ -52,7 +52,9 @@ def atr_norm(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> Pane
     """
     atr_val = atr(high, low, close, window=window)
     return (
-        (atr_val / close.replace(0, np.nan)).clip(lower=0, upper=1).replace([np.inf, -np.inf], np.nan)
+        (atr_val / close.replace(0, np.nan))
+        .clip(lower=0, upper=1)
+        .replace([np.inf, -np.inf], np.nan)
     )
 
 

@@ -24,7 +24,13 @@ ATOL = 1e-12
 
 def _snapshot(account: AccountState, symbol: str, entry) -> list[float]:
     position = account.positions.get(symbol, Position(0.0, 0.0))
-    return [account.cash, position.quantity, position.avg_cost, entry.cash_delta, entry.realized_pnl]
+    return [
+        account.cash,
+        position.quantity,
+        position.avg_cost,
+        entry.cash_delta,
+        entry.realized_pnl,
+    ]
 
 
 def test_golden_position_lifecycle():

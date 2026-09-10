@@ -62,12 +62,16 @@ def trading_days_since_first_seen(dates: pd.Series, symbols: pd.Series) -> pd.Se
     require_series(dates, "dates")
     require_series(symbols, "symbols")
     if len(dates) != len(symbols):
-        raise ValueError(f"dates and symbols must be the same length, got {len(dates)} and {len(symbols)}")
+        raise ValueError(
+            f"dates and symbols must be the same length, got {len(dates)} and {len(symbols)}"
+        )
 
     all_dates_sorted = sorted(dates.unique())
     date_to_rank = {d: i for i, d in enumerate(all_dates_sorted)}
 
-    first_date_per_symbol = pd.Series(dates.to_numpy(), index=symbols.to_numpy()).groupby(level=0).min()
+    first_date_per_symbol = (
+        pd.Series(dates.to_numpy(), index=symbols.to_numpy()).groupby(level=0).min()
+    )
     first_rank_per_symbol = first_date_per_symbol.map(date_to_rank)
 
     current_rank = dates.map(date_to_rank)
@@ -154,7 +158,9 @@ def survivorship_summary(
     require_series(dates, "dates")
     require_series(symbols, "symbols")
     if len(dates) != len(symbols):
-        raise ValueError(f"dates and symbols must be the same length, got {len(dates)} and {len(symbols)}")
+        raise ValueError(
+            f"dates and symbols must be the same length, got {len(dates)} and {len(symbols)}"
+        )
     if len(dates) == 0:
         raise ValueError("dates/symbols must be non-empty")
 
@@ -162,19 +168,25 @@ def survivorship_summary(
     n_total_symbols = len(all_symbols)
 
     last_date = dates.max()
-    last_date_per_symbol = pd.Series(dates.to_numpy(), index=symbols.to_numpy()).groupby(level=0).max()
+    last_date_per_symbol = (
+        pd.Series(dates.to_numpy(), index=symbols.to_numpy()).groupby(level=0).max()
+    )
 
     active_symbols = sorted(last_date_per_symbol[last_date_per_symbol == last_date].index.tolist())
     n_active_symbols = len(active_symbols)
 
-    potentially_delisted_symbols = sorted(last_date_per_symbol[last_date_per_symbol != last_date].index.tolist())
+    potentially_delisted_symbols = sorted(
+        last_date_per_symbol[last_date_per_symbol != last_date].index.tolist()
+    )
     n_potentially_delisted = len(potentially_delisted_symbols)
 
     last_return_captured: dict = {}
     pct_last_returns_captured = 0.0
     if returns is not None and n_potentially_delisted > 0:
         require_series(returns, "returns")
-        by_symbol = pd.DataFrame({"symbol": symbols.to_numpy(), "date": dates.to_numpy(), "return": returns.to_numpy()})
+        by_symbol = pd.DataFrame(
+            {"symbol": symbols.to_numpy(), "date": dates.to_numpy(), "return": returns.to_numpy()}
+        )
         for symbol in potentially_delisted_symbols:
             rows = by_symbol[by_symbol["symbol"] == symbol]
             last_row = rows.loc[rows["date"].idxmax()]

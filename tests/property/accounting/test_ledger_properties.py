@@ -17,7 +17,10 @@ def test_apply_fill_cash_delta_matches_new_minus_old_cash(seed):
     rng = np.random.default_rng(seed)
     existing_qty = float(rng.normal(scale=100))
     existing_cost = float(rng.uniform(1, 50))
-    account = AccountState(cash=float(rng.uniform(0, 100_000)), positions={"AAA": Position(existing_qty, existing_cost)})
+    account = AccountState(
+        cash=float(rng.uniform(0, 100_000)),
+        positions={"AAA": Position(existing_qty, existing_cost)},
+    )
     fill = Fill("AAA", float(rng.normal(scale=100)), float(rng.uniform(1, 50)))
     fee = float(rng.uniform(0, 5))
     new_account, entry = apply_fill(account, fill, fee)

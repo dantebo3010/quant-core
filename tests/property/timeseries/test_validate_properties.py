@@ -59,7 +59,9 @@ def test_duplicate_key_mask_never_flags_null_key_rows(seed):
 def test_date_range_mask_within_bounds_never_flagged(seed):
     n = 50
     dates = pd.Series(pd.bdate_range("2000-01-01", periods=n))
-    result = date_range_mask(dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01"))
+    result = date_range_mask(
+        dates, min_date=pd.Timestamp("1990-01-01"), max_date=pd.Timestamp("2030-01-01")
+    )
     assert not result.any()
 
 

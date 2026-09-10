@@ -28,7 +28,9 @@ def compare_paths(*equity_curves: pd.Series, normalize: bool = True) -> pd.DataF
 
     aligned = pd.concat(equity_curves, axis=1, keys=names)
     if normalize:
-        first_valid = aligned.apply(lambda col: col.dropna().iloc[0] if col.notna().any() else float("nan"))
+        first_valid = aligned.apply(
+            lambda col: col.dropna().iloc[0] if col.notna().any() else float("nan")
+        )
         aligned = aligned / first_valid
     return aligned
 
@@ -50,4 +52,6 @@ def reconcile_vectorized_and_event_results(
         raise ValueError("reconcile_vectorized_and_event_results: series must share the same index")
     diff = (vectorized - event_driven).abs()
     max_diff = float(diff.max()) if not diff.empty else 0.0
-    return ReconciliationResult(matches=max_diff <= tolerance, max_abs_diff=max_diff, n_compared=len(diff))
+    return ReconciliationResult(
+        matches=max_diff <= tolerance, max_abs_diff=max_diff, n_compared=len(diff)
+    )

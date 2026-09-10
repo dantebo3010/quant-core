@@ -35,8 +35,12 @@ def test_block_bootstrap_mean_constant_series_all_same():
 
 
 def test_block_bootstrap_mean_deterministic_given_same_rng_state():
-    a = block_bootstrap_mean(np.arange(20, dtype=float), block_size=4, n_bootstrap=10, rng=np.random.default_rng(42))
-    b = block_bootstrap_mean(np.arange(20, dtype=float), block_size=4, n_bootstrap=10, rng=np.random.default_rng(42))
+    a = block_bootstrap_mean(
+        np.arange(20, dtype=float), block_size=4, n_bootstrap=10, rng=np.random.default_rng(42)
+    )
+    b = block_bootstrap_mean(
+        np.arange(20, dtype=float), block_size=4, n_bootstrap=10, rng=np.random.default_rng(42)
+    )
     np.testing.assert_array_equal(a, b)
 
 
@@ -107,10 +111,16 @@ def test_permutation_test_mean_symmetric_around_zero_for_symmetric_data():
     rng = np.random.default_rng(11)
     values = rng.normal(0.0, 0.02, size=100)
     two_sided = permutation_test_mean(values, n_permutations=5000, rng=np.random.default_rng(3))
-    greater = permutation_test_mean(values, n_permutations=5000, rng=np.random.default_rng(3), alternative="greater")
-    less = permutation_test_mean(values, n_permutations=5000, rng=np.random.default_rng(3), alternative="less")
+    greater = permutation_test_mean(
+        values, n_permutations=5000, rng=np.random.default_rng(3), alternative="greater"
+    )
+    less = permutation_test_mean(
+        values, n_permutations=5000, rng=np.random.default_rng(3), alternative="less"
+    )
     assert greater["p_value"] + less["p_value"] == pytest.approx(1.0, abs=0.05)
-    assert two_sided["p_value"] == pytest.approx(2 * min(greater["p_value"], less["p_value"]), abs=0.05)
+    assert two_sided["p_value"] == pytest.approx(
+        2 * min(greater["p_value"], less["p_value"]), abs=0.05
+    )
 
 
 def test_permutation_test_mean_rejects_unknown_alternative():

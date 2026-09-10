@@ -45,7 +45,9 @@ def test_target_quantities_rejects_shape_mismatch():
     with pytest.raises(ValueError):
         target_quantities(np.array([0.5, 0.5]), 100.0, np.array([10.0]))
     with pytest.raises(ValueError):
-        target_quantities(np.array([0.5]), 100.0, np.array([10.0]), multipliers=np.array([1.0, 2.0]))
+        target_quantities(
+            np.array([0.5]), 100.0, np.array([10.0]), multipliers=np.array([1.0, 2.0])
+        )
 
 
 def test_trade_deltas_hand_computed():

@@ -127,9 +127,7 @@ def ts_rank(series: Panel, *, window: int) -> Panel:
         rank_low = (windows < last[..., None]).sum(axis=-1) + 1
         rank_high = (windows <= last[..., None]).sum(axis=-1)
         full_valid = ~np.isnan(windows).any(axis=-1)
-        result[window - 1 :] = np.where(
-            full_valid, (rank_low + rank_high) / 2.0 / window, np.nan
-        )
+        result[window - 1 :] = np.where(full_valid, (rank_low + rank_high) / 2.0 / window, np.nan)
 
     return wrap_like(result[:, 0] if is_series else result, series)
 

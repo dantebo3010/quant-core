@@ -117,21 +117,21 @@ quant_core.factors.group_ops.group_vector_neut(y: pd.Series, x: pd.Series, *, gr
 quant_core.factors.group_ops.group_zscore(series: pd.Series, *, group: pd.Series, ddof: int=1) -> pd.Series
 quant_core.factors.group_ops.vector_neut(y: pd.Series, x: pd.Series) -> pd.Series
 quant_core.factors.neutralize.neutralize(panel: pd.DataFrame, *, industry: pd.Series, min_group_size: int=10, on_insufficient: str='nan') -> pd.DataFrame
-quant_core.factors.transforms.bucket(series: pd.Series, *, n_buckets: int=5) -> pd.Series
-quant_core.factors.transforms.days_from_last_change(series: pd.Series) -> pd.Series
+quant_core.factors.transforms.bucket(series: Panel, *, n_buckets: int=5) -> Panel
+quant_core.factors.transforms.days_from_last_change(series: Panel) -> Panel
 quant_core.factors.transforms.decay_linear(series: Panel, *, window: int) -> Panel
-quant_core.factors.transforms.humpdecay(series: pd.Series, *, hump: float=0.01) -> pd.Series
-quant_core.factors.transforms.last_diff_value(series: pd.Series, *, window: int) -> pd.Series
-quant_core.factors.transforms.normalize(series: pd.Series) -> pd.Series
-quant_core.factors.transforms.pasteurize(series: pd.Series, *, lower_q: float=0.01, upper_q: float=0.99) -> pd.Series
+quant_core.factors.transforms.humpdecay(series: Panel, *, hump: float=0.01) -> Panel
+quant_core.factors.transforms.last_diff_value(series: Panel, *, window: int) -> Panel
+quant_core.factors.transforms.normalize(series: Panel) -> Panel
+quant_core.factors.transforms.pasteurize(series: Panel, *, lower_q: float=0.01, upper_q: float=0.99) -> Panel
 quant_core.factors.transforms.quantile(series: Panel, *, q: float, window: int | None=None) -> Panel
 quant_core.factors.transforms.ts_av_diff(series: Panel, *, window: int) -> Panel
-quant_core.factors.transforms.ts_backfill(series: pd.Series, *, window: int) -> pd.Series
-quant_core.factors.transforms.ts_ir(series: pd.Series, *, window: int) -> pd.Series
-quant_core.factors.transforms.ts_kurtosis(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.ts_backfill(series: Panel, *, window: int) -> Panel
+quant_core.factors.transforms.ts_ir(series: Panel, *, window: int) -> Panel
+quant_core.factors.transforms.ts_kurtosis(series: Panel, *, window: int) -> Panel
 quant_core.factors.transforms.ts_product(series: Panel, *, window: int) -> Panel
 quant_core.factors.transforms.ts_regression(y: pd.Series, x: pd.Series, *, window: int, lag: int=0, rettype: int) -> pd.Series
-quant_core.factors.transforms.ts_skewness(series: pd.Series, *, window: int) -> pd.Series
+quant_core.factors.transforms.ts_skewness(series: Panel, *, window: int) -> Panel
 quant_core.indicators.__all__: adx, atr, atr_norm, bars_since, bars_since_count, bias, body_ratio, boll, boll_width, breakout_strength, cci, close_location_value, close_open_ratio, cmf, cross, distance_to_high, distance_to_low, dma, dmi, ema, force_index, garman_klass_volatility, hhv, high_low_ratio, highest, kama, kdj, llv, lower_shadow_ratio, lowest, ma, ma_multi_align, macd, mfi, momentum, obv, parkinson_volatility, percentile_rank, ref, roc, rogers_satchell_volatility, rsi, sar, sma, true_range, ts_all, ts_any, ts_argmax, ts_argmin, ts_corr, ts_count, ts_cov, ts_diff, ts_rank, ts_slope, ts_std, ts_sum, ts_zscore, upper_shadow_ratio, vol_ratio, vol_ratio_cross, vwma, wma, wr
 quant_core.indicators.candle.body_ratio(open_: Panel, high: Panel, low: Panel, close: Panel) -> Panel
 quant_core.indicators.candle.close_location_value(high: Panel, low: Panel, close: Panel) -> Panel

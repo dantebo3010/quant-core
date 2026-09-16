@@ -18,6 +18,8 @@ function, not a blanket choice.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 
@@ -141,19 +143,27 @@ def ts_count(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
     return condition.rolling(window=window, min_periods=min_periods).sum()
 
 
+def _ts_all_any(condition: Panel, *, window: int, min_periods: int, require_all: bool) -> Panel:
+    """Shared rolling sum-based implementation for ts_all/ts_any: count
+    valid (non-NaN) and truthy (nonzero and non-NaN) observations per
+    window via plain rolling sums instead of a per-window Python callback.
+    ``truthy`` is computed explicitly (not by summing raw values) so a
+    truthy value other than exactly 1.0 still counts as one, not more.
+    """
+    valid = condition.notna()
+    truthy = (condition != 0) & valid
+    n_valid = valid.rolling(window=window, min_periods=min_periods).sum()
+    n_truthy = truthy.rolling(window=window, min_periods=min_periods).sum()
+    result = (n_truthy >= n_valid) if require_all else (n_truthy > 0)
+    return result.astype(float).mask(n_valid.isna() | (n_valid == 0))
+
+
 def ts_all(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
     """Rolling "were all valid observations True" over a boolean series.
     NaN observations are excluded, not treated as False. All-NaN windows
     are NaN."""
     require_series_or_dataframe(condition, "condition")
-
-    def _all(x: np.ndarray) -> float:
-        valid = x[~np.isnan(x)]
-        if len(valid) == 0:
-            return np.nan
-        return float(np.all(valid))
-
-    return condition.rolling(window=window, min_periods=min_periods).apply(_all, raw=True)
+    return _ts_all_any(condition, window=window, min_periods=min_periods, require_all=True)
 
 
 def ts_any(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
@@ -161,14 +171,7 @@ def ts_any(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:
     NaN observations are excluded, not treated as False. All-NaN windows
     are NaN."""
     require_series_or_dataframe(condition, "condition")
-
-    def _any(x: np.ndarray) -> float:
-        valid = x[~np.isnan(x)]
-        if len(valid) == 0:
-            return np.nan
-        return float(np.any(valid))
-
-    return condition.rolling(window=window, min_periods=min_periods).apply(_any, raw=True)
+    return _ts_all_any(condition, window=window, min_periods=min_periods, require_all=False)
 
 
 def bars_since(condition: Panel) -> Panel:
@@ -277,6 +280,33 @@ def ts_zscore(series: Panel, *, window: int) -> Panel:
     return (series - m) / (s + 1e-10)
 
 
+def _ts_arg_extreme(series: Panel, *, window: int, np_func: Callable[..., np.ndarray]) -> Panel:
+    """Shared implementation for ts_argmax/ts_argmin: ``np_func`` (numpy's
+    own ``argmax``/``argmin``) applied per window via batched axis
+    reduction instead of a per-window Python callback -- the leading
+    ``window - 1`` rows (loose warm-up, min_periods=1) use a small Python
+    loop over a growing slice since they don't have a full window yet,
+    each still a single vectorized-over-columns numpy call. Using numpy's
+    own reduction (rather than a hand-written comparison scan) means any
+    NaN-in-window quirk it has matches the per-window ``np_func(x)`` call
+    it replaces exactly -- same underlying C code, just batched.
+    """
+    values = series.to_numpy(dtype=float)
+    is_series = values.ndim == 1
+    grid = values[:, None] if is_series else values
+    n_rows, n_cols = grid.shape
+
+    result = np.empty((n_rows, n_cols), dtype=float)
+    warm = min(window - 1, n_rows)
+    for i in range(warm):
+        result[i, :] = np_func(grid[: i + 1, :], axis=0)
+    if n_rows >= window:
+        windows = np.lib.stride_tricks.sliding_window_view(grid, window, axis=0)
+        result[window - 1 :, :] = np_func(windows, axis=-1)
+
+    return wrap_like(result[:, 0] if is_series else result, series)
+
+
 def ts_argmax(series: Panel, *, window: int) -> Panel:
     """Position of the trailing window's maximum, counting from the start
     of the window (0 = oldest bar in the window, ``window - 1`` = the
@@ -285,14 +315,14 @@ def ts_argmax(series: Panel, *, window: int) -> Panel:
     (``min_periods=1``).
     """
     require_series_or_dataframe(series, "series")
-    return series.rolling(window, min_periods=1).apply(lambda x: float(np.argmax(x)), raw=True)
+    return _ts_arg_extreme(series, window=window, np_func=np.argmax)
 
 
 def ts_argmin(series: Panel, *, window: int) -> Panel:
     """Position of the trailing window's minimum, counting from the start
     of the window. See :func:`ts_argmax` for the indexing convention."""
     require_series_or_dataframe(series, "series")
-    return series.rolling(window, min_periods=1).apply(lambda x: float(np.argmin(x)), raw=True)
+    return _ts_arg_extreme(series, window=window, np_func=np.argmin)
 
 
 def ts_corr(x: Panel, y: Panel, *, window: int) -> Panel:

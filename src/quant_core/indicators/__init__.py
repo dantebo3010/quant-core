@@ -28,6 +28,21 @@ from quant_core.indicators.channel import (
 )
 from quant_core.indicators.moving import ema, kama, ma, sma, wma
 from quant_core.indicators.oscillator import cci, kdj, macd, rsi, wr
+from quant_core.indicators.qlib_compat import (
+    qlib_corr,
+    qlib_idxmax,
+    qlib_idxmin,
+    qlib_max,
+    qlib_mean,
+    qlib_min,
+    qlib_ols_resi,
+    qlib_ols_rsquare,
+    qlib_ols_slope,
+    qlib_quantile,
+    qlib_rank_pct,
+    qlib_std,
+    qlib_sum,
+)
 from quant_core.indicators.trend import (
     adx,
     bias,
@@ -74,6 +89,7 @@ from quant_core.indicators.volume import (
     vol_ratio_cross,
     vwma,
 )
+from quant_core.indicators.wilder import ema_seeded, wilder_mean_smooth, wilder_sum_smooth
 
 __all__ = [
     "adx",
@@ -96,6 +112,7 @@ __all__ = [
     "dma",
     "dmi",
     "ema",
+    "ema_seeded",
     "force_index",
     "garman_klass_volatility",
     "hhv",
@@ -114,6 +131,19 @@ __all__ = [
     "obv",
     "parkinson_volatility",
     "percentile_rank",
+    "qlib_corr",
+    "qlib_idxmax",
+    "qlib_idxmin",
+    "qlib_max",
+    "qlib_mean",
+    "qlib_min",
+    "qlib_ols_resi",
+    "qlib_ols_rsquare",
+    "qlib_ols_slope",
+    "qlib_quantile",
+    "qlib_rank_pct",
+    "qlib_std",
+    "qlib_sum",
     "ref",
     "roc",
     "rogers_satchell_volatility",
@@ -138,6 +168,8 @@ __all__ = [
     "vol_ratio",
     "vol_ratio_cross",
     "vwma",
+    "wilder_mean_smooth",
+    "wilder_sum_smooth",
     "wma",
     "wr",
 ]

@@ -28,6 +28,21 @@ from quant_core.indicators.channel import (
 )
 from quant_core.indicators.moving import ema, kama, ma, sma, wma
 from quant_core.indicators.oscillator import cci, kdj, macd, rsi, wr
+from quant_core.indicators.qlib_compat import (
+    qlib_corr,
+    qlib_idxmax,
+    qlib_idxmin,
+    qlib_max,
+    qlib_mean,
+    qlib_min,
+    qlib_ols_resi,
+    qlib_ols_rsquare,
+    qlib_ols_slope,
+    qlib_quantile,
+    qlib_rank_pct,
+    qlib_std,
+    qlib_sum,
+)
 from quant_core.indicators.trend import (
     adx,
     bias,
@@ -116,6 +131,19 @@ __all__ = [
     "obv",
     "parkinson_volatility",
     "percentile_rank",
+    "qlib_corr",
+    "qlib_idxmax",
+    "qlib_idxmin",
+    "qlib_max",
+    "qlib_mean",
+    "qlib_min",
+    "qlib_ols_resi",
+    "qlib_ols_rsquare",
+    "qlib_ols_slope",
+    "qlib_quantile",
+    "qlib_rank_pct",
+    "qlib_std",
+    "qlib_sum",
     "ref",
     "roc",
     "rogers_satchell_volatility",

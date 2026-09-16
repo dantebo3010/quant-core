@@ -76,11 +76,34 @@ def wr(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> Panel:
     return wrap_like(value, close)
 
 
+def _rolling_mean_abs_deviation(series: Panel, *, window: int) -> Panel:
+    """Rolling mean(|x - window_mean(x)|), vectorized via
+    ``sliding_window_view`` instead of a per-window Python callback. Strict
+    warm-up (pandas default ``min_periods=window``, matching this module's
+    own ``.rolling(window=window).mean()`` calls) -- a window containing
+    any NaN is NaN, not just the leading warm-up.
+    """
+    values = series.to_numpy(dtype=float)
+    is_series = values.ndim == 1
+    grid = values[:, None] if is_series else values
+    n_rows, n_cols = grid.shape
+
+    result = np.full((n_rows, n_cols), np.nan)
+    if n_rows >= window:
+        windows = np.lib.stride_tricks.sliding_window_view(grid, window, axis=0)
+        window_mean = windows.mean(axis=-1, keepdims=True)
+        mad = np.abs(windows - window_mean).mean(axis=-1)
+        full_valid = ~np.isnan(windows).any(axis=-1)
+        result[window - 1 :, :] = np.where(full_valid, mad, np.nan)
+
+    return wrap_like(result[:, 0] if is_series else result, series)
+
+
 def cci(high: Panel, low: Panel, close: Panel, *, window: int = 14) -> Panel:
     """Commodity Channel Index."""
     require_aligned(high, low, close, names=("high", "low", "close"))
     tp = (high + low + close) / 3
     ma_tp = tp.rolling(window=window).mean()
-    md = tp.rolling(window=window).apply(lambda x: np.abs(x - x.mean()).mean(), raw=True)
+    md = _rolling_mean_abs_deviation(tp, window=window)
     with np.errstate(divide="ignore", invalid="ignore"):
         return (tp - ma_tp) / (0.015 * md.replace(0, np.nan))

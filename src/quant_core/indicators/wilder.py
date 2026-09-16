@@ -79,20 +79,29 @@ def wilder_mean_smooth(series: Panel, *, window: int, skip: int = 0) -> Panel:
     return out
 
 
-def ema_seeded(series: Panel, *, window: int) -> Panel:
-    """Real TA-Lib EMA: seed = SMA of the first ``window`` values, then the
-    standard ``alpha = 2/(window+1)`` recursion. See module docstring for
-    why this differs from :func:`quant_core.indicators.ema`."""
+def ema_seeded(series: Panel, *, window: int, skip: int = 0) -> Panel:
+    """Real TA-Lib EMA: seed = SMA of the first ``window`` values after
+    ``skip`` leading rows, then the standard ``alpha = 2/(window+1)``
+    recursion. See module docstring for why this differs from
+    :func:`quant_core.indicators.ema`.
+
+    ``skip`` matters when chaining this over another Wilder/EMA-seeded
+    series that already has its own leading NaN block (e.g. TRIX/T3 feed
+    ``ema_seeded`` its own output twice more): ``.mean()`` silently ignores
+    NaN by default, so without ``skip`` a seed window straddling the NaN
+    block would seed on fewer than ``window`` real values instead of being
+    pushed out to where a full window is available.
+    """
 
     require_series_or_dataframe(series, "series")
     if window <= 0:
         raise ValueError("ema_seeded: window must be positive")
     n = len(series)
-    pos = window - 1
+    pos = skip + window - 1
     out = full_like(series, np.nan)
     if pos >= n:
         return out
-    seed = series.iloc[:window].mean()
+    seed = series.iloc[skip : skip + window].mean()
     tail = series.iloc[pos:].copy()
     tail.iloc[0] = seed
     smoothed = tail.ewm(span=window, adjust=False).mean()

@@ -36,6 +36,7 @@ from quant_core.indicators import (
     ts_ops,
     volatility,
     volume,
+    wilder,
 )
 
 # Each case: (function, argument roles in call order, extra kwargs).
@@ -93,6 +94,10 @@ CASES: list[Case] = [
     (ts_ops.ts_count, ("cond",), {"window": 5}),
     (ts_ops.ts_all, ("cond",), {"window": 5}),
     (ts_ops.ts_any, ("cond",), {"window": 5}),
+    # wilder.py
+    (wilder.wilder_sum_smooth, ("close",), {"window": 5, "skip": 1}),
+    (wilder.wilder_mean_smooth, ("close",), {"window": 5}),
+    (wilder.ema_seeded, ("close",), {"window": 5}),
     (ts_ops.bars_since, ("cond",), {}),
     (ts_ops.bars_since_count, ("cond",), {}),
     (ts_ops.cross, ("close", "open"), {}),

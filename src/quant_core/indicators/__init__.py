@@ -74,6 +74,7 @@ from quant_core.indicators.volume import (
     vol_ratio_cross,
     vwma,
 )
+from quant_core.indicators.wilder import ema_seeded, wilder_mean_smooth, wilder_sum_smooth
 
 __all__ = [
     "adx",
@@ -96,6 +97,7 @@ __all__ = [
     "dma",
     "dmi",
     "ema",
+    "ema_seeded",
     "force_index",
     "garman_klass_volatility",
     "hhv",
@@ -138,6 +140,8 @@ __all__ = [
     "vol_ratio",
     "vol_ratio_cross",
     "vwma",
+    "wilder_mean_smooth",
+    "wilder_sum_smooth",
     "wma",
     "wr",
 ]

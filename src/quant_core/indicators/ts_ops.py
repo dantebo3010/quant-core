@@ -64,15 +64,33 @@ def ts_slope(series: Panel, *, window: int) -> Panel:
     Strict warm-up (pandas default min_periods=window) -- matches the
     source's SLOPE, the one function in this family the source itself
     already used strict warm-up for.
+
+    Closed-form rolling OLS instead of a per-window ``np.polyfit`` call
+    (that was ~600x slower on a 500-symbol panel, see
+    ``tests/benchmark/test_rolling_apply_hotspots.py``): against a
+    fixed-spacing regressor ``t = 0..window-1``, ``slope = cov(t, y) /
+    var(t)``, both accumulated via plain rolling sums. ``.rolling(window)``
+    without an explicit ``min_periods`` already requires every position in
+    the window to be non-NaN before pandas calls into the window at all, so
+    a window containing any NaN (not just the leading warm-up) is NaN here
+    exactly as it was for ``np.polyfit``'s own ``np.isnan(x).any()`` guard.
     """
     require_series_or_dataframe(series, "series")
+    if window < 2:
+        return full_like(series, np.nan)
 
-    def _slope(x: np.ndarray) -> float:
-        if len(x) < 2 or np.isnan(x).any():
-            return np.nan
-        return float(np.polyfit(np.arange(len(x)), x, deg=1)[0])
+    mean_t = (window - 1) / 2.0
+    var_t_n = window * (window * window - 1) / 12.0  # sum((t - mean_t)**2), t = 0..window-1
 
-    return series.rolling(window=window).apply(_slope, raw=True)
+    sum_y = series.rolling(window=window).sum()
+    position = row_positions_like(series)
+    sum_ty_abs = (series * position).rolling(window=window).sum()
+    # Shift the absolute-position-weighted sum to the window-local index
+    # (0..window-1) by subtracting the window's starting position times sum_y.
+    window_start = position - (window - 1)
+    sum_ty = sum_ty_abs - window_start * sum_y
+
+    return (sum_ty - mean_t * sum_y) / var_t_n
 
 
 def ts_rank(series: Panel, *, window: int) -> Panel:
@@ -82,21 +100,36 @@ def ts_rank(series: Panel, *, window: int) -> Panel:
 
     NaN whenever the latest value itself is NaN, or fewer than 2 valid
     observations are in the window.
+
+    Vectorized via ``sliding_window_view`` instead of a per-window Python
+    callback (that was ~250x slower on a 500-symbol panel, see
+    ``tests/benchmark/test_rolling_apply_hotspots.py``): every window is
+    compared against its own last element in one batch of numpy
+    comparisons. Like the source's own ``.rolling(window)`` default, a
+    window containing any NaN is NaN, not just an incomplete leading window.
     """
     require_series_or_dataframe(series, "series")
+    if window < 2:
+        return full_like(series, np.nan)
 
-    def _rank(x: np.ndarray) -> float:
-        if len(x) < 2 or np.isnan(x[-1]):
-            return np.nan
-        valid = x[~np.isnan(x)]
-        if len(valid) < 2:
-            return np.nan
-        last = x[-1]
-        rank_low = np.count_nonzero(valid < last) + 1
-        rank_high = np.count_nonzero(valid <= last)
-        return float((rank_low + rank_high) / 2.0 / len(x))
+    values = series.to_numpy(dtype=float)
+    is_series = values.ndim == 1
+    grid = values[:, None] if is_series else values
+    n_rows = grid.shape[0]
 
-    return series.rolling(window=window).apply(_rank, raw=True)
+    result = np.full_like(grid, np.nan)
+    if n_rows >= window:
+        windows = np.lib.stride_tricks.sliding_window_view(grid, window, axis=0)
+        # windows.shape == (n_rows - window + 1, n_cols, window)
+        last = windows[..., -1]
+        rank_low = (windows < last[..., None]).sum(axis=-1) + 1
+        rank_high = (windows <= last[..., None]).sum(axis=-1)
+        full_valid = ~np.isnan(windows).any(axis=-1)
+        result[window - 1 :] = np.where(
+            full_valid, (rank_low + rank_high) / 2.0 / window, np.nan
+        )
+
+    return wrap_like(result[:, 0] if is_series else result, series)
 
 
 def ts_count(condition: Panel, *, window: int, min_periods: int = 1) -> Panel:

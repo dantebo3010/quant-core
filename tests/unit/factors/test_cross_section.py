@@ -137,3 +137,17 @@ def test_cross_section_functions_do_not_mutate_input(panel_factory):
     winsorize(panel, method="mad")
     quantile_bucket(panel, n_buckets=3)
     pd.testing.assert_frame_equal(panel, before)
+
+
+def test_quantile_bucket_handles_mixed_nan_and_inf() -> None:
+    """NaN must stay NaN and +/-inf must receive valid buckets when both appear in a row."""
+    panel = pd.DataFrame(
+        [[np.nan, 1.0, 2.0, np.inf, np.inf, -np.inf, 3.0, 4.0, 5.0, 6.0]],
+        columns=[f"C{i}" for i in range(10)],
+    )
+    got = quantile_bucket(panel, n_buckets=3)
+    valid = panel.iloc[0].dropna()
+    exp_labels = pd.qcut(valid.rank(method="first"), 3, labels=False)
+    expected = pd.Series(np.nan, index=panel.columns, dtype=float)
+    expected.loc[valid.index] = exp_labels.astype(float)
+    assert got.iloc[0].equals(expected)

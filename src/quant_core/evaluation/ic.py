@@ -38,14 +38,16 @@ def _fast_row_rank(arr: np.ndarray, valid: np.ndarray) -> np.ndarray:
         (sorted_vals[:, 1:] == sorted_vals[:, :-1]) & np.isfinite(sorted_vals[:, 1:]),
         axis=1,
     )
+    has_valid_inf = np.any(valid & ~np.isfinite(arr), axis=1)
+    needs_fallback = has_ties | has_valid_inf
 
     ranks = np.empty((n_rows, n_cols), dtype=float)
     row_idx = np.arange(n_rows)[:, None]
     ranks[row_idx, order] = np.arange(1, n_cols + 1, dtype=float)
     ranks = np.where(valid, ranks, np.nan)
 
-    if np.any(has_ties):
-        for i in np.flatnonzero(has_ties):
+    if np.any(needs_fallback):
+        for i in np.flatnonzero(needs_fallback):
             row_masked = np.where(valid[i], arr[i], np.nan)
             ranks[i] = pd.Series(row_masked).rank().to_numpy(dtype=float, copy=False)
 

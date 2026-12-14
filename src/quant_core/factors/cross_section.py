@@ -208,10 +208,10 @@ def quantile_bucket(panel: pd.DataFrame, *, n_buckets: int) -> pd.DataFrame:
     out = np.full(arr.shape, np.nan, dtype=float)
     if np.any(eligible):
         sub = arr[eligible]
-        sub_valid = valid[eligible]
         sub_counts = counts[eligible]
-        work = np.where(sub_valid, sub, np.inf)
-        order = np.argsort(work, axis=1, kind="mergesort")
+        # NumPy mergesort places NaNs strictly after +inf while preserving
+        # column order on ties, matching ``valid.rank(method="first")``.
+        order = np.argsort(sub, axis=1, kind="mergesort")
 
         # Cache exact pd.qcut bucket labels per distinct valid count k so
         # boundary rounding matches pd.qcut bit-for-bit without per-row Series overhead.

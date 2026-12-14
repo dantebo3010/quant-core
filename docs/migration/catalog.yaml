@@ -3211,3 +3211,163 @@
   note: New Tier 1 calculation with explicit decision-to-entry shift and holding period. Hand-computed Series,
     DataFrame, invalid-horizon, and frozen-value coverage live in tests/unit/evaluation/test_forward.py and
     tests/golden/test_forward.py.
+- api: quant_core.indicators.qlib_compat.qlib_corr
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_corr
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_idxmax
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_idxmax
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_idxmin
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_idxmin
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_max
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_max
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_mean
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_mean
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_min
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_min
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_ols_resi
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_ols_resi
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_ols_rsquare
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_ols_rsquare
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_ols_slope
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_ols_slope
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_quantile
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_quantile
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_rank_pct
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_rank_pct
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_std
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_std
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.qlib_compat.qlib_sum
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.qlib_sum
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Qlib-compatible rolling operator added in PR #12; unit coverage in tests/unit/indicators/test_qlib_compat.py.
+- api: quant_core.indicators.wilder.ema_seeded
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.ema_seeded
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Wilder/seeded smoothing primitive added in PR #12; unit coverage in tests/unit/indicators/test_wilder.py.
+- api: quant_core.indicators.wilder.wilder_mean_smooth
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.wilder_mean_smooth
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Wilder/seeded smoothing primitive added in PR #12; unit coverage in tests/unit/indicators/test_wilder.py.
+- api: quant_core.indicators.wilder.wilder_sum_smooth
+  batch: PR12
+  source: []
+  oracle: none
+  oracle_tests: []
+  golden:
+  - indicators.wilder_sum_smooth
+  consumers: []
+  status: migrated
+  note: Axis-polymorphic Wilder/seeded smoothing primitive added in PR #12; unit coverage in tests/unit/indicators/test_wilder.py.

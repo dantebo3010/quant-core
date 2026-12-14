@@ -29,6 +29,11 @@ and immutable result objects (no I/O, no hidden state -- see
   survivorship-aware universe, and split/dividend adjustment.
 - **`indicators`** -- rolling operators and technical indicators, all
   axis-polymorphic (`f(panel)[col] == f(panel[col])` for every column).
+  Includes Qlib-compatible rolling operators (`qlib_compat`: `qlib_mean`,
+  `qlib_std`, `qlib_sum`, `qlib_max`, `qlib_min`, `qlib_idxmax`, `qlib_idxmin`,
+  `qlib_rank_pct`, `qlib_quantile`, `qlib_corr`, `qlib_ols_slope`,
+  `qlib_ols_rsquare`, `qlib_ols_resi`) and Wilder/seeded smoothing primitives
+  (`wilder`: `ema_seeded`, `wilder_mean_smooth`, `wilder_sum_smooth`).
 - **`factors`** -- construction primitives (momentum, reversal, realized
   volatility, Amihud illiquidity, value ratios), cross-sectional processing
   (rank/zscore/winsorize/bucket), neutralization, and report-period

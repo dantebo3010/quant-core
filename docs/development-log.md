@@ -2,7 +2,7 @@
 
 Full, batch-by-batch build history of `quant-core`, preserved verbatim as it
 was written during development. **This is not the user-facing changelog** --
-see [CHANGELOG.md](../CHANGELOG.md) at the repo root for that: a shorter,
+see [CHANGELOG.md](https://github.com/yuping322/quant-core/blob/main/CHANGELOG.md) at the repo root for that: a shorter,
 Keep-a-Changelog-style summary organized by capability and by
 numerical-semantics impact, per [docs/versioning.md](versioning.md).
 

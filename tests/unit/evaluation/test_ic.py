@@ -112,8 +112,19 @@ def test_ic_functions_do_not_mutate_input(panel_factory):
     pd.testing.assert_frame_equal(returns, r_before)
 
 
+def _spearman_pairwise(left: pd.Series, right: pd.Series) -> float:
+    """Spearman as Pearson correlation of average ranks.
+
+    Same definition as ``scipy.stats.spearmanr`` on pairwise-complete
+    observations, including +/-inf. The unit-test job does not install
+    scipy, and ``Series.corr(method="spearman")`` imports it.
+    """
+    paired = pd.concat([left.rename("a"), right.rename("b")], axis=1).dropna()
+    return float(paired["a"].rank().corr(paired["b"].rank()))
+
+
 def test_rank_ic_handles_mixed_nan_and_inf() -> None:
-    """Rows mixing NaN with +/-inf (including tied +inf) match pandas spearman."""
+    """Rows mixing NaN with +/-inf (including tied +inf) match Spearman."""
     rng = np.random.default_rng(7)
     factor = pd.DataFrame(rng.normal(size=(3, 20)), columns=[f"A{i}" for i in range(20)])
     fwd = pd.DataFrame(rng.normal(size=(3, 20)), columns=[f"A{i}" for i in range(20)])
@@ -122,5 +133,6 @@ def test_rank_ic_handles_mixed_nan_and_inf() -> None:
     factor.iloc[0, 4] = np.inf
     factor.iloc[0, 5] = -np.inf
     got = cross_sectional_ic(factor, fwd, method="rank", min_observations=3)
-    expected = factor.iloc[0].corr(fwd.iloc[0], method="spearman")
-    assert np.isclose(got.iloc[0], expected, atol=1e-12)
+    for i in range(len(factor)):
+        expected = _spearman_pairwise(factor.iloc[i], fwd.iloc[i])
+        assert np.isclose(got.iloc[i], expected, atol=1e-12)

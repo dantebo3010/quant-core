@@ -6,32 +6,19 @@
 # commit that updates this file. A renamed parameter or a changed default is
 # a breaking change for keyword callers even when the numbers do not move.
 
-quant_core.accounting.__all__: AccountState, Dividend, Fill, LedgerEntry, Position, Split, apply_dividend, apply_cash_adjustment, apply_fill, apply_split, mark_to_market, portfolio_equity, realized_pnl, unrealized_pnl
-quant_core.accounting.ledger.apply_cash_adjustment(account: AccountState, amount: float) -> tuple[AccountState, LedgerEntry]
-quant_core.accounting.ledger.apply_dividend(account: AccountState, dividend: Dividend, *, withholding_rate: float=0.0) -> tuple[AccountState, LedgerEntry]
-quant_core.accounting.ledger.apply_fill(account: AccountState, fill: Fill, fee: float) -> tuple[AccountState, LedgerEntry]
-quant_core.accounting.ledger.apply_split(account: AccountState, split: Split) -> tuple[AccountState, LedgerEntry]
-quant_core.accounting.ledger.realized_pnl(position: Position, fill: Fill) -> float
-quant_core.accounting.valuation.mark_to_market(account: AccountState, prices: dict[str, float]) -> dict[str, float]
-quant_core.accounting.valuation.portfolio_equity(account: AccountState, prices: dict[str, float]) -> float
-quant_core.accounting.valuation.unrealized_pnl(position: Position, price: float) -> float
 quant_core.attribution.__all__: brinson_attribution, factor_return_attribution
 quant_core.attribution.brinson.brinson_attribution(portfolio_weights: np.ndarray, benchmark_weights: np.ndarray, portfolio_returns: np.ndarray, benchmark_returns: np.ndarray) -> BrinsonAttributionResult
 quant_core.attribution.factor.factor_return_attribution(portfolio_returns: np.ndarray, factor_returns: np.ndarray, *, periods_per_year: float, risk_free_rate: float=0.0) -> FactorAttributionResult
-quant_core.backtest.__all__: backtest_weights, compare_paths, fold_events, rebalance_backtest, reconcile_vectorized_and_event_results
+quant_core.backtest.__all__: backtest_weights, compare_paths, rebalance_backtest, reconcile_vectorized_and_event_results
 quant_core.backtest.comparison.compare_paths(*equity_curves: pd.Series, normalize: bool=True) -> pd.DataFrame
 quant_core.backtest.comparison.reconcile_vectorized_and_event_results(vectorized: pd.Series, event_driven: pd.Series, tolerance: float) -> ReconciliationResult
-quant_core.backtest.folding.fold_events(initial_state: State, events: Iterable[Event], transition: Callable[[State, Event], tuple[State, Snapshot]]) -> tuple[State, list[Snapshot]]
 quant_core.backtest.vectorized.backtest_weights(weights: pd.DataFrame, returns: pd.DataFrame, *, lag: int=1, cost_model: Callable[[pd.Series], pd.Series] | None=None) -> BacktestResult
 quant_core.backtest.vectorized.rebalance_backtest(prices: pd.DataFrame, target_weights: pd.DataFrame, *, frequency: str, cost_model: Callable[[pd.Series], pd.Series] | None=None) -> BacktestResult
-quant_core.evaluation.__all__: alpha_beta, annualized_return, annualized_volatility, benjamini_hochberg, block_bootstrap_ic_test, block_bootstrap_mean, calmar_ratio, capture_ratios, cross_sectional_ic, cumulative_nav, deflated_sharpe_ratio, downside_deviation, drawdown_series, effective_dimension, effective_number_of_bets, forward_returns, greedy_correlation_dedup, ic_decay, ic_ir, ic_mean, ic_positive_ratio, ic_significance, ic_std, ic_summary, information_ratio, legacy_alpha_beta, legacy_benjamini_hochberg, legacy_capture_ratios, legacy_deflated_sharpe_significance, legacy_newey_west_tstat, legacy_treynor_ratio, log_returns, max_consecutive_losses, max_drawdown, newey_west_tstat, permutation_test_mean, probability_of_backtest_overfitting, purged_kfold_split, recovery_time, redundant_pairs, relative_drawdown, rolling_beta, sharpe_ratio, simple_returns, sortino_ratio, split_bootstrap_overfit_probability, tail_ratio, treynor_ratio, turnover, ulcer_index, walk_forward_split, win_rate
+quant_core.evaluation.__all__: alpha_beta, annualized_return, annualized_volatility, benjamini_hochberg, block_bootstrap_ic_test, block_bootstrap_mean, calmar_ratio, capture_ratios, cross_sectional_ic, cumulative_nav, deflated_sharpe_ratio, downside_deviation, drawdown_series, effective_dimension, effective_number_of_bets, forward_returns, greedy_correlation_dedup, ic_decay, ic_ir, ic_mean, ic_positive_ratio, ic_significance, ic_std, ic_summary, information_ratio, log_returns, max_consecutive_losses, max_drawdown, newey_west_tstat, permutation_test_mean, probability_of_backtest_overfitting, purged_kfold_split, recovery_time, redundant_pairs, relative_drawdown, rolling_beta, sharpe_ratio, simple_returns, sortino_ratio, split_bootstrap_overfit_probability, tail_ratio, treynor_ratio, turnover, ulcer_index, walk_forward_split, win_rate
 quant_core.evaluation.benchmark.alpha_beta(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> tuple[float, float]
 quant_core.evaluation.benchmark.capture_ratios(strategy_returns: pd.Series, benchmark_returns: pd.Series) -> tuple[float, float]
 quant_core.evaluation.benchmark.downside_deviation(returns: pd.Series, *, periods_per_year: float, threshold: float=0.0) -> float
 quant_core.evaluation.benchmark.information_ratio(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float) -> tuple[float, float]
-quant_core.evaluation.benchmark.legacy_alpha_beta(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> tuple[float, float]
-quant_core.evaluation.benchmark.legacy_capture_ratios(strategy_returns: pd.Series, benchmark_returns: pd.Series) -> tuple[float, float]
-quant_core.evaluation.benchmark.legacy_treynor_ratio(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, periods_per_year: float, min_observations: int, risk_free: float=0.03) -> float
 quant_core.evaluation.benchmark.recovery_time(prices: pd.Series) -> dict
 quant_core.evaluation.benchmark.relative_drawdown(strategy_returns: pd.Series, benchmark_returns: pd.Series) -> float
 quant_core.evaluation.benchmark.rolling_beta(strategy_returns: pd.Series, benchmark_returns: pd.Series, *, window: int=60) -> pd.Series
@@ -65,9 +52,6 @@ quant_core.evaluation.resampling.permutation_test_mean(values: np.ndarray, *, n_
 quant_core.evaluation.significance.benjamini_hochberg(p_values: np.ndarray, *, alpha: float=0.1) -> dict
 quant_core.evaluation.significance.deflated_sharpe_ratio(sample: np.ndarray | pd.Series, *, n_trials: int=1, sharpe_variance: float | None=None) -> tuple[float, float]
 quant_core.evaluation.significance.ic_significance(ic_series: pd.Series) -> tuple[float, float]
-quant_core.evaluation.significance.legacy_benjamini_hochberg(p_values: np.ndarray, *, alpha: float=0.1) -> dict
-quant_core.evaluation.significance.legacy_deflated_sharpe_significance(sample: np.ndarray | pd.Series, *, n_trials: int=1) -> tuple[float, float]
-quant_core.evaluation.significance.legacy_newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None=None) -> tuple[float, float]
 quant_core.evaluation.significance.newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None=None) -> tuple[float, float]
 quant_core.evaluation.significance.probability_of_backtest_overfitting(performance: pd.DataFrame, *, n_partitions: int=8, metric: str='sharpe') -> dict
 quant_core.evaluation.significance.split_bootstrap_overfit_probability(ic_series: pd.Series, *, oos_ratio: float=0.3, n_bootstrap: int=2000, rng: np.random.Generator) -> dict
@@ -255,7 +239,6 @@ quant_core.risk.exposure.historical_var(returns: np.ndarray, *, level: float=0.9
 quant_core.risk.exposure.scenario_returns(exposures: np.ndarray, factor_shocks: np.ndarray) -> np.ndarray
 quant_core.risk.exposure.stress_pnl(positions: np.ndarray, shocks: np.ndarray) -> float | np.ndarray
 quant_core.risk.exposure.tracking_error(weights: np.ndarray, benchmark_weights: np.ndarray, covariance: np.ndarray) -> float
-quant_core.runtime.__all__: AdmissionReceipts, BundleIdentity, LoadedStrategy, ReceiptGate, RuntimeAdmissionError, RuntimeExecutionError, RuntimeKernel, RuntimeLoadError
 quant_core.signals.__all__: AlphaOutput, combine_alpha_outputs, combine_signals, cross_above, cross_below, debounce_signal, hold_signal, long_short_quantiles, threshold_signal, top_k_signal
 quant_core.signals.alpha.combine_alpha_outputs(outputs: list[AlphaOutput]) -> float
 quant_core.signals.combination.combine_signals(signals: list[pd.Series], weights: list[float] | None=None, method: str='vote') -> pd.Series

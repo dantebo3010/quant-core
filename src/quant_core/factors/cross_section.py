@@ -10,6 +10,8 @@ an explicit, no-default parameter rather than by picking a winner silently.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
@@ -112,36 +114,49 @@ def winsorize(
         median before a value is clipped.
     """
     require_dataframe(panel, "panel")
+    if method not in ("quantile", "mad"):
+        raise ValueError(f"winsorize: unknown method {method!r}, expected 'quantile' or 'mad'")
+
+    if panel.empty:
+        return panel.copy()
+
+    arr = panel.to_numpy(dtype=float, copy=True)
+
     if method == "quantile":
         lo_q, hi_q = limits[0], 1.0 - limits[1]
+        has_valid = np.any(~np.isnan(arr), axis=1)
+        if np.any(has_valid):
+            sub = arr[has_valid]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                bounds = np.nanquantile(sub, [lo_q, hi_q], axis=1)
+            lo = bounds[0][:, None]
+            hi = bounds[1][:, None]
+            arr[has_valid] = np.clip(sub, lo, hi)
+        return pd.DataFrame(arr, index=panel.index, columns=panel.columns)
 
-        def _clip_quantile(row: pd.Series) -> pd.Series:
-            valid = row.dropna()
-            if valid.empty:
-                return row
-            lo, hi = np.quantile(valid.to_numpy(), [lo_q, hi_q])
-            return row.clip(lo, hi)
-
-        return panel.apply(_clip_quantile, axis=1)
-
-    if method == "mad":
-
-        def _clip_mad(row: pd.Series) -> pd.Series:
-            valid = row.dropna()
-            if len(valid) < 3:
-                return row
-            med = valid.median()
-            mad = (valid - med).abs().median()
-            if mad == 0 or np.isclose(mad, 0):
-                mad = valid.std(ddof=1) / 1.4826
-                if mad == 0 or np.isclose(mad, 0) or np.isnan(mad):
-                    return row
-            scale = mad * 1.4826
-            return row.clip(med - mad_n * scale, med + mad_n * scale)
-
-        return panel.apply(_clip_mad, axis=1)
-
-    raise ValueError(f"winsorize: unknown method {method!r}, expected 'quantile' or 'mad'")
+    # method == "mad"
+    valid_counts = np.sum(~np.isnan(arr), axis=1)
+    eligible = valid_counts >= 3
+    if np.any(eligible):
+        sub = arr[eligible]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            med = np.nanmedian(sub, axis=1)
+            mad = np.nanmedian(np.abs(sub - med[:, None]), axis=1)
+            zero_mad = (mad == 0.0) | np.isclose(mad, 0.0)
+            if np.any(zero_mad):
+                fallback = np.nanstd(sub[zero_mad], axis=1, ddof=1) / 1.4826
+                mad = mad.copy()
+                mad[zero_mad] = fallback
+        valid_scale = (~np.isnan(mad)) & (mad != 0.0) & (~np.isclose(mad, 0.0))
+        if np.any(valid_scale):
+            scale = mad[valid_scale] * 1.4826
+            lo = (med[valid_scale] - mad_n * scale)[:, None]
+            hi = (med[valid_scale] + mad_n * scale)[:, None]
+            elig_idx = np.flatnonzero(eligible)[valid_scale]
+            arr[elig_idx] = np.clip(arr[elig_idx], lo, hi)
+    return pd.DataFrame(arr, index=panel.index, columns=panel.columns)
 
 
 def demean(panel: pd.DataFrame, *, by: pd.Series) -> pd.DataFrame:

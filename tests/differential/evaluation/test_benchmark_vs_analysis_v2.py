@@ -12,9 +12,6 @@ import pytest
 from quant_core.evaluation.benchmark import (
     downside_deviation,
     information_ratio,
-    legacy_alpha_beta,
-    legacy_capture_ratios,
-    legacy_treynor_ratio,
     recovery_time,
     relative_drawdown,
     rolling_beta,
@@ -55,47 +52,11 @@ def _prices(seed=1, n=100):
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_alpha_beta_matches_source(risk_benchmark, seed):
-    strat, bench = _strat_bench(seed)
-    got = legacy_alpha_beta(
-        strat,
-        bench,
-        periods_per_year=252,
-        min_observations=10,
-        risk_free=0.03,
-    )
-    want = risk_benchmark.calculate_alpha_beta(strat, bench, 252, 0.03)
-    np.testing.assert_allclose(got, want)
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
 def test_information_ratio_matches_source(risk_benchmark, seed):
     strat, bench = _strat_bench(seed)
     got = information_ratio(strat, bench, periods_per_year=252)
     want = risk_benchmark.calculate_information_ratio(strat, bench, 252)
     np.testing.assert_allclose(got, want)
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_legacy_capture_ratios_matches_source(risk_benchmark, seed):
-    strat, bench = _strat_bench(seed)
-    got = legacy_capture_ratios(strat, bench)
-    want = risk_benchmark.calculate_capture_ratios(strat, bench)
-    np.testing.assert_allclose(got, want)
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_treynor_ratio_matches_source(risk_benchmark, seed):
-    strat, bench = _strat_bench(seed)
-    got = legacy_treynor_ratio(
-        strat,
-        bench,
-        periods_per_year=252,
-        min_observations=10,
-        risk_free=0.03,
-    )
-    want = risk_benchmark.calculate_treynor_ratio(strat, bench, 252, 0.03)
-    assert got == pytest.approx(want)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

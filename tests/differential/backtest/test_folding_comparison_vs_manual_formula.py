@@ -13,26 +13,6 @@ import pandas as pd
 import pytest
 
 from quant_core.backtest.comparison import compare_paths, reconcile_vectorized_and_event_results
-from quant_core.backtest.folding import fold_events
-
-
-def test_fold_events_matches_manual_sequential_application():
-    def transition(state: int, event: int) -> tuple[int, int]:
-        new_state = state + event
-        return new_state, new_state * 2  # an arbitrary snapshot derived from new_state
-
-    events = [1, 2, 3, 4, 5]
-    final_state, snapshots = fold_events(0, events, transition)
-
-    ref_state = 0
-    ref_snapshots = []
-    for event in events:
-        ref_state = ref_state + event
-        ref_snapshots.append(ref_state * 2)
-
-    assert final_state == ref_state
-    assert snapshots == ref_snapshots
-    assert len(snapshots) == len(events)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

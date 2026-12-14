@@ -1,3 +1,5 @@
+> **1.0 Boundary Notice**: `quant_core.accounting` has been moved out of `quant-core` into upper-layer execution/trading frameworks. This design note is preserved for historical ADR reference.
+
 # Accounting：`quant_core.accounting`
 
 > 状态：B18 已实现 `apply_fill`/`apply_dividend`/`apply_split`/`realized_pnl`/`unrealized_pnl`/

@@ -15,7 +15,6 @@ import numpy as np
 import pandas as pd
 
 from quant_core.backtest.comparison import compare_paths, reconcile_vectorized_and_event_results
-from quant_core.backtest.folding import fold_events
 from quant_core.backtest.vectorized import backtest_weights, rebalance_backtest
 from tests.golden._harness import assert_golden
 
@@ -75,18 +74,6 @@ def test_golden_rebalance_backtest_monthly():
         rtol=RTOL,
         atol=ATOL,
     )
-
-
-def test_golden_fold_events():
-    # fold_events has no financial semantics of its own, so the anchor
-    # pins the fold itself: a running sum with a snapshot per event.
-    def transition(state: float, event: float) -> tuple[float, float]:
-        new_state = state * (1.0 + event)
-        return new_state, new_state
-
-    events = list(np.random.default_rng(1202).normal(0.0, 0.01, size=25))
-    final, snapshots = fold_events(1.0, events, transition)
-    assert_golden("backtest.fold_events", {"seed": 1202}, [*snapshots, final], rtol=RTOL, atol=ATOL)
 
 
 def test_golden_compare_paths():

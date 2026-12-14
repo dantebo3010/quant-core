@@ -9,9 +9,6 @@ import pytest
 from quant_core.evaluation.resampling import block_bootstrap_ic_test
 from quant_core.evaluation.significance import (
     ic_significance,
-    legacy_benjamini_hochberg,
-    legacy_deflated_sharpe_significance,
-    legacy_newey_west_tstat,
 )
 from tests.differential._oracles import require_analysis_v2_module
 
@@ -36,35 +33,6 @@ def test_ic_significance_matches_legacy(ic_core, rng):
     ours = ic_significance(ic_series)
     theirs = ic_core.ic_significance(ic_series, return_t_stat=True)
     np.testing.assert_allclose(ours, theirs, rtol=1e-6)
-
-
-def test_newey_west_matches_legacy(ic_core, rng):
-    ic_series = pd.Series(rng.normal(0.03, 0.08, size=150))
-    ours = legacy_newey_west_tstat(ic_series)
-    theirs = ic_core.ic_newey_west_tstat(ic_series)
-    np.testing.assert_allclose(ours, theirs, rtol=1e-6)
-
-
-def test_benjamini_hochberg_rejected_matches_legacy(bootstrap_mod, rng):
-    p_values = rng.uniform(0, 1, size=30).tolist()
-    ours = legacy_benjamini_hochberg(np.array(p_values), alpha=0.1)
-    theirs = bootstrap_mod.benjamini_hochberg_correction(p_values, alpha=0.1)
-    np.testing.assert_array_equal(ours["rejected"], theirs["rejected"])
-    np.testing.assert_allclose(ours["adjusted_p_values"], theirs["adjusted_p_values"], rtol=1e-8)
-
-
-def test_deflated_sharpe_single_trial_matches_legacy(dsr_mod, rng):
-    values = rng.normal(0.02, 0.05, size=100)
-    ours = legacy_deflated_sharpe_significance(values, n_trials=1)
-    theirs = dsr_mod.compute_dsr(values, n_trials=1)
-    np.testing.assert_allclose(ours, theirs, rtol=1e-6)
-
-
-def test_deflated_sharpe_multi_trial_matches_legacy(dsr_mod, rng):
-    values = rng.normal(0.02, 0.05, size=100)
-    ours = legacy_deflated_sharpe_significance(values, n_trials=50)
-    theirs = dsr_mod.compute_dsr(values, n_trials=50)
-    np.testing.assert_allclose(ours, theirs, rtol=1e-5)
 
 
 def test_block_bootstrap_ic_test_parametric_part_matches_both_legacy_copies(

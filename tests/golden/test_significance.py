@@ -16,9 +16,6 @@ from quant_core.evaluation.significance import (
     benjamini_hochberg,
     deflated_sharpe_ratio,
     ic_significance,
-    legacy_benjamini_hochberg,
-    legacy_deflated_sharpe_significance,
-    legacy_newey_west_tstat,
     newey_west_tstat,
     probability_of_backtest_overfitting,
     split_bootstrap_overfit_probability,
@@ -155,35 +152,4 @@ def test_golden_split_bootstrap_overfit_probability():
         [result["probability"], result["real_is_value"], result["real_oos_value"]],
         rtol=1e-9,
         atol=1e-12,
-    )
-
-
-def test_golden_legacy_newey_west_tstat():
-    ic_series = pd.Series(_sample_values())
-    tstat, p_value = legacy_newey_west_tstat(ic_series, maxlags=5)
-    assert_golden(
-        "evaluation.legacy_newey_west", {"seed": 506}, [tstat, p_value], rtol=RTOL, atol=ATOL
-    )
-
-
-def test_golden_legacy_deflated_sharpe_significance():
-    sharpe, p_value = legacy_deflated_sharpe_significance(_sample_values(), n_trials=10)
-    assert_golden(
-        "evaluation.legacy_dsr",
-        {"seed": 506, "n_trials": 10},
-        [sharpe, p_value],
-        rtol=RTOL,
-        atol=ATOL,
-    )
-
-
-def test_golden_legacy_benjamini_hochberg():
-    p_values = np.array([0.001, 0.008, 0.02, 0.04, 0.2, 0.5, 0.9])
-    result = legacy_benjamini_hochberg(p_values, alpha=0.1)
-    assert_golden(
-        "evaluation.legacy_bh_adjusted",
-        {"p_values": list(p_values), "alpha": 0.1},
-        list(result["adjusted_p_values"]),
-        rtol=RTOL,
-        atol=ATOL,
     )

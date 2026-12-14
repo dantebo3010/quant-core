@@ -57,6 +57,7 @@ nav:
       - Roadmap: roadmap.md
       - Open-source project comparisons: references.md
       - "Numerical comparison: vs. public libraries": numerical-comparison.md
+      - Large-panel performance benchmarks: benchmarks.md
   - Domain notes:
       - Time Series: domains/01-timeseries.md
       - Indicators: domains/02-indicators.md
@@ -79,7 +80,6 @@ nav:
       - Risk: reference/risk.md
       - Portfolio: reference/portfolio.md
       - Execution: reference/execution.md
-      - Accounting: reference/accounting.md
       - Backtest: reference/backtest.md
       - Market Rules: reference/market_rules.md
       - Attribution: reference/attribution.md

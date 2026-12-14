@@ -8,8 +8,6 @@ from quant_core.evaluation.significance import (
     benjamini_hochberg,
     deflated_sharpe_ratio,
     ic_significance,
-    legacy_benjamini_hochberg,
-    legacy_deflated_sharpe_significance,
     newey_west_tstat,
     probability_of_backtest_overfitting,
     split_bootstrap_overfit_probability,
@@ -67,10 +65,6 @@ def test_deflated_sharpe_probability_matches_reported_z(rng):
     assert probability == pytest.approx(normal_cdf(z_score))
 
 
-def test_legacy_deflated_sharpe_retains_old_short_series_behavior():
-    assert legacy_deflated_sharpe_significance(np.array([0.1, 0.2])) == (0.0, 1.0)
-
-
 def test_pbo_rejects_single_strategy():
     with pytest.raises(ValueError):
         probability_of_backtest_overfitting(pd.DataFrame({"only": np.arange(8.0)}), n_partitions=4)
@@ -120,8 +114,3 @@ def test_benjamini_hochberg_adjusted_p_values_are_monotone():
     adjusted_sorted = result["adjusted_p_values"][order]
     np.testing.assert_allclose(adjusted_sorted, [0.03, 0.041, 0.041])
     assert np.all(np.diff(adjusted_sorted) >= 0)
-
-
-def test_legacy_benjamini_hochberg_retains_elementwise_adjustment():
-    result = legacy_benjamini_hochberg(np.array([0.01, 0.04, 0.041]))
-    np.testing.assert_allclose(result["adjusted_p_values"], [0.03, 0.06, 0.041])

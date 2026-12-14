@@ -8,7 +8,7 @@ ml/platform/components/backtest/rolling_backtest.py::compute_cross_sectional_ic)
 default minimum-observations threshold (5 vs 10); here it has no default.
 
 Rank IC (Spearman) is computed via pandas rank + Pearson correlation on the
-ranks, which is mathmatically identical to scipy.stats.spearmanr for
+ranks, which is mathematically identical to scipy.stats.spearmanr for
 non-degenerate input and avoids scipy as a runtime dependency
 (docs/migration/technical-spec.md section 2).
 """
@@ -22,12 +22,33 @@ from quant_core._results import ICSummary
 from quant_core._validate import require_dataframe
 
 
-def _corr(a: np.ndarray, b: np.ndarray) -> float:
-    """Pearson correlation of two equal-length 1-D arrays, no scipy."""
-    if np.std(a) < 1e-15 or np.std(b) < 1e-15:
-        return np.nan
-    c = np.corrcoef(a, b)[0, 1]
-    return float(c) if np.isfinite(c) else np.nan
+def _vectorized_row_corr(
+    a: np.ndarray, b: np.ndarray, valid: np.ndarray, min_observations: int
+) -> np.ndarray:
+    """Vectorized row-wise Pearson correlation over jointly-valid entries."""
+    counts = valid.sum(axis=1)
+    enough = counts >= min_observations
+    safe_n = np.where(enough, counts, 1)
+
+    a_clean = np.where(valid, a, 0.0)
+    b_clean = np.where(valid, b, 0.0)
+
+    mean_a = a_clean.sum(axis=1) / safe_n
+    mean_b = b_clean.sum(axis=1) / safe_n
+
+    da = np.where(valid, a_clean - mean_a[:, None], 0.0)
+    db = np.where(valid, b_clean - mean_b[:, None], 0.0)
+
+    var_a = np.einsum("ij,ij->i", da, da) / safe_n
+    var_b = np.einsum("ij,ij->i", db, db) / safe_n
+    std_a = np.sqrt(np.maximum(var_a, 0.0))
+    std_b = np.sqrt(np.maximum(var_b, 0.0))
+    cov = np.einsum("ij,ij->i", da, db) / safe_n
+
+    non_degenerate = enough & (std_a >= 1e-15) & (std_b >= 1e-15)
+    denom = np.where(non_degenerate, std_a * std_b, 1.0)
+    corr = np.where(non_degenerate, cov / denom, np.nan)
+    return np.where(np.isfinite(corr), corr, np.nan)
 
 
 def cross_sectional_ic(
@@ -71,25 +92,21 @@ def cross_sectional_ic(
     if len(common_dates) == 0 or len(common_symbols) == 0:
         return pd.Series(dtype=float)
 
-    factor_aligned = factor.loc[common_dates, common_symbols]
-    returns_aligned = forward_returns.loc[common_dates, common_symbols]
+    f_arr = factor.loc[common_dates, common_symbols].to_numpy(dtype=float, copy=False)
+    r_arr = forward_returns.loc[common_dates, common_symbols].to_numpy(dtype=float, copy=False)
+    valid = (~np.isnan(f_arr)) & (~np.isnan(r_arr))
 
-    values = []
-    for date in common_dates:
-        fv = factor_aligned.loc[date].dropna()
-        rv = returns_aligned.loc[date].reindex(fv.index).dropna()
-        idx = fv.index.intersection(rv.index)
-        fv = fv[idx].to_numpy(dtype=float)
-        rv = rv[idx].to_numpy(dtype=float)
-        if len(fv) < min_observations:
-            values.append(np.nan)
-            continue
-        if method == "rank":
-            fv = pd.Series(fv).rank().to_numpy()
-            rv = pd.Series(rv).rank().to_numpy()
-        values.append(_corr(fv, rv))
+    if method == "rank":
+        f_masked = np.where(valid, f_arr, np.nan)
+        r_masked = np.where(valid, r_arr, np.nan)
+        f_work = pd.DataFrame(f_masked).rank(axis=1).to_numpy(dtype=float, copy=False)
+        r_work = pd.DataFrame(r_masked).rank(axis=1).to_numpy(dtype=float, copy=False)
+    else:
+        f_work = f_arr
+        r_work = r_arr
 
-    return pd.Series(values, index=common_dates)
+    values = _vectorized_row_corr(f_work, r_work, valid, min_observations)
+    return pd.Series(values, index=common_dates, dtype=float)
 
 
 def ic_mean(ic_series: pd.Series) -> float:

@@ -19,6 +19,37 @@ here is an interface or implementation change and carries no such warning.
 Nothing has been tagged yet; `0.1.0.dev0` is still pre-release. See
 [docs/roadmap.md](docs/roadmap.md) for what "1.0.0" is gated on.
 
+### Changed
+
+- **Hot-path vectorization (implementation change, identical numerical semantics)**:
+  - `evaluation.cross_sectional_ic` now computes row-wise Pearson and Rank IC
+    via vectorized masked NumPy `einsum` instead of a Python per-date `.loc`
+    loop (4.6x speedup on Pearson IC over a 2,500 x 5,000 panel).
+  - `factors.winsorize` (`method="quantile"` and `method="mad"`) now uses
+    vectorized NumPy `nanquantile`/`nanmedian` instead of `DataFrame.apply`
+    (3.0x speedup on MAD winsorization over a 2,500 x 5,000 panel).
+- Added [docs/benchmarks.md](docs/benchmarks.md) with reproducible 2,500-day x
+  5,000-security (12.5M-cell) throughput baselines.
+
+### Removed
+
+- **1.0 Core boundary hardening (interface change)**:
+  - Removed `quant_core.runtime` (`RuntimeKernel`, `ReceiptGate`,
+    `BundleIdentity`, admission receipts) -- internal orchestration belongs in
+    upper-layer runtime packages, not a stateless math core.
+  - Removed `quant_core.accounting` (ledger state transitions and portfolio
+    accounting value objects) -- tax-lot, dividend-withholding, and
+    multi-currency accounting rules belong in execution/broker frameworks.
+  - Removed `quant_core.backtest.fold_events` -- event-driven state folding
+    belongs in upper-layer event engines; `quant_core.backtest` retains
+    vectorized `backtest_weights`, `rebalance_backtest`, `compare_paths`, and
+    `reconcile_vectorized_and_event_results`.
+  - Removed six `legacy_*` compatibility shims from `quant_core.evaluation`
+    (`legacy_alpha_beta`, `legacy_capture_ratios`, `legacy_treynor_ratio`,
+    `legacy_newey_west_tstat`, `legacy_deflated_sharpe_significance`,
+    `legacy_benjamini_hochberg`); downstream consumers migrating from older
+    formulas should keep shims in their own adapter layer.
+
 ### Added
 
 Eleven domain modules plus `attribution`, each a set of stateless functions

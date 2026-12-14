@@ -85,35 +85,6 @@ def newey_west_tstat(ic_series: pd.Series, *, maxlags: int | None = None) -> tup
     return float(t_stat), p_value
 
 
-def legacy_newey_west_tstat(
-    ic_series: pd.Series, *, maxlags: int | None = None
-) -> tuple[float, float]:
-    """Reproduce the source's lag-dependent-denominator HAC statistic.
-
-    The historical implementation divided each lagged covariance by
-    ``n-lag`` instead of the common Newey-West denominator ``n``. Use
-    :func:`newey_west_tstat` for the standard estimator.
-    """
-    valid = ic_series.dropna()
-    n = len(valid)
-    if n < 2:
-        return 0.0, 1.0
-    if maxlags is None:
-        maxlags = int(np.ceil(n**0.25))
-    maxlags = min(maxlags, n - 1)
-    mean_ic = float(valid.mean())
-    residuals = (valid - mean_ic).to_numpy()
-    var_hat = float(np.mean(residuals**2))
-    for lag in range(1, maxlags + 1):
-        covariance = float(np.mean(residuals[lag:] * residuals[:-lag]))
-        var_hat += 2.0 * (1.0 - lag / (maxlags + 1)) * covariance
-    if var_hat <= 0:
-        return 0.0, 1.0
-    t_stat = mean_ic / np.sqrt(var_hat / n)
-    p_value = float(2.0 * (1.0 - t_cdf(abs(t_stat), df=n - 1)))
-    return float(t_stat), p_value
-
-
 def deflated_sharpe_ratio(
     sample: np.ndarray | pd.Series,
     *,
@@ -185,45 +156,6 @@ def deflated_sharpe_ratio(
     z_score = (sr - benchmark_sr) * np.sqrt(n - 1) / np.sqrt(moment_adjustment)
     probability = float(normal_cdf(z_score))
     return float(z_score), probability
-
-
-def legacy_deflated_sharpe_significance(
-    sample: np.ndarray | pd.Series, *, n_trials: int = 1
-) -> tuple[float, float]:
-    """Reproduce the source repository's simplified Sharpe significance.
-
-    This is not the paper-defined Deflated Sharpe Ratio: it omits skewness
-    and kurtosis and returns a p-value rather than a DSR probability. It is
-    exposed under an explicit ``legacy_`` name solely for reproducibility.
-    """
-    values = np.asarray(sample, dtype=float)
-    values = values[~np.isnan(values)]
-    n = len(values)
-    if n < 10:
-        return 0.0, 1.0
-
-    mean_val = float(np.mean(values))
-    std_val = float(np.std(values, ddof=1))
-    if std_val < 1e-10:
-        return 0.0, 1.0
-
-    sr = mean_val / std_val
-    if n_trials <= 1:
-        z = sr * np.sqrt(n)
-        p = float(2.0 * (1.0 - normal_cdf(abs(z))))
-        return float(z), p
-
-    euler_gamma = 0.5772
-    inv_n = 1.0 / n_trials
-    z_max_coarse = float(normal_ppf(1 - inv_n))
-    z_max_fine = float(normal_ppf(1 - inv_n * np.exp(-1)))
-    e_max_z = (1 - euler_gamma) * z_max_coarse + euler_gamma * z_max_fine
-
-    std_sr = 1.0 / np.sqrt(n - 1)
-    adjusted_sr = (sr - e_max_z * std_sr) / std_sr
-    z_score = adjusted_sr
-    p_value = float(1.0 - normal_cdf(z_score))
-    return float(z_score), p_value
 
 
 def probability_of_backtest_overfitting(
@@ -435,32 +367,6 @@ def benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
     adjusted = np.empty(n, dtype=float)
     adjusted[sorted_idx] = adjusted_sorted
 
-    return {
-        "adjusted_p_values": adjusted,
-        "rejected": rejected,
-        "n_significant": int(rejected.sum()),
-    }
-
-
-def legacy_benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
-    """Reproduce the source's non-monotone BH adjusted p-values."""
-    p_arr = np.asarray(p_values, dtype=float)
-    n = len(p_arr)
-    if n == 0:
-        return {
-            "adjusted_p_values": np.array([]),
-            "rejected": np.array([], dtype=bool),
-            "n_significant": 0,
-        }
-    sorted_idx = np.argsort(p_arr)
-    sorted_p = p_arr[sorted_idx]
-    rejected_sorted = sorted_p <= np.arange(1, n + 1) / n * alpha
-    if rejected_sorted.any():
-        rejected_sorted[: np.where(rejected_sorted)[0].max() + 1] = True
-    rejected = np.zeros(n, dtype=bool)
-    rejected[sorted_idx] = rejected_sorted
-    adjusted = np.empty(n, dtype=float)
-    adjusted[sorted_idx] = np.minimum(1.0, sorted_p * n / np.arange(1, n + 1))
     return {
         "adjusted_p_values": adjusted,
         "rejected": rejected,

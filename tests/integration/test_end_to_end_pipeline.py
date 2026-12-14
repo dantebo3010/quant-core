@@ -32,9 +32,6 @@ import pandas as pd
 import pytest
 
 from quant_core._results import AlphaOutput
-from quant_core.accounting.ledger import apply_fill
-from quant_core.accounting.types import AccountState, Fill
-from quant_core.accounting.valuation import portfolio_equity
 from quant_core.attribution.brinson import brinson_attribution
 from quant_core.backtest.vectorized import backtest_weights
 from quant_core.execution.fills import fill_at_price
@@ -156,12 +153,13 @@ def _run_event_driven_backtest(realized_weights: pd.DataFrame, initial_cash: flo
     ``prices.pct_change().fillna(0.0)`` makes day 0's return exactly 0.0
     in both this path and the vectorized one regardless of sizing.
     """
-    account = AccountState(cash=initial_cash, positions={})
+    cash = float(initial_cash)
+    positions = dict.fromkeys(SYMBOLS, 0.0)
     current_qty = pd.Series(0.0, index=SYMBOLS)
     equity_curve = []
     for i, date in enumerate(DATES):
         sizing_prices = PRICES.iloc[i - 1] if i > 0 else PRICES.iloc[0]
-        sizing_equity = portfolio_equity(account, sizing_prices.to_dict())
+        sizing_equity = cash + sum(positions[s] * float(sizing_prices[s]) for s in SYMBOLS)
         target_qty = pd.Series(
             target_quantities(
                 realized_weights.loc[date].to_numpy(), sizing_equity, sizing_prices.to_numpy()
@@ -176,11 +174,11 @@ def _run_event_driven_backtest(realized_weights: pd.DataFrame, initial_cash: flo
             if qty == 0.0:
                 continue
             fill = fill_at_price(qty, sizing_prices[symbol])
-            account, _entry = apply_fill(
-                account, Fill(symbol, fill.filled_quantity, sizing_prices[symbol]), fee=0.0
-            )
+            cash -= float(fill.filled_quantity) * float(sizing_prices[symbol])
+            positions[symbol] += float(fill.filled_quantity)
         current_qty = target_qty
-        equity_curve.append(portfolio_equity(account, PRICES.loc[date].to_dict()))
+        day_prices = PRICES.loc[date]
+        equity_curve.append(cash + sum(positions[s] * float(day_prices[s]) for s in SYMBOLS))
     return pd.Series(equity_curve, index=DATES)
 
 

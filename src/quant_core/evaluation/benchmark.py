@@ -85,42 +85,6 @@ def alpha_beta(
     return alpha_annual, beta
 
 
-def legacy_alpha_beta(
-    strategy_returns: pd.Series,
-    benchmark_returns: pd.Series,
-    *,
-    periods_per_year: float,
-    min_observations: int,
-    risk_free: float = 0.03,
-) -> tuple[float, float]:
-    """Reproduce the source's mixed-ddof alpha/beta calculation.
-
-    The source divides a sample covariance (``n-1`` denominator) by a
-    population variance (``n`` denominator), inflating beta by ``n/(n-1)``.
-    This function is retained for historical result reproduction only.
-    """
-    require_series(strategy_returns, "strategy_returns")
-    require_series(benchmark_returns, "benchmark_returns")
-    require_no_inf(strategy_returns.to_numpy(), "legacy_alpha_beta: strategy_returns")
-    require_no_inf(benchmark_returns.to_numpy(), "legacy_alpha_beta: benchmark_returns")
-    require_positive(periods_per_year, "legacy_alpha_beta: periods_per_year")
-    require_positive_integer(min_observations, "legacy_alpha_beta: min_observations")
-    require_finite(risk_free, "legacy_alpha_beta: risk_free")
-    benchmark_returns = _as_returns(benchmark_returns)
-    common = strategy_returns.dropna().align(benchmark_returns.dropna(), join="inner")
-    if len(common[0]) < min_observations:
-        return 0.0, 0.0
-    y = common[0].to_numpy()
-    x = common[1].to_numpy()
-    daily_rf = risk_free / periods_per_year
-    y_excess = y - daily_rf
-    x_excess = x - daily_rf
-    var_x = np.var(x_excess)
-    beta = float(np.cov(x_excess, y_excess)[0, 1] / var_x) if var_x > 0 else 0.0
-    alpha_daily = float(np.mean(y_excess) - beta * np.mean(x_excess))
-    return (1.0 + alpha_daily) ** periods_per_year - 1.0, beta
-
-
 def information_ratio(
     strategy_returns: pd.Series,
     benchmark_returns: pd.Series,
@@ -183,38 +147,6 @@ def capture_ratios(
     return up_capture, down_capture
 
 
-def legacy_capture_ratios(
-    strategy_returns: pd.Series,
-    benchmark_returns: pd.Series,
-) -> tuple[float, float]:
-    """Reproduce the source's down-capture formula exactly.
-
-    The source takes ``abs()`` of both the numerator and denominator sums
-    on down days, which discards the sign of the strategy's own returns:
-    a strategy that *gains* on days the benchmark falls gets a positive
-    (rather than the correct negative) down-capture, silently reading as
-    downside participation instead of downside protection. This function
-    is retained for historical result reproduction only -- see
-    :func:`capture_ratios` for the corrected, sign-preserving formula.
-    """
-    require_series(strategy_returns, "strategy_returns")
-    require_series(benchmark_returns, "benchmark_returns")
-    common = strategy_returns.dropna().align(benchmark_returns.dropna(), join="inner")
-    if len(common[0]) < 2:
-        return 0.0, 0.0
-    strat, bench = common[0], common[1]
-    up_mask = bench > 0
-    down_mask = bench < 0
-    up_sum = bench[up_mask].sum()
-    up_capture = float(strat[up_mask].sum() / up_sum) if up_sum != 0 else 0.0
-    bench_down_abs_sum = abs(bench[down_mask]).sum()
-    if bench_down_abs_sum > 1e-10:
-        down_capture = float(abs(strat[down_mask]).sum() / bench_down_abs_sum)
-    else:
-        down_capture = 0.0
-    return up_capture, down_capture
-
-
 def treynor_ratio(
     strategy_returns: pd.Series,
     benchmark_returns: pd.Series,
@@ -233,37 +165,6 @@ def treynor_ratio(
     require_positive_integer(min_observations, "treynor_ratio: min_observations")
     require_finite(risk_free, "treynor_ratio: risk_free")
     _, beta = alpha_beta(
-        strategy_returns,
-        benchmark_returns,
-        periods_per_year=periods_per_year,
-        min_observations=min_observations,
-        risk_free=risk_free,
-    )
-    if beta <= 0:
-        return 0.0
-    valid = strategy_returns.dropna()
-    annual_return = float((1.0 + valid).prod() ** (periods_per_year / len(valid)) - 1.0)
-    return (annual_return - risk_free) / beta
-
-
-def legacy_treynor_ratio(
-    strategy_returns: pd.Series,
-    benchmark_returns: pd.Series,
-    *,
-    periods_per_year: float,
-    min_observations: int,
-    risk_free: float = 0.03,
-) -> float:
-    """Reproduce the source Treynor ratio using its mixed-ddof beta.
-
-    Retained only for historical result reproduction. New calculations should
-    use :func:`treynor_ratio`.
-    """
-    require_series(strategy_returns, "strategy_returns")
-    require_positive(periods_per_year, "legacy_treynor_ratio: periods_per_year")
-    require_positive_integer(min_observations, "legacy_treynor_ratio: min_observations")
-    require_finite(risk_free, "legacy_treynor_ratio: risk_free")
-    _, beta = legacy_alpha_beta(
         strategy_returns,
         benchmark_returns,
         periods_per_year=periods_per_year,

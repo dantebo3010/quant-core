@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from quant_core.backtest.folding import fold_events
 from quant_core.backtest.vectorized import backtest_weights
 
 
@@ -33,24 +32,3 @@ def test_backtest_weights_lag_shifts_returns_by_exactly_lag(seed):
     for t in range(1, 15):
         expected = (weights.iloc[t - 1] * returns.iloc[t]).sum()
         assert lag1.gross_returns.iloc[t] == pytest.approx(expected)
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_fold_events_matches_manual_loop(seed):
-    rng = np.random.default_rng(seed)
-    events = rng.normal(size=10).tolist()
-
-    def transition(state, event):
-        new_state = state * 0.9 + event
-        return new_state, new_state
-
-    final_state, snapshots = fold_events(0.0, events, transition)
-
-    manual_state = 0.0
-    manual_snapshots = []
-    for event in events:
-        manual_state = manual_state * 0.9 + event
-        manual_snapshots.append(manual_state)
-
-    assert final_state == pytest.approx(manual_state)
-    assert snapshots == pytest.approx(manual_snapshots)

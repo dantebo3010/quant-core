@@ -352,7 +352,9 @@ def benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
     bh_threshold = np.arange(1, n + 1) / n * alpha
     rejected_sorted = sorted_p <= bh_threshold
     if rejected_sorted.any():
-        max_k = np.where(rejected_sorted)[0].max()
+        # flatnonzero is ascending; the last index is the largest rejected rank.
+        # ndarray.max() with no arguments fails numpy 2.5's type overloads.
+        max_k = int(np.flatnonzero(rejected_sorted)[-1])
         rejected_sorted[: max_k + 1] = True
 
     rejected = np.zeros(n, dtype=bool)

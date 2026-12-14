@@ -99,6 +99,13 @@ def test_golden_qlib_quantile(series_factory):
 
 
 def test_golden_qlib_corr(series_factory):
+    """Freeze rolling correlation, including the pandas 2.2.0 floor.
+
+    pandas 2.2.0 ``Rolling.corr`` and the pandas that froze this file differ
+    at index 16 of this fixture by 5.4e-12 absolute and 5.7e-10 relative.
+    Absolute tolerance 1e-11 is one order above that library gap. A 1e-8
+    move still fails.
+    """
     x = series_factory(60, seed=101)
     y = series_factory(60, seed=202)
     assert_golden(
@@ -106,7 +113,7 @@ def test_golden_qlib_corr(series_factory):
         {"seed_x": 101, "seed_y": 202},
         qlib_corr(x, y, window=10),
         rtol=RTOL,
-        atol=ATOL,
+        atol=1e-11,
     )
 
 

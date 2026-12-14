@@ -5,7 +5,7 @@
 **状态（B19 完成）**：11 个候选模块目录全部建立并有公开函数（`timeseries`/`indicators`/
 `factors`/`evaluation`/`risk`/`portfolio`/`execution`/`signals`/`accounting`/`market_rules`/
 `backtest`），另加 B19 新建的 `attribution`，对应 B0–B19 共 19 个以上批次，见
-[CHANGELOG.md](../CHANGELOG.md)。**重要限定**：
+[CHANGELOG.md](https://github.com/yuping322/quant-core/blob/main/CHANGELOG.md)。**重要限定**：
 `signals`、`accounting`、`market_rules`、`backtest` 四个模块是在 ADR-0004/ADR-0006 通常要求的
 "两个真实消费者"证据**没有齐备**的情况下建的——用户在 2026-09-08 明确要求跳过这道门槛
 （"我自己拍板写出来"），这是记录在案的显式例外，不是准入规则被悄悄放弃；每个模块自己的
@@ -117,7 +117,7 @@ consumers` 独立核实（grep 下游仓库源码，而非只信任 catalog.yaml
 Phase 1—2 已完成的部分，逐函数状态见 [`migration/catalog.yaml`](migration/catalog.yaml)
 （每条记录来源文件、批次号、oracle、消费者、状态，条目数随批次增长，以文件实际内容为准）。
 [迁移清单](migration/inventory.md) 只覆盖到 B6，作为最初的扫描记录保留，不再更新——B7 之后
-的批次只记录在 [CHANGELOG.md](../CHANGELOG.md) 和 catalog.yaml 里。提取手法与批次划分原则见
+的批次只记录在 [CHANGELOG.md](https://github.com/yuping322/quant-core/blob/main/CHANGELOG.md) 和 catalog.yaml 里。提取手法与批次划分原则见
 [迁移技术方案](migration/plan.md)；B0–B15 的完成顺序是
 B0 → B5 → B1 → B2 → B3 → B3续+B4 → B7 → B8 → B12 → B13 → B11 → B6 → B14 → B9 → B10
 （见 CHANGELOG.md 各批次条目的先后）；B16 起转入大规模回接与增量提取，不再是一次性批次序列。

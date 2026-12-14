@@ -92,14 +92,11 @@ jobs:
 
   # Smoke-checks the mkdocs+mkdocstrings site scaffold (mkdocs.yml,
   # docs/reference/*.md) actually builds and every mkdocstrings directive
-  # resolves against the real package -- not run with --strict: several
-  # doc files link to CHANGELOG.md at the repo root (correct for GitHub's
-  # own file browser, which is their primary read path today) or to
-  # anchors mkdocs' own slugifier renders differently for CJK headings,
-  # neither of which is a broken *site* in any way --strict would need to
-  # fail the build over. A separate job (not folded into static-checks)
-  # since the `docs` extra pulls a heavier dependency set than the rest
-  # of static analysis needs. Not yet deployed anywhere -- see CHANGELOG.md.
+  # resolves against the real package. Not run with --strict: mkdocs'
+  # slugifier does not match some CJK heading anchors in the domain
+  # notes, and those are not broken pages. docs.yml is the strict gate
+  # (changelog links are absolute so they are not the reason). A separate
+  # job because the docs extra is heavier than static-checks needs.
   docs-build:
     runs-on: ubuntu-latest
     steps:

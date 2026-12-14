@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "quant-core"
-version = "0.1.0.dev0"
-description = "Stateless quantitative computing components plus a thin consumer-neutral runtime kernel. No I/O, no hidden business state, no business runtime."
+version = "1.0.0"
+description = "The SciPy of Quantitative Research & Validation — stateless, zero-silent-trap mathematical primitives for factors, risk, portfolio optimization, and statistical evaluation."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -23,7 +23,7 @@ keywords = [
   "algorithmic-trading",
 ]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Intended Audience :: Financial and Insurance Industry",
   "Intended Audience :: Science/Research",

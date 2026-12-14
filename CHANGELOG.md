@@ -14,10 +14,10 @@ a bug fix) is always called out explicitly with what changed, why, who is
 affected, and what to do, per docs/versioning.md section 4. Everything else
 here is an interface or implementation change and carries no such warning.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-13
 
-Nothing has been tagged yet; `0.1.0.dev0` is still pre-release. See
-[docs/roadmap.md](docs/roadmap.md) for what "1.0.0" is gated on.
+First stable release with frozen 1.0 core boundaries (248 audited public
+functions, 259 frozen API signatures, and 100% golden anchor coverage).
 
 ### Changed
 

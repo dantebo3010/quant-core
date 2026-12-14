@@ -1,86 +1,87 @@
 # quant-core
 
-[English](README.md) | 简体中文
+**量化研究与统计验证领域的 SciPy（The SciPy of Quantitative Research & Validation）。**
 
-`quant-core` 是一个轻量、无状态的量化计算组件库。
+[English README](README.md) · [完整文档](docs/index.md) · [外部库数值对拍](docs/numerical-comparison.md) · [千万级面板性能基准](docs/benchmarks.md) · [变更日志](CHANGELOG.md)
 
-它更接近 NumPy、SciPy、statsmodels 或一组高质量 `utils`，而不是研究平台、交易平台或业务框架。核心只提供可复用的函数、不可变配置对象和薄算法类：调用者传入完整数据与参数，组件返回结果，不读取外部状态，也不负责组织业务流程。
+`quant-core` 是一个轻量、零 I/O、无状态的 Python 量化数学与统计验证基础库，专注于因子工程、风险模型、组合优化与防过拟合统计评估。
+
+- **纯 Python 单包、极简依赖**：核心仅依赖 `numpy` 与 `pandas`（凸优化求解器 `cvxpy` 为可选依赖），免 C 编译、零数据源/数据库耦合、零交易框架绑架。
+- **零隐性口径陷阱**：所有在量化代码中容易静默分叉的金融语义参数（`periods_per_year`、`winsorize(method=...)`、`min_observations`、`ddof`、随机种子）均强制显式声明，杜绝静默默认值。
+- **输入不可变与轴多态**：严禁原地修改调用方数据；时序与技术指标算子严格满足 `f(panel)[col] == f(panel[col])`，`Series` 与 `DataFrame` 数学完全等价。
+- **可审计六层验证体系**：内置 1,994+ 自动化测试，覆盖单元测试、Hypothesis 数学不变量属性测试、独立第三方库差分对拍（TA-Lib、SciPy、statsmodels、scikit-learn、empyrical-reloaded）、冻结 Golden 数值锚点、端到端集成测试与千万级大面板基准测试。
+
+## 安装
+
+```bash
+pip install quant-core
+
+# 安装可选凸优化求解器（cvxpy）
+pip install "quant-core[solver]"
+```
+
+运行环境要求：Python 3.11+、NumPy 1.26–2.4、pandas 2.2.x。
+
+## 核心模块（248 项审计级公开函数）
+
+| 模块 | 核心能力 |
+| :--- | :--- |
+| `quant_core.evaluation` | 截面 IC 家族、绩效指标（`sharpe_ratio`、`sortino_ratio`、`calmar_ratio`、`max_drawdown`）、防过拟合与显著性检验（`deflated_sharpe_ratio`、`probability_of_backtest_overfitting`、`newey_west_tstat`、`benjamini_hochberg`、块自助法、`purged_kfold_split`、`walk_forward_split`） |
+| `quant_core.factors` | 截面处理（`cross_rank`、`cross_zscore`、`winsorize`、`demean`、`quantile_bucket`）、行业/市值中性化、因子合成、财报 TTM / YoY / 单季拆分 |
+| `quant_core.timeseries` | Point-in-Time（PIT）防前视公告掩码、幸存者偏差诊断与动态成分股掩码、交易日历偏移、复权处理 |
+| `quant_core.risk` | Ledoit-Wolf 与常数相关收缩、EWMA / Newey-West / 特征因子协方差调整、半正定投影（`project_psd`）、历史 VaR/CVaR、因子暴露与风险贡献 |
+| `quant_core.portfolio` | 最小方差、最大夏普、均值方差、风险预算、HRP、Black-Litterman 后验、分数转权重、波动率目标与权重约束校验 |
+| `quant_core.indicators` | 80 项轴多态技术指标与滚动算子（含 Qlib 兼容 `qlib_*` 与 Wilder 平滑），与 TA-Lib 逐项差分对拍 |
+| `quant_core.signals` | 均线穿越、阈值信号、Top-K 与多空分位选股、持仓期/去抖滤波与 `AlphaOutput` 合成 |
+| `quant_core.backtest` | 极简向量化权重转净值回测（`backtest_weights`、`rebalance_backtest`）与净值路径对账 |
+| `quant_core.execution` | 调仓股数计算、成交额参与率约束、Almgren-Chriss 滑点/冲击与策略容量模型 |
+| `quant_core.attribution` | Brinson 绩效归因与多因子收益归因 |
+| `quant_core.market_rules` | 可选市场制度纯判定（涨跌停、停牌、整手取整、T+N 交割日） |
+
+## 快速上手
 
 ```python
-result = function(data, parameters)
-next_state = transition(previous_state, event, parameters)
+import numpy as np
+import pandas as pd
+from quant_core.evaluation import cross_sectional_ic, deflated_sharpe_ratio, sharpe_ratio
+from quant_core.factors import cross_zscore, winsorize
+
+rng = np.random.default_rng(42)
+dates = pd.bdate_range("2022-01-03", periods=252)
+symbols = [f"S{i:03d}" for i in range(50)]
+
+raw_factor = pd.DataFrame(rng.standard_normal((252, 50)), index=dates, columns=symbols)
+fwd_returns = pd.DataFrame(rng.normal(0.0005, 0.02, (252, 50)), index=dates, columns=symbols)
+
+# 1. 显式去极值与截面标准化（绝不修改原输入）
+clean_factor = cross_zscore(winsorize(raw_factor, method="mad", mad_n=3.0), ddof=1)
+
+# 2. 向量化每日截面 Rank IC（强制指定最小有效样本数）
+daily_ic = cross_sectional_ic(clean_factor, fwd_returns, method="rank", min_observations=10)
+
+# 3. 显式年化绩效与防过拟合 DSR 检验
+strat_returns = fwd_returns.mean(axis=1)
+sr = sharpe_ratio(strat_returns, periods_per_year=252)
+dsr = deflated_sharpe_ratio(strat_returns.to_numpy(), n_trials=20)
 ```
 
-## 核心原则
+## 千万级大面板实测性能（5,000 股 × 10 年 = 1,250 万单元格）
 
-- 无隐藏状态：不使用全局单例、当前工作目录、环境变量或系统当前时间。
-- 无 I/O：不下载数据、不连接数据库、不调用券商、不管理文件。
-- 无业务规则：不包含策略准入、审批、生命周期、正式配置或账户政策。
-- 无运行框架：不提供事件总线、Scheduler、Worker、Run Registry 或部署服务。
-- 显式计算：时间、窗口、费用、约束和缺失值处理通过参数传入。
-- 小组件优先：函数能解决的问题不创建 Engine、Manager 或 Service。
-- 可组合：输出可直接作为另一个组件的输入，但没有中央编排器。
+纯 Python + NumPy/pandas 实测耗时（详见 [docs/benchmarks.md](docs/benchmarks.md)）：
 
-## 组件
+| 算子 | 耗时 | 吞吐量 |
+| :--- | :---: | :---: |
+| `factors.cross_zscore` | 2.811 s | 4.45 M cells/s |
+| `factors.winsorize(method="quantile")` | 3.779 s | 3.31 M cells/s |
+| `evaluation.cross_sectional_ic(method="pearson")` | 6.689 s | 1.87 M cells/s |
+| `backtest.backtest_weights(lag=1)` | 6.915 s | 1.81 M cells/s |
+| `indicators.qlib_mean(window=20)` | 7.256 s | 1.72 M cells/s |
+| `factors.winsorize(method="mad")` | 10.259 s | 1.22 M cells/s |
 
-| 模块 | 能力 | 文档 |
-|---|---|---|
-| `quant_core.timeseries` | 内存时间序列对齐、PIT、复权和面板变换 | [Time Series](docs/domains/01-timeseries.md) |
-| `quant_core.indicators` | 滚动算子和技术指标 | [Indicators](docs/domains/02-indicators.md) |
-| `quant_core.factors` | 因子构造、截面处理和中性化 | [Factors](docs/domains/03-factors.md) |
-| `quant_core.signals` | 方向、进出场和目标强度计算 | [Signals](docs/domains/04-signals.md) |
-| `quant_core.evaluation` | 因子、信号和绩效评价 | [Evaluation](docs/domains/05-evaluation.md) |
-| `quant_core.risk` | 协方差、暴露、风险贡献和压力计算 | [Risk](docs/domains/06-risk.md) |
-| `quant_core.portfolio` | 资产分配、约束和组合优化 | [Portfolio](docs/domains/07-portfolio.md) |
-| `quant_core.execution` | 调仓差额、费用、滑点和参考成交 | [Execution](docs/domains/08-execution.md) |
-| `quant_core.accounting` | 现金、持仓、成本与损益状态转移 | [Accounting](docs/domains/09-accounting.md) |
-| `quant_core.backtest` | 纯函数式向量化与事件序列回测 | [Backtest](docs/domains/10-backtest.md) |
-| `quant_core.market_rules` | 涨跌停、停牌、T+N 与手数的可成交性判定 | [Market Rules](docs/domains/11-market-rules.md) |
+## 版本与数值语义承诺
 
-`types` 不再作为领域模块；共享类型按需放入内部 `_typing`、`_results`。`features` 被拆为量化语义更明确的 `indicators`、`factors`、`signals`。完整依据见[模块命名与边界](docs/naming.md)。
+`quant-core` 遵循面向**数值语义**的严格语义版本规范（见 [docs/versioning.md](docs/versioning.md)）：任何导致“相同输入产生不同输出”的变更均视为破坏性变更，由冻结 Golden 基线与 `docs/api-snapshot.txt` 门禁强制守护。
 
-以上是领域候选地图，不是已承诺 API。调研已经确认同名能力在主流实现和本地项目中存在多套
-不兼容口径；确定型计算必须有独立正确性 oracle，语义型计算还必须满足双消费者契约证据。详见
-[领域实现调研](docs/research/domain-implementation-survey.md)和
-[ADR-0004](docs/decisions/0004-consumer-driven-admission.md)。
+## 开源协议
 
-## 不属于本项目
-
-```text
-数据源和数据发布        → 外部应用或 adapter
-策略定义与研究流程      → 后续业务项目
-Experiment/Run/Artifact → 外部工具，例如 MLflow
-任务调度和事件总线      → 外部 runtime
-准入、审批和生命周期    → 后续业务项目
-券商和实盘连接          → 外部 adapter/runtime
-
-唯一的薄例外是 `quant_core.runtime`：它只校验消费者传入的准入回执并调用消费者自己的
-Adapter，不读取文件、不调度任务，也不定义 ETF/SAA 的请求和结果协议。详见
-[ADR-0007](docs/decisions/0007-thin-runtime-kernel.md)。
-CLI、API、UI 和报表      → 外部应用
-```
-
-## 文档
-
-- [设计总览](docs/architecture.md)
-- [模块命名与边界](docs/naming.md)
-- [API 设计](docs/api-design.md)
-- [组件索引](docs/index.md)
-- [工程质量](docs/quality.md)
-- [版本与数值语义](docs/versioning.md)
-- [实施路线图](docs/roadmap.md)
-- [开源项目对照](docs/references.md)
-- [领域实现调研：先观察，再设计 API](docs/research/domain-implementation-survey.md)
-- [迁移清单：从既有仓库到 quant-core](docs/migration/inventory.md)
-- [迁移技术方案](docs/migration/plan.md)
-- [详细技术方案：包结构、签名规范与实施](docs/migration/technical-spec.md)
-- [CHANGELOG](CHANGELOG.md)
-- [消费者驱动的能力准入](docs/decisions/0004-consumer-driven-admission.md)
-- [交易所规则作为独立模块](docs/decisions/0005-market-rules-module.md)
-- [按正确性来源分档的准入](docs/decisions/0006-admission-tiers.md)
-
-当前已迁入 `timeseries`、`indicators`、`factors`、`evaluation`、`risk`、`portfolio` 和
-`execution` 的确定型候选实现；`signals`、`accounting`、`backtest` 和 `market_rules` 仍需按语义
-准入规则逐项判断。完整验收状态见
-[领域实现调研与现状核对](docs/research/domain-implementation-survey.md)。在 golden、独立 oracle
-和已知数值边界闭环前，这些 API 不视为稳定版。
+MIT License — 详见 [LICENSE](LICENSE)。

@@ -112,9 +112,7 @@ def deflated_sharpe_ratio(
     Notes
     -----
     This implements equations (4) and (5) from Bailey and Lopez de Prado,
-    including the non-normality correction. It deliberately differs from
-    :func:`legacy_deflated_sharpe_significance`, which is retained only to
-    reproduce the source repository's simplified historical statistic.
+    including the skewness and kurtosis non-normality correction.
     """
     values = np.asarray(sample, dtype=float)
     values = values[np.isfinite(values)]
@@ -331,9 +329,7 @@ def benjamini_hochberg(p_values: np.ndarray, *, alpha: float = 0.1) -> dict:
         after correction), ``adjusted_p_values``, ``n_significant``.
 
     Adjusted p-values use the required reverse cumulative minimum and are
-    therefore non-decreasing in sorted raw-p order. Use
-    :func:`legacy_benjamini_hochberg` only to reproduce the old source's
-    non-standard elementwise adjustment.
+    therefore non-decreasing in sorted raw-p order per Benjamini & Hochberg (1995).
     """
     p_arr = np.asarray(p_values, dtype=float)
     if not 0 < alpha <= 1:

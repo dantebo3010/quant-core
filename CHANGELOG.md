@@ -14,6 +14,38 @@ a bug fix) is always called out explicitly with what changed, why, who is
 affected, and what to do, per docs/versioning.md section 4. Everything else
 here is an interface or implementation change and carries no such warning.
 
+## [1.0.1] - 2026-12-14
+
+Final freeze-readiness polish: CI formatting alignment, zero-touch release and
+docs automation, complete phantom-symbol cleanup, and remaining hot-path
+vectorization (zero numerical-semantics changes).
+
+### Added
+
+- `.github/workflows/publish.yml` -- automated wheel/sdist build, isolated
+  wheel smoke test, PyPI Trusted Publishing (OIDC), and GitHub Release on `v*`
+  tags.
+- `.github/workflows/docs.yml` -- automated MkDocs Material build and GitHub
+  Pages deployment on `main`.
+
+### Changed
+
+- **Hot-path vectorization (implementation change, identical numerical semantics)**:
+  - `evaluation.cross_sectional_ic(method="rank")` now uses a pure-NumPy
+    tie-free `argsort` fast path (2.9x speedup on 2,500 x 5,000 panels:
+    43.7 s -> 15.2 s), falling back to exact tie-averaged ranking per row when
+    ties exist.
+  - `factors.quantile_bucket` now uses vectorized `mergesort` + per-count
+    cached `pd.qcut` labels (5.6 s on 2,500 x 5,000 panels).
+  - `indicators.qlib_compat` (`qlib_ols_slope`, `qlib_ols_rsquare`,
+    `qlib_ols_resi`) now use vectorized NumPy `sliding_window_view` + `einsum`
+    instead of per-window `rolling().apply(np.polyfit)`.
+- Relaxed NumPy upper bound in `pyproject.toml` from `<2.5` to `<3` for
+  long-term NumPy 2.x compatibility.
+- Removed remaining docstring and architecture-doc references to removed
+  `runtime`, `accounting`, `fold_events`, and `legacy_*` symbols; formatted
+  all Python sources with `ruff format`.
+
 ## [1.0.0] - 2026-12-13
 
 First stable release with frozen 1.0 core boundaries (248 audited public

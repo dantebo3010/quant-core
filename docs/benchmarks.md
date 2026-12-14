@@ -19,7 +19,8 @@ operators on a realistic institutional research panel:
 | `indicators.sma` | `window=20` | 7.512 s | 1.66 M cells/s | Rolling simple moving average |
 | `factors.winsorize` | `method="mad"`, `mad_n=3.0` | 10.259 s | 1.22 M cells/s | Vectorized `np.nanmedian` (3.0× faster than `DataFrame.apply`) |
 | `factors.cross_rank` | `method="average"` | 18.654 s | 0.67 M cells/s | Dominated by pandas row-wise tie-aware ranking |
-| `evaluation.cross_sectional_ic` | `method="rank"`, `min_observations=10` | 39.187 s | 0.32 M cells/s | Two panel ranks + vectorized `einsum` |
+| `factors.quantile_bucket` | `n_buckets=5` | 5.617 s | 2.23 M cells/s | Vectorized `argsort` + cached `qcut` bins |
+| `evaluation.cross_sectional_ic` | `method="rank"`, `min_observations=10` | 15.245 s | 0.82 M cells/s | Tie-free NumPy `argsort` rank + vectorized `einsum` (2.9× faster) |
 
 ## Design Note
 

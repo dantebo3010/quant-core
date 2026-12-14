@@ -48,8 +48,7 @@ quant-core 负责：输入 → 验证 → 计算 → 结果；另提供不含 I/
 - 长期持有账户、市场或任务状态的对象；
 - 通过 `run()` 组织完整业务流程的 Framework。
 
-例外：`quant_core.runtime` 只提供无 I/O 的回执门禁、消费者 Adapter 加载和调用包装。
-它不持有账户、任务或市场状态，不定义统一的 Request/Result，也不负责调度、持久化或交易。
+（1.0 边界已正式剥离原 `runtime`、`accounting` 与事件折叠逻辑，相关编排与账务状态由上层框架承担。）
 
 ## 3. 候选模块结构
 
@@ -121,9 +120,7 @@ backtest = 对以上函数的可选参考组合
 - CLI、API、Web 和 job orchestration；
 - 多 wheel workspace。
 
-`quant_core.runtime` 是一个薄的协议内核，不是上述业务运行时的回归。它只消费外部生成的
-`BundleValidationReceipt` 和消费者自己的 `ConsumerIntegrationReceipt`，用来在调用前执行
-fail-closed 身份校验。
+所有运行时协议内核、回执门禁与实盘账务状态机均已独立至上层包，确保 `quant-core` 保持纯粹无状态数学内核。
 
 如果以后确实需要这些能力，应由其他项目使用 `quant-core` 组件实现，不能反向进入核心。
 

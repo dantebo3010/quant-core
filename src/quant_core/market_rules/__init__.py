@@ -3,7 +3,7 @@ given prices, limits, volume, holding time, and lot/session rules, whether
 and how much of an asset can trade.
 
 See ADR-0005 (docs/decisions/0005-market-rules-module.md) and
-docs/domains/11-market-rules.md. Like signals, accounting, and backtest,
+docs/domains/11-market-rules.md. Like signals and backtest,
 this is admitted here without the two-real-consumer evidence ADR-0004
 normally requires for semantic conventions -- an explicit exception (see
 Batch 18's CHANGELOG.md entry), not a silent departure. ``tradability.py``

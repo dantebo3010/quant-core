@@ -7,8 +7,8 @@ ml/platform/components/backtest/rolling_backtest.py::compute_cross_sectional_ic)
 -- see docs/migration/inventory.md section 3, B3. The two disagreed on the
 default minimum-observations threshold (5 vs 10); here it has no default.
 
-Rank IC (Spearman) is computed via pandas rank + Pearson correlation on the
-ranks, which is mathematically identical to scipy.stats.spearmanr for
+Rank IC (Spearman) is computed via exact row-wise ranking + Pearson correlation
+on the ranks, which is mathematically identical to scipy.stats.spearmanr for
 non-degenerate input and avoids scipy as a runtime dependency
 (docs/migration/technical-spec.md section 2).
 """
@@ -20,6 +20,36 @@ import pandas as pd
 
 from quant_core._results import ICSummary
 from quant_core._validate import require_dataframe
+
+
+def _fast_row_rank(arr: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    """Fast row-wise average rank matching ``pd.DataFrame.rank(axis=1)``.
+
+    Uses a pure-NumPy ``argsort`` fast path for rows without ties (the common
+    case for continuous floating-point factor/return panels) and falls back to
+    exact tie-averaged ranking only for rows that contain ties.
+    """
+    n_rows, n_cols = arr.shape
+    work = np.where(valid, arr, np.inf)
+    order = np.argsort(work, axis=1, kind="quicksort")
+    sorted_vals = np.take_along_axis(work, order, axis=1)
+
+    has_ties = np.any(
+        (sorted_vals[:, 1:] == sorted_vals[:, :-1]) & np.isfinite(sorted_vals[:, 1:]),
+        axis=1,
+    )
+
+    ranks = np.empty((n_rows, n_cols), dtype=float)
+    row_idx = np.arange(n_rows)[:, None]
+    ranks[row_idx, order] = np.arange(1, n_cols + 1, dtype=float)
+    ranks = np.where(valid, ranks, np.nan)
+
+    if np.any(has_ties):
+        for i in np.flatnonzero(has_ties):
+            row_masked = np.where(valid[i], arr[i], np.nan)
+            ranks[i] = pd.Series(row_masked).rank().to_numpy(dtype=float, copy=False)
+
+    return ranks
 
 
 def _vectorized_row_corr(
@@ -97,10 +127,8 @@ def cross_sectional_ic(
     valid = (~np.isnan(f_arr)) & (~np.isnan(r_arr))
 
     if method == "rank":
-        f_masked = np.where(valid, f_arr, np.nan)
-        r_masked = np.where(valid, r_arr, np.nan)
-        f_work = pd.DataFrame(f_masked).rank(axis=1).to_numpy(dtype=float, copy=False)
-        r_work = pd.DataFrame(r_masked).rank(axis=1).to_numpy(dtype=float, copy=False)
+        f_work = _fast_row_rank(f_arr, valid)
+        r_work = _fast_row_rank(r_arr, valid)
     else:
         f_work = f_arr
         r_work = r_arr

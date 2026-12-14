@@ -2,7 +2,7 @@
 expressions derived from indicators, factors, or predictions.
 
 See docs/domains/04-signals.md and Batch 18's CHANGELOG.md entry: this
-module (like accounting, backtest, market_rules) is Tier 2 under
+module (like backtest and market_rules) is Tier 2 under
 ADR-0004/ADR-0006 (semantic conventions with no single correct answer),
 admitted here without the two-real-consumer evidence those ADRs normally
 require -- an explicit, acknowledged exception, not a silent departure.

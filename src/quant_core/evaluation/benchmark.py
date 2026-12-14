@@ -126,8 +126,7 @@ def capture_ratios(
     which correctly represents downside protection. Up-capture matches
     ``risk_benchmark.py::calculate_capture_ratios`` exactly; down-capture
     is a deliberate correction of that source's ``abs()``-on-both-sides
-    formula (see :func:`legacy_capture_ratios` for the original, retained
-    for historical result reproduction).
+    formula, following the standard geometric compound capture convention.
     """
     require_series(strategy_returns, "strategy_returns")
     require_series(benchmark_returns, "benchmark_returns")

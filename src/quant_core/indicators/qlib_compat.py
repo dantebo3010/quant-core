@@ -25,6 +25,7 @@ Python source above is the specification).
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 
 from quant_core._typing import Panel
 from quant_core._validate import require_aligned, require_series_or_dataframe
@@ -93,24 +94,66 @@ def qlib_idxmin(series: Panel, *, window: int) -> Panel:
     return _idx_extreme(series, window=window, which="min")
 
 
-def _fit_ols(y: np.ndarray, rettype: int) -> float:
-    x = np.arange(len(y), dtype=float)
-    mask = np.isfinite(y)
-    if mask.sum() < 2:
-        return np.nan
-    xv, yv = x[mask], y[mask]
-    if np.std(xv) < 1e-12 or np.std(yv) < 1e-12:
-        return np.nan
-    slope, intercept = np.polyfit(xv, yv, 1)
+def _rolling_ols_1d(arr: np.ndarray, window: int, rettype: int) -> np.ndarray:
+    """Vectorized loose-warmup rolling OLS over a 1-D array using sliding windows."""
+    n = len(arr)
+    if n == 0:
+        return np.empty(0, dtype=float)
+    w = max(1, int(window))
+    if w < 2:
+        return np.full(n, np.nan, dtype=float)
+
+    padded = np.concatenate([np.full(w - 1, np.nan, dtype=float), arr.astype(float, copy=False)])
+    win = np.lib.stride_tricks.sliding_window_view(padded, w)  # shape (n, w)
+    mask = np.isfinite(win)
+    counts = mask.sum(axis=1)
+    valid = counts >= 2
+    safe_n = np.where(valid, counts, 1)
+
+    x = np.arange(w, dtype=float)
+    y_clean = np.where(mask, win, 0.0)
+    mx = (mask * x).sum(axis=1) / safe_n
+    my = y_clean.sum(axis=1) / safe_n
+
+    dx = np.where(mask, x - mx[:, None], 0.0)
+    dy = np.where(mask, y_clean - my[:, None], 0.0)
+
+    sxx = np.einsum("ij,ij->i", dx, dx)
+    syy = np.einsum("ij,ij->i", dy, dy)
+    sxy = np.einsum("ij,ij->i", dx, dy)
+
+    std_x = np.sqrt(np.maximum(sxx / safe_n, 0.0))
+    std_y = np.sqrt(np.maximum(syy / safe_n, 0.0))
+    ok = valid & (std_x >= 1e-12) & (std_y >= 1e-12)
+    safe_sxx = np.where(ok, sxx, 1.0)
+    slope = np.where(ok, sxy / safe_sxx, np.nan)
+
     if rettype == 1:
-        return float(slope)
-    y_hat = slope * xv + intercept
-    resid = yv - y_hat
-    if rettype == 0:
-        return float(resid[-1])
-    ss_res = float(np.sum(resid**2))
-    ss_tot = float(np.sum((yv - yv.mean()) ** 2))
-    return 1.0 - ss_res / ss_tot if ss_tot > 0 else np.nan
+        return slope
+
+    if rettype == 3:
+        safe_denom = np.where(ok & (syy > 0.0), sxx * syy, 1.0)
+        return np.where(ok & (syy > 0.0), (sxy * sxy) / safe_denom, np.nan)
+
+    # rettype == 0: residual of the last finite observation in each window
+    intercept = my - slope * mx
+    last_pos = w - 1 - np.argmax(mask[:, ::-1], axis=1)
+    row_idx = np.arange(n)
+    y_last = win[row_idx, last_pos]
+    x_last = x[last_pos]
+    return np.where(ok, y_last - (slope * x_last + intercept), np.nan)
+
+
+def _apply_rolling_ols(series: Panel, *, window: int, rettype: int) -> Panel:
+    require_series_or_dataframe(series, "series")
+    if isinstance(series, pd.DataFrame):
+        out = {
+            col: _rolling_ols_1d(series[col].to_numpy(dtype=float, copy=False), window, rettype)
+            for col in series.columns
+        }
+        return pd.DataFrame(out, index=series.index, columns=series.columns)
+    res = _rolling_ols_1d(series.to_numpy(dtype=float, copy=False), window, rettype)
+    return pd.Series(res, index=series.index, name=series.name, dtype=float)
 
 
 def qlib_ols_slope(series: Panel, *, window: int) -> Panel:
@@ -121,23 +164,20 @@ def qlib_ols_slope(series: Panel, *, window: int) -> Panel:
     indicators.ts_slope`, which uses a strict warm-up for an unrelated,
     already-frozen caller."""
 
-    require_series_or_dataframe(series, "series")
-    return series.rolling(window, min_periods=1).apply(lambda y: _fit_ols(y, 1), raw=True)
+    return _apply_rolling_ols(series, window=window, rettype=1)
 
 
 def qlib_ols_rsquare(series: Panel, *, window: int) -> Panel:
     """Matches qlib's ``Rsquare`` operator; see :func:`qlib_ols_slope`."""
 
-    require_series_or_dataframe(series, "series")
-    return series.rolling(window, min_periods=1).apply(lambda y: _fit_ols(y, 3), raw=True)
+    return _apply_rolling_ols(series, window=window, rettype=3)
 
 
 def qlib_ols_resi(series: Panel, *, window: int) -> Panel:
     """Matches qlib's ``Resi`` operator (last-point regression residual);
     see :func:`qlib_ols_slope`."""
 
-    require_series_or_dataframe(series, "series")
-    return series.rolling(window, min_periods=1).apply(lambda y: _fit_ols(y, 0), raw=True)
+    return _apply_rolling_ols(series, window=window, rettype=0)
 
 
 def qlib_corr(x: Panel, y: Panel, *, window: int) -> Panel:

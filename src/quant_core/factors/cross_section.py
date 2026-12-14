@@ -197,17 +197,36 @@ def quantile_bucket(panel: pd.DataFrame, *, n_buckets: int) -> pd.DataFrame:
     if n_buckets <= 0:
         raise ValueError("quantile_bucket: n_buckets must be positive")
 
-    def _bucket(row: pd.Series) -> pd.Series:
-        valid = row.dropna()
-        if len(valid) < n_buckets:
-            return pd.Series(np.nan, index=row.index)
-        try:
-            tie_broken_ranks = valid.rank(method="first")
-            labels = pd.qcut(tie_broken_ranks, n_buckets, labels=False)
-        except ValueError:
-            return pd.Series(np.nan, index=row.index)
-        out = pd.Series(np.nan, index=row.index)
-        out.loc[valid.index] = labels.astype(float)
-        return out
+    if panel.empty:
+        return panel.copy()
 
-    return panel.apply(_bucket, axis=1)
+    arr = panel.to_numpy(dtype=float, copy=False)
+    valid = ~np.isnan(arr)
+    counts = valid.sum(axis=1)
+    eligible = counts >= n_buckets
+
+    out = np.full(arr.shape, np.nan, dtype=float)
+    if np.any(eligible):
+        sub = arr[eligible]
+        sub_valid = valid[eligible]
+        sub_counts = counts[eligible]
+        work = np.where(sub_valid, sub, np.inf)
+        order = np.argsort(work, axis=1, kind="mergesort")
+
+        # Cache exact pd.qcut bucket labels per distinct valid count k so
+        # boundary rounding matches pd.qcut bit-for-bit without per-row Series overhead.
+        label_cache: dict[int, np.ndarray] = {}
+        sub_out = np.full(sub.shape, np.nan, dtype=float)
+        for i, k in enumerate(sub_counts):
+            k_int = int(k)
+            labels = label_cache.get(k_int)
+            if labels is None:
+                labels = np.asarray(
+                    pd.qcut(np.arange(1, k_int + 1, dtype=float), n_buckets, labels=False),
+                    dtype=float,
+                )
+                label_cache[k_int] = labels
+            sub_out[i, order[i, :k_int]] = labels
+        out[eligible] = sub_out
+
+    return pd.DataFrame(out, index=panel.index, columns=panel.columns)

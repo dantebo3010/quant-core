@@ -16,28 +16,79 @@ from quant_core.indicators.wilder import ema_seeded, wilder_mean_smooth, wilder_
 _HIGH = [10, 11, 10.5, 12, 11.5, 13, 12.5, 14, 13.5, 15, 14.5, 16, 15.5, 17, 16.5, 18]
 _LOW = [9, 9.5, 9.2, 10, 10.2, 11, 10.8, 12, 11.8, 13, 12.8, 14, 13.8, 15, 14.8, 16]
 _CLOSE = [
-    9.5, 10.35, 9.75, 11.2, 10.65, 12.1, 11.55, 13.2, 12.450000000000001, 14.1,
-    13.55, 15.2, 14.450000000000001, 16.1, 15.55, 17.2,
+    9.5,
+    10.35,
+    9.75,
+    11.2,
+    10.65,
+    12.1,
+    11.55,
+    13.2,
+    12.450000000000001,
+    14.1,
+    13.55,
+    15.2,
+    14.450000000000001,
+    16.1,
+    15.55,
+    17.2,
 ]
 
 # talib.PLUS_DM(high, low, timeperiod=5)
 _TALIB_PLUS_DM_5 = [
-    np.nan, np.nan, np.nan, np.nan, 2.5, 3.5, 2.8, 3.7399999999999998, 2.992,
-    3.8936, 3.1148800000000003, 3.9919040000000003, 3.1935232000000005,
-    4.05481856, 3.2438548480000002, 4.0950838784000005,
+    np.nan,
+    np.nan,
+    np.nan,
+    np.nan,
+    2.5,
+    3.5,
+    2.8,
+    3.7399999999999998,
+    2.992,
+    3.8936,
+    3.1148800000000003,
+    3.9919040000000003,
+    3.1935232000000005,
+    4.05481856,
+    3.2438548480000002,
+    4.0950838784000005,
 ]
 # talib.CMO(close, timeperiod=5)
 _TALIB_CMO_5 = [
-    np.nan, np.nan, np.nan, np.nan, np.nan, 53.061224489795954, 34.228187919463146,
-    54.994259471871445, 31.418836699927038, 51.645146068379766, 35.049521341453755,
-    53.94855571475573, 32.10756739002875, 51.16172261362725, 35.33577572681321,
+    np.nan,
+    np.nan,
+    np.nan,
+    np.nan,
+    np.nan,
+    53.061224489795954,
+    34.228187919463146,
+    54.994259471871445,
+    31.418836699927038,
+    51.645146068379766,
+    35.049521341453755,
+    53.94855571475573,
+    32.10756739002875,
+    51.16172261362725,
+    35.33577572681321,
     53.56609720137263,
 ]
 # talib.EMA(close, timeperiod=5)
 _TALIB_EMA_5 = [
-    np.nan, np.nan, np.nan, np.nan, 10.29, 10.893333333333333, 11.112222222222222,
-    11.808148148148147, 12.022098765432098, 12.714732510288066, 12.99315500685871,
-    13.728770004572473, 13.969180003048315, 14.679453335365544, 14.969635556910363,
+    np.nan,
+    np.nan,
+    np.nan,
+    np.nan,
+    10.29,
+    10.893333333333333,
+    11.112222222222222,
+    11.808148148148147,
+    12.022098765432098,
+    12.714732510288066,
+    12.99315500685871,
+    13.728770004572473,
+    13.969180003048315,
+    14.679453335365544,
+    14.969635556910363,
     15.713090371273575,
 ]
 
@@ -80,7 +131,9 @@ def test_wilder_functions_are_axis_polymorphic():
     close = pd.Series(_CLOSE)
     panel = pd.DataFrame({"AAA": close, "BBB": close * 2.0})
     ema_panel = ema_seeded(panel, window=5)
-    np.testing.assert_allclose(ema_panel["AAA"].to_numpy(), ema_seeded(close, window=5).to_numpy(), equal_nan=True)
+    np.testing.assert_allclose(
+        ema_panel["AAA"].to_numpy(), ema_seeded(close, window=5).to_numpy(), equal_nan=True
+    )
     np.testing.assert_allclose(
         ema_panel["BBB"].to_numpy(), ema_seeded(close * 2.0, window=5).to_numpy(), equal_nan=True
     )
@@ -90,7 +143,9 @@ def test_wilder_functions_are_axis_polymorphic():
     up_panel = pd.DataFrame({"AAA": up, "BBB": up * 3.0})
     smoothed_panel = wilder_mean_smooth(up_panel, window=5, skip=1)
     np.testing.assert_allclose(
-        smoothed_panel["AAA"].to_numpy(), wilder_mean_smooth(up, window=5, skip=1).to_numpy(), equal_nan=True
+        smoothed_panel["AAA"].to_numpy(),
+        wilder_mean_smooth(up, window=5, skip=1).to_numpy(),
+        equal_nan=True,
     )
 
 

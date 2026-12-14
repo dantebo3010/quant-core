@@ -45,7 +45,7 @@ Phase 1/2 完成情况见前一版说明（`risk`/`portfolio` 的全部函数、
 值，见 `accounting/types.py` 模块文档字符串）。`market_rules`（ADR-0005）已实现，`is_buyable`/
 `is_sellable` 与 `short-alpha-admission::_exit_tradable` 做了差分验证；ADR-0005 原本要求的
 第三方 oracle `jk2bt` 经核实是一个公开但完全空的仓库，无法比对。Phase 4 的 `backtest` 组合层
-（`backtest_weights`/`rebalance_backtest`/`fold_events`/`compare_paths`/
+（`backtest_weights`/`rebalance_backtest`/`compare_paths`/
 `reconcile_vectorized_and_event_results`）已实现。`signals` 的确定型算子
 （`cross_above`/`cross_below`/`threshold_signal`/`top_k_signal`/`long_short_quantiles`）与
 语义算子（`hold_signal`/`debounce_signal`/`combine_signals`）均已实现——后三者的冲突/边界策略

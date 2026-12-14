@@ -67,7 +67,6 @@ nav:
       - Risk: domains/06-risk.md
       - Portfolio: domains/07-portfolio.md
       - Execution: domains/08-execution.md
-      - Accounting: domains/09-accounting.md
       - Backtest: domains/10-backtest.md
       - Market Rules: domains/11-market-rules.md
       - Attribution: domains/12-attribution.md

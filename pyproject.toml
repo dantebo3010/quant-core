@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "quant-core"
-version = "1.0.0"
+version = "1.0.1"
 description = "The SciPy of Quantitative Research & Validation — stateless, zero-silent-trap mathematical primitives for factors, risk, portfolio optimization, and statistical evaluation."
 readme = "README.md"
 license = { text = "MIT" }
@@ -46,7 +46,7 @@ classifiers = [
 # own pct_change call sites explicitly pass fill_method=None, and the vectorized
 # backtest rejects missing prices, so pandas upgrades cannot silently alter
 # return semantics. See docs/versioning.md and docs/quality.md.
-dependencies = ["numpy>=1.26,<2.5", "pandas>=2.2,<3"]
+dependencies = ["numpy>=1.26,<3", "pandas>=2.2,<3"]
 
 [project.urls]
 Homepage = "https://github.com/yuping322/quant-core"
@@ -72,7 +72,7 @@ docs = [
 ]
 # Everything analysis_v2's own package __init__ chain drags in at import
 # time, purely so tests/differential can load its modules as oracles.
-# quant_core's numerical and runtime-kernel code must never import any of these -- enforced
+# quant_core's numerical code must never import any of these -- enforced
 # by the "dependency leak probe" step in .github/workflows/ci.yml.
 oracle = [
   "scipy>=1.11",
@@ -106,7 +106,7 @@ target-version = "py311"
 #   loop-variable closures, zip() without strict=).
 # - NPY: numpy-specific deprecations, most importantly the ones numpy 2.x
 #   removed outright (np.float_, np.NaN, ...) -- this project's own
-#   numpy upper bound is <2.5, so these are load-bearing, not decorative.
+#   numpy upper bound is <3, so these are load-bearing, not decorative.
 # - PD: pandas-vet -- delegates to the same "cross-version numerical
 #   drift" concern the pandas floor bump above documents (e.g. PD011
 #   .values vs .to_numpy()).

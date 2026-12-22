@@ -25,9 +25,7 @@ def test_root_import_does_not_load_heavy_optional_dependencies() -> None:
     env = os.environ.copy()
     source_root = str(Path(quant_core.__file__).resolve().parents[1])
     existing_pythonpath = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = os.pathsep.join(
-        part for part in (source_root, existing_pythonpath) if part
-    )
+    env["PYTHONPATH"] = os.pathsep.join(part for part in (source_root, existing_pythonpath) if part)
 
     result = subprocess.run(
         [sys.executable, "-c", script],
